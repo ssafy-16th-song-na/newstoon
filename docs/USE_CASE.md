@@ -1,0 +1,229 @@
+# 뉴스툰 (NewsToon) 유스케이스 설계서 (Use Case)
+
+* **프로젝트명:** 뉴스툰 (NewsToon)
+* **연계 문서:** [NEWSTOON_기획서.md](./NEWSTOON_기획서.md) · [WBS.md](./WBS.md) · [GANTT_CHART.md](./GANTT_CHART.md)
+
+---
+
+## 1. 액터 (Actor) 정의
+
+| 액터 | 유형 | 역할 및 권한 |
+| :--- | :---: | :--- |
+| **비회원 (Guest)** | 주 액터 | 홈 피드·카테고리 탐색, 릴스 시청, 공공누리 원문/출처 확인, AI 챗봇 질문, 회원가입·로그인 |
+| **일반 회원 (User)** | 주 액터 | 비회원의 모든 기능 + **사용자 지정 캐릭터·화풍 4컷 생성**, 좋아요 토글, 북마크 저장 및 저장함 조회, 한 줄 댓글 작성·본인 댓글 삭제 |
+| **관리자 (Admin)** | 주 액터 | 일반 회원의 모든 기능 + 뉴스툰 생성 배치(`NewsToonCreateJob`) 수동 실행 및 결과 확인 |
+| **스케줄러 (Scheduler)** | 시스템 액터 | 정해진 주기(오전 7시 / 오후 6시)로 `NewsToonCreateJob` 자동 트리거 |
+| **공공데이터포털 / The Guardian API** | 외부 시스템 | 국내 공공누리 제1유형 정책뉴스 원문 및 **해외 영문 외신 원문(The Guardian Open Platform)** 제공 |
+| **Spring AI (LLM / Image)** | 외부 시스템 | 국내·해외 기사를 한국어 4~6컷 대화형 대본·이미지로 각색·생성하고, 문맥 기반 질문에 답변 생성 |
+
+---
+
+## 2. 유스케이스 다이어그램 (Use Case Diagram)
+
+```mermaid
+flowchart LR
+    Guest["비회원 (Guest)"]
+    User["일반 회원 (User)"]
+    Admin["관리자 (Admin)"]
+    Scheduler["배치 스케줄러"]
+    PublicAPI[["공공데이터포털 API (국내)"]]
+    GuardianAPI[["The Guardian API (해외 외신)"]]
+    SpringAI[["Spring AI (LLM/Image)"]]
+
+    User -->|일반화| Guest
+    Admin -->|일반화| User
+
+    subgraph System["뉴스툰 (NewsToon) 시스템"]
+        UC01(["UC-01 회원가입 / 로그인"])
+        UC02(["UC-02 홈 피드 및 카테고리 탐색"])
+        UC03(["UC-03 릴스·4컷 만화 시청"])
+        UC04(["UC-04 공공누리 출처·원문 확인"])
+        UC05(["UC-05 문맥 기반 AI 챗봇 질문"])
+        UC06(["UC-06 좋아요 토글"])
+        UC07(["UC-07 북마크 및 저장함 관리"])
+        UC08(["UC-08 한 줄 댓글 조회·작성·삭제"])
+        UC09(["UC-09 뉴스툰 자동 생성 배치"])
+        UC10(["UC-10 관리자 수동 배치 실행"])
+        UC11(["UC-11 사용자 지정 캐릭터·화풍 4컷 생성"])
+        UC_AUTH(["JWT 인증·권한 확인"])
+    end
+
+    Guest --> UC01
+    Guest --> UC02
+    Guest --> UC03
+    Guest --> UC05
+    Guest --> UC08
+
+    UC03 -.->|include| UC04
+    UC02 -.->|릴스 이동| UC03
+
+    User --> UC06
+    User --> UC07
+    User --> UC11
+
+    UC06 -.->|include| UC_AUTH
+    UC07 -.->|include| UC_AUTH
+    UC08 -.->|작성/삭제 include| UC_AUTH
+    UC11 -.->|include| UC_AUTH
+    UC11 -.->|생성 결과 시청| UC03
+
+    Admin --> UC10
+    UC10 -.->|include| UC_AUTH
+    UC10 -.->|include| UC09
+    Scheduler --> UC09
+
+    UC05 --> SpringAI
+    UC09 --> PublicAPI
+    UC09 --> GuardianAPI
+    UC09 --> SpringAI
+    UC11 --> SpringAI
+```
+
+---
+
+## 3. 유스케이스 목록 요약
+
+| ID | 유스케이스명 | 액터 | 우선순위 | 매핑 API / 라우트 |
+| :--- | :--- | :--- | :---: | :--- |
+| **UC-01** | 회원가입 및 로그인 (JWT) | 비회원, 회원 | M | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` (`/login`, `/signup`) |
+| **UC-02** | 홈 피드 및 카테고리 탐색 | 비회원, 회원 | M | `GET /api/toons?category=` (`/`) |
+| **UC-03** | 릴스형 4컷 만화 시청 | 비회원, 회원 | M | `GET /api/toons`, `GET /api/toons/{toonId}` (`/reels`) |
+| **UC-04** | 출처 및 원문 확인 (국내/해외) | 비회원, 회원 | M | `GET /api/toons/{toonId}` (출처 바텀 시트 — 공공누리/The Guardian) |
+| **UC-05** | 문맥 기반 AI 챗봇 질문 | 비회원, 회원, Spring AI | S | `POST /api/toons/{toonId}/chat` (AI 질문 바텀 시트) |
+| **UC-06** | 좋아요 토글 | 회원 | S | `POST /api/toons/{toonId}/like` |
+| **UC-07** | 북마크 및 저장함 관리 | 회원 | S | `POST /api/toons/{toonId}/bookmark`, `GET /api/users/me/bookmarks` (`/bookmarks`) |
+| **UC-08** | 한 줄 댓글 조회·작성·삭제 | 비회원(조회), 회원(작성/삭제) | S | `GET/POST /api/toons/{toonId}/comments`, `DELETE /api/comments/{commentId}` |
+| **UC-09** | 뉴스툰 자동 생성 배치 (국내·해외) | 스케줄러, 공공/외신 API, Spring AI | M | `NewsToonCreateJob` (국내 공공 + 해외 The Guardian 한국어 4컷 각색) |
+| **UC-10** | 관리자 수동 배치 실행 | 관리자 | S | `POST /api/batch/run` (`ROLE_ADMIN`) |
+| **UC-11** | 사용자 지정 캐릭터·화풍 4컷 생성 | 회원, Spring AI | S | `GET /api/styles`, `GET/POST /api/toons/{toonId}/variants` |
+
+---
+
+## 4. 주요 유스케이스 상세 명세서
+
+### UC-01. 회원가입 및 로그인
+* **액터:** 비회원
+* **사전 조건:** 회원가입 시 미등록 이메일이어야 함.
+* **기본 흐름 (Main Flow):**
+  1. 사용자가 `/signup`에서 이메일, 닉네임, 비밀번호를 입력하고 제출한다.
+  2. 시스템이 입력값 유효성 및 이메일 중복을 검증하고 비밀번호를 BCrypt로 해싱해 `users` 테이블에 저장한다.
+  3. 사용자가 `/login`에서 이메일·비밀번호를 입력하면 시스템이 비밀번호를 대조하고 JWT Access Token과 사용자 정보를 반환한다.
+  4. 프론트엔드가 토큰을 저장하고 Axios 인터셉터에 `Authorization: Bearer <token>` 헤더를 자동 첨부한다.
+* **대안/예외 흐름:**
+  * 이미 가입된 이메일이면 `409 Conflict`와 오류 메시지를 반환한다.
+  * 비밀번호가 틀리거나 존재하지 않는 계정이면 `401 Unauthorized`를 반환한다.
+  * 만료·변조된 토큰으로 보호 API 호출 시 `401 Unauthorized`를 반환하고 토큰을 초기화한다.
+* **사후 조건:** 인증 세션(JWT)이 활성화되어 좋아요·북마크·댓글 기능이 열린다.
+
+---
+
+### UC-02. 홈 피드 및 카테고리 탐색 (`/`)
+* **액터:** 비회원, 일반 회원
+* **사전 조건:** DB에 1건 이상의 뉴스툰이 등록되어 있다.
+* **기본 흐름 (Main Flow):**
+  1. 사용자가 홈(`/`)에 접속하면 시스템이 `GET /api/toons`로 최신 뉴스툰 목록과 대표 4컷 미리보기를 표시한다.
+  2. 사용자가 대표 카드의 `1컷~4컷` 탭을 눌러 첫 화면에서 바로 만화를 미리 보거나 `릴스 바로 보기`로 이동한다.
+  3. 사용자가 카테고리 탭(`전체` / `정책` / `경제` / `IT` / `사회` / `해외`)을 선택하면 `GET /api/toons?category=...`로 목록을 필터링한다.
+  4. 원하는 이슈의 `릴스 보기` 버튼을 누르면 해당 뉴스툰(`?toonId=...`)부터 시작하는 릴스 뷰어(`/reels`)로 이동한다.
+* **대안/예외 흐름:**
+  * 선택한 카테고리에 기사가 없으면 빈 목록 안내를 표시한다.
+  * 백엔드 연결 실패 시 오류 안내 메시지를 출력한다.
+* **사후 조건:** 사용자가 원하는 주제의 뉴스툰을 찾아 릴스 시청(`UC-03`)으로 진입한다.
+
+---
+
+### UC-03. 릴스형 4컷 만화 시청 (`/reels`)
+* **액터:** 비회원, 일반 회원
+* **사전 조건:** DB에 1건 이상의 뉴스툰과 컷 데이터가 존재한다.
+* **기본 흐름 (Main Flow):**
+  1. 사용자가 상단 **`릴스`** 메뉴를 클릭하거나 홈에서 특정 뉴스툰의 `릴스 보기`를 클릭한다.
+  2. 시스템이 `GET /api/toons`로 뉴스툰 목록과 각 4컷 데이터를 조회해 세로 스냅(`scroll-snap-type: y mandatory`) 뷰어로 표시한다.
+  3. 현재 화면에 활성화된 뉴스툰에 대해 `GET /api/toons/{toonId}`를 호출해 `view_count`를 1 증가시키고, 3.5초 간격 자동 컷 전환과 Ken Burns 모션을 시작한다.
+  4. 사용자는 상단 프로그레스 바 클릭, 좌/우 화면 탭으로 컷을 수동 이동하거나 `일시정지/재생` 버튼으로 자동 전환을 제어한다.
+  5. 사용자가 위/아래로 스와이프하거나 `↑`/`↓` 키·이동 버튼을 누르면 다음/이전 뉴스툰으로 스냅 이동한다.
+* **대안/예외 흐름:**
+  * OS/브라우저에 `prefers-reduced-motion: reduce`가 설정되어 있으면 자동 컷 전환과 줌 모션을 비활성화하고 수동 넘김으로 동작한다.
+  * 선택한 카테고리에 뉴스툰이 없으면 빈 상태 안내 메시지를 출력한다.
+* **사후 조건:** 시청한 뉴스툰의 조회수가 갱신되고, 상시 노출된 출처 정보로 UC-04에 진입할 수 있다.
+
+---
+
+### UC-04. 공공누리 출처 및 원문 확인
+* **액터:** 비회원, 일반 회원
+* **사전 조건:** 사용자가 홈 목록 또는 릴스 뷰어에서 뉴스툰을 보고 있다.
+* **기본 흐름 (Main Flow):**
+  1. 각 뉴스툰 하단 및 릴스 오버레이에 원문 출처 기관명(`source_name`, 공공누리 제1유형)이 상시 표시된다.
+  2. 사용자가 릴스 우측 액션 레일의 `출처` 버튼을 누르면 출처 패널(모바일 바텀 시트)이 열린다.
+  3. 패널에서 뉴스툰 요약, 출처 기관명, 공공누리 제1유형 저작권 안내를 확인하고 `원문 기사 확인하기` 링크(`source_url`)를 클릭해 새 탭에서 원문을 열람한다.
+* **대안/예외 흐름:**
+  * 외부 원문 링크는 `rel="noopener noreferrer"`로 새 탭에서 열려 현재 릴스 시청 위치가 유지된다.
+* **사후 조건:** 공공누리 제1유형 출처 표기 의무를 준수하면서 원문 기사로 심화 탐색이 가능하다.
+
+---
+
+### UC-05. 문맥 기반 AI 챗봇 질문
+* **액터:** 비회원, 일반 회원, Spring AI
+* **사전 조건:** 사용자가 특정 뉴스툰을 시청 중이다.
+* **기본 흐름 (Main Flow):**
+  1. 사용자가 릴스 우측 액션 레일의 `AI 질문` 버튼을 눌러 문맥 패널(모바일 바텀 시트)을 연다.
+  2. 추천 질문 버튼을 클릭하거나 궁금한 용어·지원 조건을 입력하고 전송한다(`POST /api/toons/{toonId}/chat`).
+  3. 백엔드가 해당 뉴스툰의 제목, 요약, 4컷 자막을 System Prompt에 주입해 Spring AI `ChatClient`를 호출한다.
+  4. 시스템이 원문 문맥 기반의 답변과 출처 기관명을 반환하고 채팅창에 표시한다.
+* **대안/예외 흐름:**
+  * 질문이 공백이거나 300자를 초과하면 `400 Bad Request`를 반환한다.
+  * 존재하지 않는 `toonId`면 `404 Not Found`를 반환한다.
+  * AI API 키가 미설정되었거나 외부 AI 호출이 실패하면 해당 뉴스툰 요약·관련 컷을 기반으로 로컬 폴백 응답(`fallback: true`)을 반환해 서비스 중단을 방지한다.
+* **사후 조건:** 사용자가 릴스 피드 흐름을 끊지 않고 정책·시사 배경지식을 이해한다.
+
+---
+
+### UC-06 / UC-07 / UC-08. 좋아요·북마크·한 줄 댓글
+* **액터:** 일반 회원 (댓글 조회는 비회원 포함)
+* **사전 조건:** 유효한 JWT 토큰을 보유한 로그인 상태.
+* **기본 흐름 (Main Flow):**
+  1. **좋아요 (`UC-06`):** `POST /api/toons/{toonId}/like` 호출 시 `user_like` 존재 여부에 따라 추가/삭제 토글 후 최신 `liked`, `likeCount` 반환.
+  2. **북마크 (`UC-07`):** `POST /api/toons/{toonId}/bookmark` 호출 시 `user_bookmark` 토글; `/bookmarks` 화면에서 `GET /api/users/me/bookmarks`로 저장 목록을 조회하고 클릭 시 해당 릴스로 이동.
+  3. **댓글 (`UC-08`):** 댓글 탭에서 `GET /api/toons/{toonId}/comments`로 목록 조회, `POST`로 1~300자 댓글 등록, 본인 댓글에 한해 `DELETE /api/comments/{commentId}`로 삭제.
+* **대안/예외 흐름:**
+  * 비회원이 좋아요·북마크·댓글 작성을 시도하면 로그인 화면(`/login`)으로 안내한다.
+  * 타인이 작성한 댓글 삭제 요청 시 `403 Forbidden`을 반환하고 데이터를 보존한다.
+  * 공백 댓글 또는 300자 초과 입력 시 `400 Bad Request`를 반환한다.
+* **사후 조건:** 사용자 인터랙션 데이터가 DB에 영속화되어 UI에 즉시 반영된다.
+
+---
+
+### UC-09 / UC-10. 뉴스툰 자동 생성 배치 및 관리자 수동 실행
+* **액터:** 스케줄러, 관리자 (`ROLE_ADMIN`), 공공데이터포털 API, Spring AI
+* **사전 조건:** 수동 실행(`UC-10`)의 경우 `ROLE_ADMIN` 권한 JWT 필요.
+* **기본 흐름 (Main Flow):**
+  1. 스케줄러 또는 관리자의 `POST /api/batch/run` 요청으로 `NewsToonCreateJob`이 실행된다.
+  2. **Reader:** 공공데이터포털 API(국내)와 **The Guardian Open Platform API(해외 영문 외신)** 에서 최신 기사를 수집한다(XML/JSON 파싱 및 HTML 태그 정제).
+  3. **Processor:**
+     * `newstoon.source_url`이 이미 DB에 존재하면 `null`을 반환해 중복 적재를 건너뛴다.
+     * 신규 기사면 Spring AI `ChatClient`로 4컷 대본(JSON)을 생성한다(해외 영문 기사는 한국 독자 눈높이로 자연스럽게 의역·배경 풀이 각색). 이어 `ImageModel`로 컷 이미지를 생성해 로컬 업로드 경로(`./uploads/images/toons/`)에 저장한다.
+  4. **Writer:** MyBatis로 `newstoon`과 `newstoon_cut` 4건을 트랜잭션으로 일괄 저장한다.
+  5. 실행 결과(`status`, `readCount`, `writtenCount`, `skippedCount`)를 반환한다.
+* **대안/예외 흐름:**
+  * 일반 회원(`ROLE_USER`)이 `POST /api/batch/run`을 호출하면 `403 Forbidden`을 반환한다.
+  * 외부 AI API 일시 오류·타임아웃 발생 시 Spring Batch `faultTolerant().retryLimit(2).skipLimit(5)`로 재시도 후 건너뛰어 전체 배치 중단을 방지한다.
+  * 공공 API 키 또는 AI 키가 미설정된 로컬 환경에서는 내장 샘플 기사·규칙 기반 4컷 폴백으로 파이프라인을 안전하게 검증한다.
+* **사후 조건:** 신규 공공누리 제1유형 뉴스툰이 DB에 적재되어 릴스 피드에 즉시 노출된다.
+
+---
+
+### UC-11. 사용자 지정 캐릭터·화풍 4컷 생성
+* **액터:** 일반 회원, Spring AI
+* **사전 조건:** 유효한 JWT 로그인 상태이며, 대상 뉴스툰(`toonId`)이 DB에 존재한다.
+* **기본 흐름 (Main Flow):**
+  1. 사용자가 릴스 또는 홈 화면에서 `캐릭터 바꾸기` 버튼을 눌러 스타일 선택 패널을 연다.
+  2. 기본 프리셋(`귀염 뽀짝 파스텔풍`, `2D 가족 시트콤풍`, `90년대 레트로 만화풍` 등) 중 하나를 선택하거나 원하는 캐릭터·화풍을 직접 입력한다.
+  3. 프론트엔드가 `POST /api/toons/{toonId}/variants`를 호출한다.
+  4. 백엔드가 프리셋 요청이면 `newstoon_variant` 캐시를 먼저 조회해, 캐시 히트 시 추가 AI 호출 없이 즉시 반환한다.
+  5. 신규 생성이 필요하면 `StylePromptMapper`가 저작권 명칭을 안전한 **Style DNA**로 변환하고, `ChatClient`(캐릭터 말투 반영 대화형 4컷 JSON) + `ImageModel`(말풍선 없는 순수 4컷 이미지)으로 생성해 DB와 로컬 스토리지에 저장한다.
+  6. 뷰어가 선택한 캐릭터 버전의 대화형 말풍선 4컷 만화(릴스 / 4컷 한눈에)로 즉시 전환한다.
+* **대안/예외 흐름:**
+  * 비회원이 생성 요청 시 로그인 화면(`/login`)으로 안내한다.
+  * 직접 입력 프롬프트가 공백이거나 허용 길이를 초과하면 `400 Bad Request`를 반환한다.
+  * 일일 커스텀 생성 한도를 초과하면 `429 Too Many Requests`로 안내한다.
+  * AI API 키 미설정 시 선택한 캐릭터 말투와 스타일 프레임이 반영된 폴백 대화형 4컷을 반환한다.
+* **사후 조건:** 생성된 캐릭터 버전이 DB에 캐싱되어 재조회 및 타 사용자 열람 시 즉시 재사용된다.
