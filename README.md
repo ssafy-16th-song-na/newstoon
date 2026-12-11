@@ -40,19 +40,81 @@ pnpm dev
 
 Vue 개발 화면은 `http://127.0.0.1:5173`에서 열 수 있습니다. Spring Boot는 `127.0.0.1:8080`에서 시작합니다.
 
-```powershell
-# 백엔드 검증 및 패키징
-.\mvnw.cmd verify
-
-# 프론트엔드 배포 빌드 (frontend 폴더)
-pnpm build
-```
-
 백엔드에는 실행 진입점과 로컬 H2 설정이, 프론트엔드에는 서비스 이름을 표시하는 화면이 있습니다. 배치 실행과 메타데이터 테이블 초기화는 기능 구현 이슈에서 설정합니다.
 
-## 협업
+## AI와 협업하는 작업 절차
 
-이슈 번호로 시작하는 브랜치에서 작업하고 `main` 대상 MR로 검토합니다. GitLab CI는 MR 규칙, 백엔드, 프론트엔드를 검증합니다. [개발 워크플로와 GitLab 초기 설정](docs/development-workflow.md)
+처음 합류할 때는 SSAFY GitLab에서 프로젝트 접근 권한을 확인하고 저장소를 복제합니다. AI 도구에서도 같은 저장소 루트를 엽니다.
+
+```shell
+git clone newstoon
+cd newstoon
+```
+
+### 1. GitLab 이슈 고르기
+
+**Work items**에서 담당 이슈를 확인합니다. 새 작업이면 기본 양식으로 이슈를 만들고 담당자, 작업 범위, 완료 조건, 검증 방법을 적습니다. 선행 작업이 있으면 해당 이슈 번호도 연결합니다. 한 이슈의 완료 조건은 한 MR에서 검토할 수 있는 단위로 잡습니다.
+
+### 2. 최신 main에서 작업 브랜치 만들기
+
+`git status --short --branch`로 현재 브랜치와 수정 파일을 확인합니다. 작업 브랜치는 `<이슈번호>-<영문-kebab-case>` 형식을 사용합니다. 아래 명령의 `12-ai-workflow-readme`는 예시이므로 실제 이슈 번호와 작업 이름으로 바꿉니다.
+
+```shell
+git fetch origin
+git switch --no-track -c 12-ai-workflow-readme origin/main
+```
+
+이미 원격에 작업 브랜치가 있으면 `git switch --track origin/12-ai-workflow-readme`로 이어서 작업합니다. 로컬에도 있으면 `git switch 12-ai-workflow-readme`로 전환합니다.
+
+### 3. AI에 이슈와 완료 조건 전달하기
+
+아래 요청문에 이슈 내용과 검증 방법을 넣어 사용합니다. AI가 비공개 이슈 링크를 읽을 수 없는 경우에는 작업 범위와 완료 조건을 직접 붙여 넣습니다. API 키와 인증 토큰은 로컬 환경 변수에 보관합니다.
+
+```text
+뉴스툰 이슈 #번호를 작업해 주세요.
+
+- [이슈 링크와 제목]
+- [작업 범위와 변경할 폴더]
+- [완료 조건과 검증 방법]
+- [선행 이슈 또는 참고 문서]
+
+README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 변경 파일을 확인해 주세요.
+브랜치가 없으면 최신 origin/main에서 이슈번호-영문-kebab-case 형식으로 만들어 주세요.
+기존 작업을 보존하면서 이슈 범위 안에서 수정하고, 관련 검증을 직접 실행해 주세요.
+변경 파일과 이유, 완료 조건별 결과, 실행한 명령의 결과, 실행하지 못한 항목과 이유를 알려 주세요.
+커밋·푸시·MR까지 요청받은 경우에는 README의 제목과 본문 규칙을 적용해 주세요.
+```
+
+### 4. 변경 검토와 로컬 검증
+
+팀원이 `git diff`로 AI가 변경한 파일을 검토하고 이슈의 완료 조건을 확인합니다. 바뀐 영역의 명령을 실행하고, 프론트엔드와 백엔드가 함께 바뀌면 두 작업을 모두 확인합니다. 문서 변경은 링크, 경로, 예제 명령을 실제 저장소와 대조합니다.
+
+| 영역 | 실행 위치 | 검증 명령 |
+| --- | --- | --- |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm build` |
+| 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
+
+### 5. 커밋하고 main 대상 MR 열기
+
+커밋과 MR 제목은 `<type>: <변경 요약>` 형식을 사용합니다. 유형은 `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `revert` 중에서 고릅니다. 아래는 README만 바꾼 경우의 예입니다. 실제 변경 파일과 브랜치 이름에 맞춰 실행합니다.
+
+```shell
+git add -- README.md
+git diff --cached
+git diff --cached --check
+git commit -m "docs: AI 협업 작업 절차 추가"
+git push -u origin 12-ai-workflow-readme
+```
+
+GitLab에서 작업 브랜치를 소스, `main`을 대상으로 MR을 엽니다. 기본 양식에 변경 이유, 실행한 검증과 결과, 확인이 필요한 내용을 작성합니다. 이슈의 완료 조건을 충족하면 `Closes #12`, 후속 작업이 남으면 `Related to #12`로 연결합니다. 작업 중 리뷰가 필요하면 Draft MR로 엽니다.
+
+### 6. CI와 팀원 리뷰를 확인하고 병합하기
+
+MR의 **Pipelines**에서 최신 커밋의 `mr_conventions`, `backend_verify`, `frontend_build` 결과를 확인합니다. CI가 실패하면 실패한 작업 로그를 열고 수정 커밋을 올립니다. `Pending`이 계속되면 병합 담당자에게 Runner 상태를 확인합니다. 현재 Runner를 실행하는 PC와 Docker Desktop이 켜져 있어야 작업이 시작됩니다.
+
+작성자 외 팀원 한 명이 변경을 리뷰합니다. 최신 CI가 통과하고 리뷰 스레드가 모두 해결되면 병합 담당자가 Squash 병합합니다. 병합 후 `main` 파이프라인과 연결 이슈의 상태를 확인합니다.
+
+[개발 워크플로와 GitLab 설정](docs/development-workflow.md) · [이슈 양식](.gitlab/issue_templates/Default.md) · [MR 양식](.gitlab/merge_request_templates/Default.md)
 
 ## 기획 점검
 
