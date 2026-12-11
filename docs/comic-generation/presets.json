@@ -1,0 +1,54 @@
+{
+  "styles": [
+    {
+      "styleKey": "EDITORIAL",
+      "visualDirection": "선명한 잉크 윤곽선과 따뜻한 저채도 색을 사용하는 한국 생활 웹툰풍.",
+      "dialogueTone": "친절하고 명료한 짧은 대화."
+    },
+    {
+      "styleKey": "PASTEL_CUTE",
+      "visualDirection": "둥근 체형의 작은 동물, 부드러운 크레용 윤곽선, 파스텔 수채 채색, 넉넉한 여백.",
+      "dialogueTone": "다정하고 짧은 구어체. 놀람이나 호기심은 표정과 짧은 감탄으로 표현."
+    },
+    {
+      "styleKey": "SITCOM_2D",
+      "visualDirection": "굵은 윤곽선, 선명한 색면과 표정이 돋보이는 오리지널 2D 시트콤풍.",
+      "dialogueTone": "위트 있고 직관적인 대화. 정책의 조건과 실제 효과를 과장하지 않는다."
+    },
+    {
+      "styleKey": "RETRO_COMIC",
+      "visualDirection": "따뜻한 인쇄색, 하프톤 질감, 역동적인 펜선을 쓰는 레트로 신문 만화풍.",
+      "dialogueTone": "정겹고 간결한 대화."
+    }
+  ],
+  "characters": [
+    {
+      "characterId": "MINJI",
+      "displayName": "민지",
+      "role": "READER",
+      "appearance": "검은 단발, 청록색 패딩, 겨자색 목도리, 베이지색 장바구니를 든 손님.",
+      "speechStyle": "생활 속에서 떠오르는 질문을 짧게 한다."
+    },
+    {
+      "characterId": "MARKET_GUIDE",
+      "displayName": "시장 상인",
+      "role": "GUIDE",
+      "appearance": "남색 모자와 짙은 초록 앞치마를 입은 귤 가게 상인.",
+      "speechStyle": "할인 조건을 쉬운 존댓말로 설명한다."
+    },
+    {
+      "characterId": "BAMI",
+      "displayName": "밤이",
+      "role": "READER",
+      "appearance": "밤색 다람쥐. 연크림 배, 크게 말린 꼬리 하나, 하늘색 사각 가방을 멘다.",
+      "speechStyle": "궁금한 점을 짧은 반말로 묻는다."
+    },
+    {
+      "characterId": "YEONDU",
+      "displayName": "연두",
+      "role": "GUIDE",
+      "appearance": "연두색 개구리. 둥근 코럴색 안경, 크림색 목도리를 착용한다.",
+      "speechStyle": "생활 속 표현으로 한 번에 한 가지를 차분히 설명한다."
+    }
+  ]
+}

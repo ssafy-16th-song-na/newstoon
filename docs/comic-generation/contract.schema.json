@@ -1,0 +1,493 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "뉴스툰 4컷 생성 검증 데이터 v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "request",
+    "storyboard",
+    "imageSpec"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "storyboard": {
+      "$ref": "#/$defs/storyboard"
+    },
+    "imageSpec": {
+      "const": {
+        "count": 4,
+        "format": "JPEG",
+        "mimeType": "image/jpeg",
+        "width": 1080,
+        "height": 1920,
+        "aspectRatio": "9:16",
+        "colorSpace": "sRGB",
+        "maxBytes": 1572864
+      }
+    }
+  },
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "article",
+        "style",
+        "characters"
+      ],
+      "properties": {
+        "article": {
+          "$ref": "#/$defs/article"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "characters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/character"
+          }
+        }
+      }
+    },
+    "article": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceProvider",
+        "articleId",
+        "sourceRevision",
+        "title",
+        "publisher",
+        "author",
+        "url",
+        "publishedDate",
+        "language",
+        "license",
+        "evidence"
+      ],
+      "properties": {
+        "sourceProvider": {
+          "enum": [
+            "POLICY_BRIEFING",
+            "GLOBAL_VOICES"
+          ]
+        },
+        "articleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceRevision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "publishedDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "language": {
+          "enum": [
+            "KO",
+            "EN"
+          ]
+        },
+        "license": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "url"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "KOGL_1",
+                "CC_BY"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "evidenceId",
+              "text"
+            ],
+            "properties": {
+              "evidenceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "styleKey",
+        "visualDirection",
+        "dialogueTone"
+      ],
+      "properties": {
+        "styleKey": {
+          "enum": [
+            "EDITORIAL",
+            "PASTEL_CUTE",
+            "SITCOM_2D",
+            "RETRO_COMIC",
+            "CUSTOM"
+          ]
+        },
+        "visualDirection": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dialogueTone": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "character": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "characterId",
+        "displayName",
+        "role",
+        "appearance",
+        "speechStyle"
+      ],
+      "properties": {
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "READER",
+            "GUIDE"
+          ]
+        },
+        "appearance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "speechStyle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "referenceImageKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "storyboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headline",
+        "world",
+        "cuts"
+      ],
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 45
+        },
+        "world": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "setting",
+            "time",
+            "palette",
+            "recurringProps"
+          ],
+          "properties": {
+            "setting": {
+              "type": "string",
+              "minLength": 1
+            },
+            "time": {
+              "type": "string",
+              "minLength": 1
+            },
+            "palette": {
+              "type": "string",
+              "minLength": 1
+            },
+            "recurringProps": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "cuts": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": false,
+          "prefixItems": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/cut"
+                },
+                {
+                  "properties": {
+                    "cutOrder": {
+                      "const": 1
+                    },
+                    "beat": {
+                      "const": "SETUP"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/cut"
+                },
+                {
+                  "properties": {
+                    "cutOrder": {
+                      "const": 2
+                    },
+                    "beat": {
+                      "const": "DEVELOPMENT"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/cut"
+                },
+                {
+                  "properties": {
+                    "cutOrder": {
+                      "const": 3
+                    },
+                    "beat": {
+                      "const": "TURN"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/cut"
+                },
+                {
+                  "properties": {
+                    "cutOrder": {
+                      "const": 4
+                    },
+                    "beat": {
+                      "const": "RESOLUTION"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cutOrder",
+        "beat",
+        "shot",
+        "castIds",
+        "action",
+        "keyVisual",
+        "overlay",
+        "evidenceIds"
+      ],
+      "properties": {
+        "cutOrder": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "beat": {
+          "enum": [
+            "SETUP",
+            "DEVELOPMENT",
+            "TURN",
+            "RESOLUTION"
+          ]
+        },
+        "shot": {
+          "enum": [
+            "WIDE",
+            "MEDIUM",
+            "CLOSE_UP",
+            "OVER_SHOULDER",
+            "INSERT"
+          ]
+        },
+        "castIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keyVisual": {
+          "type": "string",
+          "minLength": 1
+        },
+        "overlay": {
+          "$ref": "#/$defs/overlay"
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "overlay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "speakerId",
+        "bubbleType",
+        "captionText",
+        "note"
+      ],
+      "properties": {
+        "speakerId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "bubbleType": {
+          "enum": [
+            "SPEECH",
+            "THOUGHT",
+            "NARRATION"
+          ]
+        },
+        "captionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 36
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "bubbleType": {
+                "const": "NARRATION"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "speakerId": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "speakerId": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

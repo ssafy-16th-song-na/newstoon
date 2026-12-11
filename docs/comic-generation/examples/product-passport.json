@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "request": {
+    "article": {
+      "sourceProvider": "POLICY_BRIEFING",
+      "articleId": "148977599",
+      "sourceRevision": null,
+      "title": "2036년 폐기물 순환이용률 82.1%로…매립률은 절반으로 낮춘다",
+      "publisher": "기후에너지환경부",
+      "author": null,
+      "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977599",
+      "publishedDate": "2026-12-09",
+      "language": "KO",
+      "license": {
+        "code": "KOGL_1",
+        "url": "https://www.kogl.or.kr/info/licenseType1.do"
+      },
+      "evidence": [
+        {
+          "evidenceId": "F1",
+          "text": "정부의 제1차 순환경제 기본계획은 2027~2036년을 대상으로 한다."
+        },
+        {
+          "evidenceId": "F2",
+          "text": "기본계획에는 한국형 디지털제품여권(K-DPP) 도입 방안이 담겼다."
+        },
+        {
+          "evidenceId": "F3",
+          "text": "도입하면 소비자는 제품 수명과 환경성 정보를 확인할 수 있다."
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "PASTEL_CUTE",
+      "visualDirection": "둥근 체형의 작은 동물, 부드러운 크레용 윤곽선, 파스텔 수채 채색, 넉넉한 여백.",
+      "dialogueTone": "다정하고 짧은 구어체. 놀람이나 호기심은 표정과 짧은 감탄으로 표현."
+    },
+    "characters": [
+      {
+        "characterId": "BAMI",
+        "displayName": "밤이",
+        "role": "READER",
+        "appearance": "밤색 다람쥐. 연크림 배, 크게 말린 꼬리 하나, 하늘색 사각 가방을 멘다.",
+        "speechStyle": "궁금한 점을 짧은 반말로 묻는다."
+      },
+      {
+        "characterId": "YEONDU",
+        "displayName": "연두",
+        "role": "GUIDE",
+        "appearance": "연두색 개구리. 둥근 코럴색 안경, 크림색 목도리를 착용한다.",
+        "speechStyle": "생활 속 표현으로 한 번에 한 가지를 차분히 설명한다."
+      }
+    ]
+  },
+  "storyboard": {
+    "headline": "한국형 디지털제품여권 도입 계획",
+    "world": {
+      "setting": "오래된 라디오가 놓인 동네 수리 작업대",
+      "time": "조용한 낮",
+      "palette": "크림색, 파스텔 연두색, 하늘색, 코럴색",
+      "recurringProps": [
+        "크림색 손잡이 라디오",
+        "작은 나무 작업대"
+      ]
+    },
+    "cuts": [
+      {
+        "cutOrder": 1,
+        "beat": "SETUP",
+        "shot": "WIDE",
+        "castIds": [
+          "BAMI"
+        ],
+        "action": "밤이가 작업대 위의 오래된 라디오를 가까이 살핀다.",
+        "keyVisual": "작은 라디오를 내려다보는 다람쥐.",
+        "overlay": {
+          "speakerId": "BAMI",
+          "bubbleType": "SPEECH",
+          "captionText": "이 라디오, 얼마나 더 쓸 수 있을까?",
+          "note": null
+        },
+        "evidenceIds": [
+          "F3"
+        ]
+      },
+      {
+        "cutOrder": 2,
+        "beat": "DEVELOPMENT",
+        "shot": "MEDIUM",
+        "castIds": [
+          "BAMI",
+          "YEONDU"
+        ],
+        "action": "연두가 라디오 옆에 떠 있는 설명용 제품 정보 카드를 가리킨다.",
+        "keyVisual": "라디오를 닮은 작은 아이콘이 들어간 정보 카드.",
+        "overlay": {
+          "speakerId": "YEONDU",
+          "bubbleType": "SPEECH",
+          "captionText": "정부가 한국형 디지털제품여권 도입을 추진해.",
+          "note": null
+        },
+        "evidenceIds": [
+          "F2"
+        ]
+      },
+      {
+        "cutOrder": 3,
+        "beat": "TURN",
+        "shot": "OVER_SHOULDER",
+        "castIds": [
+          "BAMI",
+          "YEONDU"
+        ],
+        "action": "밤이가 설명용 카드의 두 아이콘을 번갈아 본다.",
+        "keyVisual": "제품 수명의 모래시계와 환경성의 새싹 아이콘.",
+        "overlay": {
+          "speakerId": "YEONDU",
+          "bubbleType": "SPEECH",
+          "captionText": "제품 수명과 환경성 정보를 확인할 수 있게 될 거야.",
+          "note": null
+        },
+        "evidenceIds": [
+          "F3"
+        ]
+      },
+      {
+        "cutOrder": 4,
+        "beat": "RESOLUTION",
+        "shot": "MEDIUM",
+        "castIds": [
+          "BAMI",
+          "YEONDU"
+        ],
+        "action": "밤이가 라디오와 두 아이콘을 번갈아 보며 고개를 끄덕인다.",
+        "keyVisual": "현재의 라디오와 앞으로 제공될 정보를 상징하는 작은 생각 구름.",
+        "overlay": {
+          "speakerId": "BAMI",
+          "bubbleType": "SPEECH",
+          "captionText": "제품을 고를 때 참고할 정보가 늘어나는 거네!",
+          "note": "2027~2036 순환경제 기본계획"
+        },
+        "evidenceIds": [
+          "F1",
+          "F3"
+        ]
+      }
+    ]
+  },
+  "imageSpec": {
+    "count": 4,
+    "format": "JPEG",
+    "mimeType": "image/jpeg",
+    "width": 1080,
+    "height": 1920,
+    "aspectRatio": "9:16",
+    "colorSpace": "sRGB",
+    "maxBytes": 1572864
+  }
+}

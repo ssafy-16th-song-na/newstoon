@@ -13,8 +13,8 @@
 | **일반 회원 (User)** | 주 액터 | 비회원의 모든 기능 + **사용자 지정 캐릭터·화풍 4컷 생성**, 좋아요 토글, 북마크 저장 및 저장함 조회, 한 줄 댓글 작성·본인 댓글 삭제 |
 | **관리자 (Admin)** | 주 액터 | 일반 회원의 모든 기능 + 뉴스툰 생성 배치(`NewsToonCreateJob`) 수동 실행 및 결과 확인 |
 | **스케줄러 (Scheduler)** | 시스템 액터 | 정해진 주기(오전 7시 / 오후 6시)로 `NewsToonCreateJob` 자동 트리거 |
-| **공공데이터포털 / The Guardian API** | 외부 시스템 | 국내 공공누리 제1유형 정책뉴스 원문 및 **해외 영문 외신 원문(The Guardian Open Platform)** 제공 |
-| **Spring AI (LLM / Image)** | 외부 시스템 | 국내·해외 기사를 한국어 4~6컷 대화형 대본·이미지로 각색·생성하고, 문맥 기반 질문에 답변 생성 |
+| **정책브리핑 API / Global Voices RSS** | 외부 시스템 | 국내 공공누리 제1유형 정책뉴스 본문과 Global Voices의 CC BY 적용 영문 기사 본문을 제공 |
+| **Spring AI (LLM / Image)** | 외부 시스템 | 국내·해외 기사를 한국어 4컷 대화형 대본·이미지로 각색·생성하고, 문맥 기반 질문에 답변 생성 |
 
 ---
 
@@ -27,7 +27,7 @@ flowchart LR
     Admin["관리자 (Admin)"]
     Scheduler["배치 스케줄러"]
     PublicAPI[["공공데이터포털 API (국내)"]]
-    GuardianAPI[["The Guardian API (해외 외신)"]]
+    GlobalVoicesRSS[["Global Voices RSS (해외·필수)"]]
     SpringAI[["Spring AI (LLM/Image)"]]
 
     User -->|일반화| Guest
@@ -37,7 +37,7 @@ flowchart LR
         UC01(["UC-01 회원가입 / 로그인"])
         UC02(["UC-02 홈 피드 및 카테고리 탐색"])
         UC03(["UC-03 릴스·4컷 만화 시청"])
-        UC04(["UC-04 공공누리 출처·원문 확인"])
+        UC04(["UC-04 국내외 출처·원문 확인"])
         UC05(["UC-05 문맥 기반 AI 챗봇 질문"])
         UC06(["UC-06 좋아요 토글"])
         UC07(["UC-07 북마크 및 저장함 관리"])
@@ -74,7 +74,7 @@ flowchart LR
 
     UC05 --> SpringAI
     UC09 --> PublicAPI
-    UC09 --> GuardianAPI
+    UC09 --> GlobalVoicesRSS
     UC09 --> SpringAI
     UC11 --> SpringAI
 ```
@@ -88,12 +88,12 @@ flowchart LR
 | **UC-01** | 회원가입 및 로그인 (JWT) | 비회원, 회원 | M | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` (`/login`, `/signup`) |
 | **UC-02** | 홈 피드 및 카테고리 탐색 | 비회원, 회원 | M | `GET /api/toons?category=` (`/`) |
 | **UC-03** | 릴스형 4컷 만화 시청 | 비회원, 회원 | M | `GET /api/toons`, `GET /api/toons/{toonId}` (`/reels`) |
-| **UC-04** | 출처 및 원문 확인 (국내/해외) | 비회원, 회원 | M | `GET /api/toons/{toonId}` (출처 바텀 시트 — 공공누리/The Guardian) |
+| **UC-04** | 출처 및 원문 확인 (국내/해외) | 비회원, 회원 | M | `GET /api/toons/{toonId}` (출처 바텀 시트 — 공공누리/Global Voices·CC BY) |
 | **UC-05** | 문맥 기반 AI 챗봇 질문 | 비회원, 회원, Spring AI | S | `POST /api/toons/{toonId}/chat` (AI 질문 바텀 시트) |
 | **UC-06** | 좋아요 토글 | 회원 | S | `POST /api/toons/{toonId}/like` |
 | **UC-07** | 북마크 및 저장함 관리 | 회원 | S | `POST /api/toons/{toonId}/bookmark`, `GET /api/users/me/bookmarks` (`/bookmarks`) |
 | **UC-08** | 한 줄 댓글 조회·작성·삭제 | 비회원(조회), 회원(작성/삭제) | S | `GET/POST /api/toons/{toonId}/comments`, `DELETE /api/comments/{commentId}` |
-| **UC-09** | 뉴스툰 자동 생성 배치 (국내·해외) | 스케줄러, 공공/외신 API, Spring AI | M | `NewsToonCreateJob` (국내 공공 + 해외 The Guardian 한국어 4컷 각색) |
+| **UC-09** | 뉴스툰 자동 생성 배치 (국내·해외) | 스케줄러, 정책브리핑 API·Global Voices RSS, Spring AI | M | `NewsToonCreateJob` (국내·해외 필수 수집·이용 조건 확인·한국어 4컷 생성) |
 | **UC-10** | 관리자 수동 배치 실행 | 관리자 | S | `POST /api/batch/run` (`ROLE_ADMIN`) |
 | **UC-11** | 사용자 지정 캐릭터·화풍 4컷 생성 | 회원, Spring AI | S | `GET /api/styles`, `GET/POST /api/toons/{toonId}/variants` |
 
@@ -138,8 +138,8 @@ flowchart LR
 * **기본 흐름 (Main Flow):**
   1. 사용자가 상단 **`릴스`** 메뉴를 클릭하거나 홈에서 특정 뉴스툰의 `릴스 보기`를 클릭한다.
   2. 시스템이 `GET /api/toons`로 뉴스툰 목록과 각 4컷 데이터를 조회해 세로 스냅(`scroll-snap-type: y mandatory`) 뷰어로 표시한다.
-  3. 현재 화면에 활성화된 뉴스툰에 대해 `GET /api/toons/{toonId}`를 호출해 `view_count`를 1 증가시키고, 3.5초 간격 자동 컷 전환과 Ken Burns 모션을 시작한다.
-  4. 사용자는 상단 프로그레스 바 클릭, 좌/우 화면 탭으로 컷을 수동 이동하거나 `일시정지/재생` 버튼으로 자동 전환을 제어한다.
+  3. 현재 화면에 활성화된 뉴스툰에 대해 `GET /api/toons/{toonId}`를 호출해 `view_count`를 1 증가시키고 표지를 표시한다. 사용자가 본편을 시작하면 기·승·전·결을 3.5초 간격으로 한 컷씩 전환하며 Ken Burns 모션을 적용한다.
+  4. 사용자는 상단 프로그레스 바 또는 좌우 화면 탭으로 슬라이드를 이동하거나 `일시정지/재생` 버튼으로 본편 자동 전환을 제어한다. 네 컷이 끝나면 한 줄 정리와 참고문헌을 표시하고 자동 전환을 멈춘다.
   5. 사용자가 위/아래로 스와이프하거나 `↑`/`↓` 키·이동 버튼을 누르면 다음/이전 뉴스툰으로 스냅 이동한다.
 * **대안/예외 흐름:**
   * OS/브라우저에 `prefers-reduced-motion: reduce`가 설정되어 있으면 자동 컷 전환과 줌 모션을 비활성화하고 수동 넘김으로 동작한다.
@@ -148,16 +148,16 @@ flowchart LR
 
 ---
 
-### UC-04. 공공누리 출처 및 원문 확인
+### UC-04. 국내·해외 출처 및 원문 확인
 * **액터:** 비회원, 일반 회원
 * **사전 조건:** 사용자가 홈 목록 또는 릴스 뷰어에서 뉴스툰을 보고 있다.
 * **기본 흐름 (Main Flow):**
-  1. 각 뉴스툰 하단 및 릴스 오버레이에 원문 출처 기관명(`source_name`, 공공누리 제1유형)이 상시 표시된다.
+  1. 뉴스툰 표지에 출처 번호를 표시하고 마무리 슬라이드 하단에 같은 번호로 참고문헌을 표시한다. 해외 뉴스툰의 표지 상단에는 Global Voices 작성자와 원문 링크를 표시한다.
   2. 사용자가 릴스 우측 액션 레일의 `출처` 버튼을 누르면 출처 패널(모바일 바텀 시트)이 열린다.
-  3. 패널에서 뉴스툰 요약, 출처 기관명, 공공누리 제1유형 저작권 안내를 확인하고 `원문 기사 확인하기` 링크(`source_url`)를 클릭해 새 탭에서 원문을 열람한다.
+  3. 출처 패널에 국내는 공공누리 제1유형 안내를, 해외는 CC BY 라이선스 링크와 한국어 4컷 재구성 표시를 제공한다. 사용자는 `원문 기사 확인하기`(`source_url`)를 눌러 새 탭에서 원문을 열람한다.
 * **대안/예외 흐름:**
   * 외부 원문 링크는 `rel="noopener noreferrer"`로 새 탭에서 열려 현재 릴스 시청 위치가 유지된다.
-* **사후 조건:** 공공누리 제1유형 출처 표기 의무를 준수하면서 원문 기사로 심화 탐색이 가능하다.
+* **사후 조건:** 이용 조건에 맞는 국내외 출처와 원문 링크를 확인할 수 있다.
 
 ---
 
@@ -193,21 +193,23 @@ flowchart LR
 ---
 
 ### UC-09 / UC-10. 뉴스툰 자동 생성 배치 및 관리자 수동 실행
-* **액터:** 스케줄러, 관리자 (`ROLE_ADMIN`), 공공데이터포털 API, Spring AI
+* **액터:** 스케줄러, 관리자 (`ROLE_ADMIN`), 정책브리핑 API, Global Voices RSS, Spring AI
 * **사전 조건:** 수동 실행(`UC-10`)의 경우 `ROLE_ADMIN` 권한 JWT 필요.
 * **기본 흐름 (Main Flow):**
   1. 스케줄러 또는 관리자의 `POST /api/batch/run` 요청으로 `NewsToonCreateJob`이 실행된다.
-  2. **Reader:** 공공데이터포털 API(국내)와 **The Guardian Open Platform API(해외 영문 외신)** 에서 최신 기사를 수집한다(XML/JSON 파싱 및 HTML 태그 정제).
-  3. **Processor:**
-     * `newstoon.source_url`이 이미 DB에 존재하면 `null`을 반환해 중복 적재를 건너뛴다.
+  2. **Reader** — 국내 정책브리핑 API에서 본문과 관련 부처를 읽고, 해외 Global Voices RSS에서 `title`, `link`, `pubDate`, `dc:creator`, `content:encoded`를 읽어 본문 HTML의 텍스트를 추출한다. RSS 연결에는 별도 키가 필요 없다. [정책뉴스 API 명세](https://www.data.go.kr/data/15095335/openapi.do) · [Global Voices RSS](https://globalvoices.org/feed/)
+  3. **Processor**
+     * 국내는 공공누리 제1유형, 해외는 CC BY가 적용되는 자체 제작 기사인지 확인한다. 제휴 전재물이거나 가공 조건을 확인할 수 없는 기사는 건너뛰며, 원문 제3자 미디어는 처리하지 않는다.
+     * 국내는 `NewsItemId`로 식별하고 `ModifyId`를 비교한다. 해외는 RSS `guid`를 쓰며 비어 있으면 원문 URL을 사용한다. 공급원과 기사 키가 같고 변경이 없으면 대상에서 제외한다.
+     * 정책기사의 수정 차수가 증가하면 4컷을 다시 생성한다. 새 버전 저장이 성공하면 공개본을 갱신하고 이전 화풍 캐시를 무효화한다.
      * 신규 기사면 Spring AI `ChatClient`로 4컷 대본(JSON)을 생성한다(해외 영문 기사는 한국 독자 눈높이로 자연스럽게 의역·배경 풀이 각색). 이어 `ImageModel`로 컷 이미지를 생성해 로컬 업로드 경로(`./uploads/images/toons/`)에 저장한다.
-  4. **Writer:** MyBatis로 `newstoon`과 `newstoon_cut` 4건을 트랜잭션으로 일괄 저장한다.
+  4. **Writer** — 작성자·라이선스·원문 링크를 포함한 `newstoon`과 `newstoon_cut` 4건을 MyBatis로 트랜잭션에 저장한다.
   5. 실행 결과(`status`, `readCount`, `writtenCount`, `skippedCount`)를 반환한다.
 * **대안/예외 흐름:**
   * 일반 회원(`ROLE_USER`)이 `POST /api/batch/run`을 호출하면 `403 Forbidden`을 반환한다.
-  * 외부 AI API 일시 오류·타임아웃 발생 시 Spring Batch `faultTolerant().retryLimit(2).skipLimit(5)`로 재시도 후 건너뛰어 전체 배치 중단을 방지한다.
-  * 공공 API 키 또는 AI 키가 미설정된 로컬 환경에서는 내장 샘플 기사·규칙 기반 4컷 폴백으로 파이프라인을 안전하게 검증한다.
-* **사후 조건:** 신규 공공누리 제1유형 뉴스툰이 DB에 적재되어 릴스 피드에 즉시 노출된다.
+  * 외부 AI API 일시 오류와 타임아웃은 Spring Batch의 `ChunkOrientedStep`에서 기사당 최대 두 번 재시도한다. 해당 기사의 생성이 계속 실패하면 기록하고 건너뛴다. 건너뛴 기사가 다섯 건을 넘으면 스텝을 실패로 기록한다. [Spring Batch 6.0 재시도 설정](https://docs.spring.io/spring-batch/reference/6.0/step/chunk-oriented-processing/retry-logic.html)
+  * 공공 API 키 또는 AI 키가 미설정된 로컬 환경에서는 국내 정책기사와 Global Voices RSS 샘플, 규칙 기반 4컷 폴백으로 파이프라인을 안전하게 검증한다.
+* **사후 조건:** 국내 공공누리 제1유형 및 해외 CC BY 뉴스툰이 DB에 적재되어 국내외 피드에 노출된다. Global Voices에서 가져온 항목은 `GLOBAL` 카테고리에서 확인할 수 있다.
 
 ---
 

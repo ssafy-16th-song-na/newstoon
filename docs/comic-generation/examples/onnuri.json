@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "request": {
+    "article": {
+      "sourceProvider": "POLICY_BRIEFING",
+      "articleId": "148977582",
+      "sourceRevision": null,
+      "title": "디지털 온누리상품권 10% 특별 할인…이달 10~31일까지",
+      "publisher": "중소벤처기업부",
+      "author": null,
+      "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977582",
+      "publishedDate": "2026-12-09",
+      "language": "KO",
+      "license": {
+        "code": "KOGL_1",
+        "url": "https://www.kogl.or.kr/info/licenseType1.do"
+      },
+      "evidence": [
+        {
+          "evidenceId": "F1",
+          "text": "2026년 12월 10일부터 31일까지 디지털 온누리상품권 구매에 10% 특별 할인을 적용한다."
+        },
+        {
+          "evidenceId": "F2",
+          "text": "특별 할인으로 상품권을 최대 100만 원어치 살 수 있다. 기존 12월 일반 할인 한도와 별도다."
+        },
+        {
+          "evidenceId": "F3",
+          "text": "별도 신청 없이 행사 기간에 디지털온누리 앱에서 사면 할인이 적용된다. 예산이 소진되면 조기 종료될 수 있다."
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "EDITORIAL",
+      "visualDirection": "선명한 잉크 윤곽선과 따뜻한 저채도 색을 사용하는 한국 생활 웹툰풍.",
+      "dialogueTone": "친절하고 명료한 짧은 대화."
+    },
+    "characters": [
+      {
+        "characterId": "MINJI",
+        "displayName": "민지",
+        "role": "READER",
+        "appearance": "검은 단발, 청록색 패딩, 겨자색 목도리, 베이지색 장바구니를 든 손님.",
+        "speechStyle": "생활 속에서 떠오르는 질문을 짧게 한다."
+      },
+      {
+        "characterId": "MARKET_GUIDE",
+        "displayName": "시장 상인",
+        "role": "GUIDE",
+        "appearance": "남색 모자와 짙은 초록 앞치마를 입은 귤 가게 상인.",
+        "speechStyle": "할인 조건을 쉬운 존댓말로 설명한다."
+      }
+    ]
+  },
+  "storyboard": {
+    "headline": "디지털 온누리상품권 10% 특별 할인",
+    "world": {
+      "setting": "귤 가게가 있는 한국 전통시장",
+      "time": "겨울 저녁",
+      "palette": "청록색, 겨자색, 귤색, 따뜻한 조명색",
+      "recurringProps": [
+        "귤 상자",
+        "베이지색 장바구니",
+        "스마트폰"
+      ]
+    },
+    "cuts": [
+      {
+        "cutOrder": 1,
+        "beat": "SETUP",
+        "shot": "WIDE",
+        "castIds": [
+          "MINJI",
+          "MARKET_GUIDE"
+        ],
+        "action": "민지가 휴대폰을 들여다보다가 상인에게 고개를 든다.",
+        "keyVisual": "귤 가게 앞에서 잠시 고민하는 손님.",
+        "overlay": {
+          "speakerId": "MINJI",
+          "bubbleType": "SPEECH",
+          "captionText": "이번 달 할인 한도 다 썼는데, 더 살 수 있어요?",
+          "note": null
+        },
+        "evidenceIds": [
+          "F2"
+        ]
+      },
+      {
+        "cutOrder": 2,
+        "beat": "DEVELOPMENT",
+        "shot": "MEDIUM",
+        "castIds": [
+          "MINJI",
+          "MARKET_GUIDE"
+        ],
+        "action": "상인이 달력과 가격표 아이콘을 손짓으로 가리킨다.",
+        "keyVisual": "글자 없는 달력과 할인 가격표 아이콘.",
+        "overlay": {
+          "speakerId": "MARKET_GUIDE",
+          "bubbleType": "SPEECH",
+          "captionText": "12월 10~31일, 디지털 온누리상품권 10% 할인!",
+          "note": null
+        },
+        "evidenceIds": [
+          "F1"
+        ]
+      },
+      {
+        "cutOrder": 3,
+        "beat": "TURN",
+        "shot": "OVER_SHOULDER",
+        "castIds": [
+          "MINJI"
+        ],
+        "action": "민지가 두 디지털 쿠폰 묶음을 번갈아 본다.",
+        "keyVisual": "서로 구분된 파란색과 주황색 쿠폰 묶음.",
+        "overlay": {
+          "speakerId": null,
+          "bubbleType": "NARRATION",
+          "captionText": "일반 할인 한도와 별도로 최대 100만 원어치 추가 구매",
+          "note": null
+        },
+        "evidenceIds": [
+          "F2"
+        ]
+      },
+      {
+        "cutOrder": 4,
+        "beat": "RESOLUTION",
+        "shot": "CLOSE_UP",
+        "castIds": [
+          "MINJI"
+        ],
+        "action": "민지가 스마트폰의 구매 아이콘을 누르고 미소 짓는다.",
+        "keyVisual": "구매 아이콘과 작은 완료 체크.",
+        "overlay": {
+          "speakerId": "MINJI",
+          "bubbleType": "SPEECH",
+          "captionText": "디지털온누리 앱에서 사면 자동 적용!",
+          "note": "예산 소진 시 조기 종료"
+        },
+        "evidenceIds": [
+          "F3"
+        ]
+      }
+    ]
+  },
+  "imageSpec": {
+    "count": 4,
+    "format": "JPEG",
+    "mimeType": "image/jpeg",
+    "width": 1080,
+    "height": 1920,
+    "aspectRatio": "9:16",
+    "colorSpace": "sRGB",
+    "maxBytes": 1572864
+  }
+}
