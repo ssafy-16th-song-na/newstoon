@@ -1,0 +1,14 @@
+server:
+  address: 127.0.0.1
+
+spring:
+  application:
+    name: newstoon-api
+  datasource:
+    url: jdbc:h2:mem:newstoon;DB_CLOSE_DELAY=-1
+    username: sa
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never

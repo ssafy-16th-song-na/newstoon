@@ -1,0 +1,61 @@
+# Historical CI configuration. All pipelines disabled in this transfer copy.
+workflow:
+  rules:
+    - when: never
+
+stages:
+  - verify
+
+default:
+  interruptible: true
+
+mr_conventions:
+  stage: verify
+  image: node:24-bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - |
+      if ! printf '%s\n' "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" | grep -Eq '^[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$'; then
+        printf '%s\n' '브랜치 이름은 <이슈번호>-<영문-kebab-case> 형식이어야 합니다. 예: 12-policy-reader' >&2
+        exit 1
+      fi
+
+      title=${CI_MERGE_REQUEST_TITLE#Draft: }
+      if ! printf '%s\n' "$title" | grep -Eq '^(feat|fix|refactor|test|docs|build|ci|chore|revert): [^[:space:]]'; then
+        printf '%s\n' 'MR 제목은 <type>: <변경 요약> 형식이어야 합니다. 예: feat: 정책브리핑 수집기 추가' >&2
+        exit 1
+      fi
+
+backend_verify:
+  stage: verify
+  image: maven:3.9.16-eclipse-temurin-21
+  cache:
+    key:
+      prefix: maven-3.9.16
+      files:
+        - backend/pom.xml
+    paths:
+      - .m2/repository/
+  script:
+    - cd backend
+    - mvn --version
+    - mvn -B -ntp "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository" verify
+
+frontend_build:
+  stage: verify
+  image: node:24-bookworm-slim
+  cache:
+    key:
+      prefix: pnpm-node24
+      files:
+        - frontend/package.json
+        - frontend/pnpm-lock.yaml
+    paths:
+      - .pnpm-store/
+  script:
+    - cd frontend
+    - node --version
+    - npm install --global "$(node -p 'require("./package.json").packageManager')"
+    - pnpm install --frozen-lockfile --store-dir "$CI_PROJECT_DIR/.pnpm-store"
+    - pnpm build

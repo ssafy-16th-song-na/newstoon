@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+application-local.yml
+target/
+dist/
+node_modules/
+.m2/
+.pnpm-store/
+.idea/
+*.iml
+.project
+.classpath
+.settings/
+data/
+uploads/
+*.log
