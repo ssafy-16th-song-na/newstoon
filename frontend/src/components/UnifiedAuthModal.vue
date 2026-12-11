@@ -26,9 +26,11 @@ const readerGender = ref("UNSPECIFIED");
 const isCheckingAdmin = ref(false);
 const adminStatusLoaded = ref(false);
 const adminNeedsSetup = ref(false);
+const adminRequiresSetupToken = ref(false);
 const adminEmail = ref("admin@newstoon.kr");
 const adminPassword = ref("");
 const adminConfirmPassword = ref("");
+const adminSetupToken = ref("");
 
 // Shared submission & error state
 const isSubmitting = ref(false);
@@ -42,6 +44,7 @@ async function fetchAdminAuthStatus() {
     const data = await res.json();
     if (res.ok) {
       adminNeedsSetup.value = Boolean(data.needsSetup);
+      adminRequiresSetupToken.value = Boolean(data.requiresSetupToken);
       adminStatusLoaded.value = true;
     }
   } catch {
@@ -152,8 +155,13 @@ async function handleReaderSubmit() {
 async function handleAdminSubmit() {
   errorMessage.value = "";
   const trimmedPw = adminPassword.value.trim();
+  const trimmedSetupToken = adminSetupToken.value.trim();
 
   if (adminNeedsSetup.value) {
+    if (adminRequiresSetupToken.value && !trimmedSetupToken) {
+      errorMessage.value = "관리자 초기 설정 사전 인증 토큰을 입력해 주세요.";
+      return;
+    }
     if (trimmedPw.length < 8) {
       errorMessage.value = "최초 관리자 비밀번호는 8자 이상으로 설정해 주세요.";
       return;
@@ -172,9 +180,13 @@ async function handleAdminSubmit() {
     const endpoint = adminNeedsSetup.value
       ? "/api/admin/auth/setup"
       : "/api/admin/auth/login";
+    const headers = { "Content-Type": "application/json" };
+    if (adminNeedsSetup.value && adminRequiresSetupToken.value) {
+      headers["X-Admin-Setup-Token"] = trimmedSetupToken;
+    }
     const res = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         adminEmail: adminEmail.value.trim(),
         password: trimmedPw,
@@ -186,12 +198,16 @@ async function handleAdminSubmit() {
       if (data.needsSetup) {
         adminNeedsSetup.value = true;
       }
+      if (typeof data.requiresSetupToken === "boolean") {
+        adminRequiresSetupToken.value = data.requiresSetupToken;
+      }
       errorMessage.value = data.error || "관리자 인증에 실패했습니다.";
       return;
     }
 
     adminPassword.value = "";
     adminConfirmPassword.value = "";
+    adminSetupToken.value = "";
     emit("adminAuthenticated", {
       token: data.token,
       adminEmail: data.adminEmail,
@@ -589,6 +605,29 @@ async function handleAdminSubmit() {
                 type="password"
                 autocomplete="new-password"
                 placeholder="비밀번호를 한 번 더 입력"
+                class="w-full pl-9 pr-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
+              />
+            </div>
+          </div>
+
+          <div v-if="adminNeedsSetup && adminRequiresSetupToken" class="space-y-1">
+            <label
+              for="a-setup-token"
+              class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]"
+            >
+              초기 설정 사전 인증 토큰
+            </label>
+            <div class="relative flex items-center">
+              <Shield
+                :stroke-width="1.75"
+                class="w-4 h-4 text-[#8E8C84] absolute left-3 pointer-events-none"
+              />
+              <input
+                id="a-setup-token"
+                v-model="adminSetupToken"
+                type="password"
+                autocomplete="off"
+                placeholder="서버 ADMIN_SETUP_TOKEN 입력"
                 class="w-full pl-9 pr-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
               />
             </div>

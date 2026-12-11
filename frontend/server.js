@@ -312,6 +312,7 @@ app.post("/api/admin/auth/login", (req, res) => {
     res.status(409).json({
       error: "먼저 최초 관리자 비밀번호를 설정해 주세요.",
       needsSetup: true,
+      requiresSetupToken: setupPolicy.requiresSetupToken,
     });
     return;
   }
@@ -736,76 +737,171 @@ function checkSlidingWindowLimit(bucketKey, maxRequests, windowMs) {
   return { allowed: true };
 }
 
-function validateOptionalString(value, maxLen, fieldLabel) {
-  if (value === undefined || value === null) return null;
+function normalizeStringField(value, maxLen, fieldLabel, { required = false } = {}) {
+  if (value === undefined || value === null) {
+    if (required) {
+      return { error: `${fieldLabel}이(가) 필요합니다.` };
+    }
+    return { value: "" };
+  }
   if (typeof value !== "string") {
-    return `${fieldLabel} 형식이 올바르지 않습니다.`;
+    return { error: `${fieldLabel} 형식이 올바르지 않습니다.` };
   }
-  if (value.trim().length > maxLen) {
-    return `${fieldLabel}은(는) ${maxLen}자 이하로 입력해 주세요.`;
+  const normalized = value.trim();
+  if (required && !normalized) {
+    return { error: `${fieldLabel}이(가) 필요합니다.` };
   }
-  return null;
+  if (normalized.length > maxLen) {
+    return { error: `${fieldLabel}은(는) ${maxLen}자 이하로 입력해 주세요.` };
+  }
+  return { value: normalized };
 }
 
-function validateToonPayload(toon) {
+function normalizeToonPayload(toon) {
   if (!toon || typeof toon !== "object" || Array.isArray(toon)) {
-    return "뉴스 문맥 정보가 올바르지 않습니다.";
-  }
-  if (typeof toon.title !== "string" || !toon.title.trim()) {
-    return "뉴스 제목이 필요합니다.";
-  }
-  const checks = [
-    validateOptionalString(toon.title, GEMINI_LIMITS.maxToonTitleLength, "뉴스 제목"),
-    validateOptionalString(toon.subtitle, GEMINI_LIMITS.maxToonSubtitleLength, "뉴스 부제"),
-    validateOptionalString(toon.categoryLabel, GEMINI_LIMITS.maxToonMetaLength, "카테고리"),
-    validateOptionalString(toon.sourceName, GEMINI_LIMITS.maxToonMetaLength, "출처"),
-    validateOptionalString(toon.licenseType, GEMINI_LIMITS.maxToonMetaLength, "라이선스"),
-    validateOptionalString(
-      toon.fullArticleContext,
-      GEMINI_LIMITS.maxToonContextLength,
-      "기사 원문 맥락"
-    ),
-  ];
-  for (const err of checks) {
-    if (err) return err;
+    return { error: "뉴스 문맥 정보가 올바르지 않습니다." };
   }
 
+  const titleRes = normalizeStringField(
+    toon.title,
+    GEMINI_LIMITS.maxToonTitleLength,
+    "뉴스 제목",
+    { required: true }
+  );
+  if (titleRes.error) return { error: titleRes.error };
+
+  const subtitleRes = normalizeStringField(
+    toon.subtitle,
+    GEMINI_LIMITS.maxToonSubtitleLength,
+    "뉴스 부제"
+  );
+  if (subtitleRes.error) return { error: subtitleRes.error };
+
+  const categoryRes = normalizeStringField(
+    toon.categoryLabel,
+    GEMINI_LIMITS.maxToonMetaLength,
+    "카테고리"
+  );
+  if (categoryRes.error) return { error: categoryRes.error };
+
+  const sourceRes = normalizeStringField(
+    toon.sourceName,
+    GEMINI_LIMITS.maxToonMetaLength,
+    "출처"
+  );
+  if (sourceRes.error) return { error: sourceRes.error };
+
+  const licenseRes = normalizeStringField(
+    toon.licenseType,
+    GEMINI_LIMITS.maxToonMetaLength,
+    "라이선스"
+  );
+  if (licenseRes.error) return { error: licenseRes.error };
+
+  const contextRes = normalizeStringField(
+    toon.fullArticleContext,
+    GEMINI_LIMITS.maxToonContextLength,
+    "기사 원문 맥락"
+  );
+  if (contextRes.error) return { error: contextRes.error };
+
+  const aiSummaryPoints = [];
   if (toon.aiSummaryPoints !== undefined) {
     if (
       !Array.isArray(toon.aiSummaryPoints) ||
       toon.aiSummaryPoints.length > GEMINI_LIMITS.maxSummaryPoints
     ) {
-      return `요약 항목은 최대 ${GEMINI_LIMITS.maxSummaryPoints}개까지 허용됩니다.`;
+      return {
+        error: `요약 항목은 최대 ${GEMINI_LIMITS.maxSummaryPoints}개까지 허용됩니다.`,
+      };
     }
     for (const pt of toon.aiSummaryPoints) {
-      if (typeof pt !== "string" || pt.length > GEMINI_LIMITS.maxSummaryPointLength) {
-        return `요약 항목은 각 ${GEMINI_LIMITS.maxSummaryPointLength}자 이하 문자열이어야 합니다.`;
+      const ptRes = normalizeStringField(
+        pt,
+        GEMINI_LIMITS.maxSummaryPointLength,
+        "요약 항목"
+      );
+      if (ptRes.error) return { error: ptRes.error };
+      if (ptRes.value) {
+        aiSummaryPoints.push(ptRes.value);
       }
     }
   }
 
+  const cuts = [];
   if (toon.cuts !== undefined) {
     if (!Array.isArray(toon.cuts) || toon.cuts.length > GEMINI_LIMITS.maxCuts) {
-      return `컷 데이터는 최대 ${GEMINI_LIMITS.maxCuts}개까지 허용됩니다.`;
+      return {
+        error: `컷 데이터는 최대 ${GEMINI_LIMITS.maxCuts}개까지 허용됩니다.`,
+      };
     }
     for (const cut of toon.cuts) {
-      if (!cut || typeof cut !== "object") {
-        return "컷 데이터 형식이 올바르지 않습니다.";
+      if (!cut || typeof cut !== "object" || Array.isArray(cut)) {
+        return { error: "컷 데이터 형식이 올바르지 않습니다." };
       }
-      const cutChecks = [
-        validateOptionalString(cut.sceneBanner, GEMINI_LIMITS.maxCutFieldLength, "장면 배너"),
-        validateOptionalString(cut.speakerName, GEMINI_LIMITS.maxCutFieldLength, "화자 이름"),
-        validateOptionalString(cut.primaryDialogue, GEMINI_LIMITS.maxCutFieldLength, "기본 대사"),
-        validateOptionalString(cut.secondarySpeaker, GEMINI_LIMITS.maxCutFieldLength, "보조 화자"),
-        validateOptionalString(cut.secondaryDialogue, GEMINI_LIMITS.maxCutFieldLength, "보조 대사"),
-      ];
-      for (const err of cutChecks) {
-        if (err) return err;
+      if (
+        !Number.isInteger(cut.cutOrder) ||
+        cut.cutOrder < 1 ||
+        cut.cutOrder > GEMINI_LIMITS.maxCuts
+      ) {
+        return {
+          error: `컷 순서(cutOrder)는 1 이상 ${GEMINI_LIMITS.maxCuts} 이하의 정수여야 합니다.`,
+        };
       }
+      const sceneBannerRes = normalizeStringField(
+        cut.sceneBanner,
+        GEMINI_LIMITS.maxCutFieldLength,
+        "장면 배너"
+      );
+      if (sceneBannerRes.error) return { error: sceneBannerRes.error };
+      const speakerNameRes = normalizeStringField(
+        cut.speakerName,
+        GEMINI_LIMITS.maxCutFieldLength,
+        "화자 이름"
+      );
+      if (speakerNameRes.error) return { error: speakerNameRes.error };
+      const primaryDialogueRes = normalizeStringField(
+        cut.primaryDialogue,
+        GEMINI_LIMITS.maxCutFieldLength,
+        "기본 대사"
+      );
+      if (primaryDialogueRes.error) return { error: primaryDialogueRes.error };
+      const secondarySpeakerRes = normalizeStringField(
+        cut.secondarySpeaker,
+        GEMINI_LIMITS.maxCutFieldLength,
+        "보조 화자"
+      );
+      if (secondarySpeakerRes.error) return { error: secondarySpeakerRes.error };
+      const secondaryDialogueRes = normalizeStringField(
+        cut.secondaryDialogue,
+        GEMINI_LIMITS.maxCutFieldLength,
+        "보조 대사"
+      );
+      if (secondaryDialogueRes.error) return { error: secondaryDialogueRes.error };
+
+      cuts.push({
+        cutOrder: cut.cutOrder,
+        sceneBanner: sceneBannerRes.value,
+        speakerName: speakerNameRes.value,
+        primaryDialogue: primaryDialogueRes.value,
+        secondarySpeaker: secondarySpeakerRes.value,
+        secondaryDialogue: secondaryDialogueRes.value,
+      });
     }
   }
 
-  return null;
+  return {
+    value: {
+      title: titleRes.value,
+      subtitle: subtitleRes.value,
+      categoryLabel: categoryRes.value,
+      sourceName: sourceRes.value,
+      licenseType: licenseRes.value,
+      fullArticleContext: contextRes.value,
+      aiSummaryPoints,
+      cuts,
+    },
+  };
 }
 
 function getGeminiClient() {
@@ -844,32 +940,30 @@ app.post("/api/chat", async (req, res) => {
   try {
     const { toon, styleName, history, message } = req.body ?? {};
 
-    if (!toon || !message || typeof message !== "string" || !message.trim()) {
-      res.status(400).json({ error: "질문 내용과 뉴스 문맥이 필요합니다." });
+    const messageRes = normalizeStringField(
+      message,
+      GEMINI_LIMITS.maxChatMessageLength,
+      "질문 내용",
+      { required: true }
+    );
+    if (messageRes.error) {
+      res.status(400).json({ error: messageRes.error });
       return;
     }
 
-    const trimmedMessage = message.trim();
-    if (trimmedMessage.length > GEMINI_LIMITS.maxChatMessageLength) {
-      res.status(400).json({
-        error: `질문은 ${GEMINI_LIMITS.maxChatMessageLength}자 이하로 입력해 주세요.`,
-      });
-      return;
-    }
-
-    const styleErr = validateOptionalString(
+    const styleNameRes = normalizeStringField(
       styleName,
       GEMINI_LIMITS.maxStyleNameLength,
       "스타일 이름"
     );
-    if (styleErr) {
-      res.status(400).json({ error: styleErr });
+    if (styleNameRes.error) {
+      res.status(400).json({ error: styleNameRes.error });
       return;
     }
 
-    const toonErr = validateToonPayload(toon);
-    if (toonErr) {
-      res.status(400).json({ error: toonErr });
+    const toonRes = normalizeToonPayload(toon);
+    if (toonRes.error) {
+      res.status(400).json({ error: toonRes.error });
       return;
     }
 
@@ -878,30 +972,43 @@ app.post("/api/chat", async (req, res) => {
       return;
     }
 
-    const recentHistory = Array.isArray(history)
+    const rawRecentHistory = Array.isArray(history)
       ? history.slice(-GEMINI_LIMITS.maxHistoryItems)
       : [];
-    for (const item of recentHistory) {
-      if (
-        !item ||
-        typeof item !== "object" ||
-        typeof item.text !== "string" ||
-        item.text.length > GEMINI_LIMITS.maxHistoryTextLength
-      ) {
-        res.status(400).json({
-          error: `대화 기록 항목은 각 ${GEMINI_LIMITS.maxHistoryTextLength}자 이하 문자열이어야 합니다.`,
-        });
+    const normalizedHistory = [];
+    for (const item of rawRecentHistory) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        res.status(400).json({ error: "대화 기록 형식이 올바르지 않습니다." });
         return;
       }
+      if (item.role !== "user" && item.role !== "assistant") {
+        res.status(400).json({ error: "대화 기록 역할(role)이 올바르지 않습니다." });
+        return;
+      }
+      const textRes = normalizeStringField(
+        item.text,
+        GEMINI_LIMITS.maxHistoryTextLength,
+        "대화 기록 항목",
+        { required: true }
+      );
+      if (textRes.error) {
+        res.status(400).json({ error: textRes.error });
+        return;
+      }
+      normalizedHistory.push({ role: item.role, text: textRes.value });
     }
+
+    const normalizedToon = toonRes.value;
+    const normalizedStyleName = styleNameRes.value;
+    const normalizedMessage = messageRes.value;
 
     const ai = getGeminiClient();
 
-    const cutsText = (toon.cuts || [])
+    const cutsText = normalizedToon.cuts
       .map(
         (c) =>
           `${c.cutOrder}컷 [${c.sceneBanner}]: ${c.speakerName} "${c.primaryDialogue}"` +
-          (c.secondaryDialogue ? ` / ${c.secondarySpeaker ?? "상대"} "${c.secondaryDialogue}"` : "")
+          (c.secondaryDialogue ? ` / ${c.secondarySpeaker || "상대"} "${c.secondaryDialogue}"` : "")
       )
       .join("\n");
 
@@ -909,16 +1016,16 @@ app.post("/api/chat", async (req, res) => {
 현재 사용자가 보고 있는 4컷 만화 뉴스의 내용과 공공·외신 원문 컨텍스트를 바탕으로 정확하고 친절하게 한국어로 답변하세요.
 
 [현재 뉴스 정보]
-- 제목: ${toon.title}
-- 부제: ${toon.subtitle}
-- 분야: ${toon.categoryLabel}
-- 출처: ${toon.sourceName} (${toon.licenseType})
-- 현재 적용 캐릭터/화풍: ${styleName || "뉴스툰 오리지널"}
+- 제목: ${normalizedToon.title}
+- 부제: ${normalizedToon.subtitle}
+- 분야: ${normalizedToon.categoryLabel}
+- 출처: ${normalizedToon.sourceName} (${normalizedToon.licenseType})
+- 현재 적용 캐릭터/화풍: ${normalizedStyleName || "뉴스툰 오리지널"}
 - 핵심 요약:
-${(toon.aiSummaryPoints || []).map((p, i) => `  ${i + 1}. ${p}`).join("\n")}
+${normalizedToon.aiSummaryPoints.map((p, i) => `  ${i + 1}. ${p}`).join("\n")}
 
 [상세 원문 맥락]
-${toon.fullArticleContext}
+${normalizedToon.fullArticleContext}
 
 [4컷 만화 대본]
 ${cutsText}
@@ -929,8 +1036,8 @@ ${cutsText}
 3. 전문 용어나 해외 제도 배경이 나오면 초보자도 바로 이해할 수 있게 쉽게 풀어주세요.`;
 
     const conversationPrompt = [
-      ...recentHistory.map((h) => `${h.role === "user" ? "사용자" : "AI 챗봇"}: ${h.text}`),
-      `사용자: ${trimmedMessage}`,
+      ...normalizedHistory.map((h) => `${h.role === "user" ? "사용자" : "AI 챗봇"}: ${h.text}`),
+      `사용자: ${normalizedMessage}`,
     ].join("\n\n");
 
     const response = await ai.models.generateContent({
@@ -986,39 +1093,73 @@ app.post("/api/remix", requireUserAuth, async (req, res) => {
   try {
     const { toon, styleKey, styleName, toneGuide, customPrompt } = req.body ?? {};
 
-    if (!toon || typeof styleKey !== "string" || !styleKey.trim()) {
-      res.status(400).json({ error: "뉴스 데이터와 스타일 정보가 필요합니다." });
+    const styleKeyRes = normalizeStringField(
+      styleKey,
+      GEMINI_LIMITS.maxStyleKeyLength,
+      "스타일 키",
+      { required: true }
+    );
+    if (styleKeyRes.error) {
+      res.status(400).json({ error: styleKeyRes.error });
       return;
     }
 
-    const inputChecks = [
-      validateOptionalString(styleKey, GEMINI_LIMITS.maxStyleKeyLength, "스타일 키"),
-      validateOptionalString(styleName, GEMINI_LIMITS.maxStyleNameLength, "스타일 이름"),
-      validateOptionalString(toneGuide, GEMINI_LIMITS.maxToneGuideLength, "말투 가이드"),
-      validateOptionalString(customPrompt, GEMINI_LIMITS.maxCustomPromptLength, "직접 입력 화자"),
-      validateToonPayload(toon),
-    ];
-    for (const err of inputChecks) {
-      if (err) {
-        res.status(400).json({ error: err });
-        return;
-      }
+    const styleNameRes = normalizeStringField(
+      styleName,
+      GEMINI_LIMITS.maxStyleNameLength,
+      "스타일 이름"
+    );
+    if (styleNameRes.error) {
+      res.status(400).json({ error: styleNameRes.error });
+      return;
     }
+
+    const toneGuideRes = normalizeStringField(
+      toneGuide,
+      GEMINI_LIMITS.maxToneGuideLength,
+      "말투 가이드"
+    );
+    if (toneGuideRes.error) {
+      res.status(400).json({ error: toneGuideRes.error });
+      return;
+    }
+
+    const customPromptRes = normalizeStringField(
+      customPrompt,
+      GEMINI_LIMITS.maxCustomPromptLength,
+      "직접 입력 화자"
+    );
+    if (customPromptRes.error) {
+      res.status(400).json({ error: customPromptRes.error });
+      return;
+    }
+
+    const toonRes = normalizeToonPayload(toon);
+    if (toonRes.error) {
+      res.status(400).json({ error: toonRes.error });
+      return;
+    }
+
+    const normalizedToon = toonRes.value;
+    const normalizedStyleKey = styleKeyRes.value;
+    const normalizedStyleName = styleNameRes.value;
+    const normalizedToneGuide = toneGuideRes.value;
+    const normalizedCustomPrompt = customPromptRes.value;
 
     const ai = getGeminiClient();
 
-    const targetPersona = customPrompt?.trim()
-      ? `사용자 커스텀 캐릭터: "${customPrompt.trim()}" (저작권 침해 없이 안전하고 개성 있는 화풍·말투로 각색)`
-      : `${styleName || styleKey} — 말투 가이드: ${toneGuide || "친절하고 생동감 있는 대화체"}`;
+    const targetPersona = normalizedCustomPrompt
+      ? `사용자 커스텀 캐릭터: "${normalizedCustomPrompt}" (저작권 침해 없이 안전하고 개성 있는 화풍·말투로 각색)`
+      : `${normalizedStyleName || normalizedStyleKey} — 말투 가이드: ${normalizedToneGuide || "친절하고 생동감 있는 대화체"}`;
 
     const prompt = `다음 뉴스 기사의 핵심 사실을 정확히 유지하면서, 요청된 캐릭터·화풍의 말투로 4컷 만화(기-승-전-결) 대본을 한국어로 리믹스해주세요.
 
 [원본 뉴스]
-제목: ${toon.title}
-부제: ${toon.subtitle}
-출처: ${toon.sourceName}
-요약: ${(toon.aiSummaryPoints || []).join(" / ")}
-상세: ${toon.fullArticleContext}
+제목: ${normalizedToon.title}
+부제: ${normalizedToon.subtitle}
+출처: ${normalizedToon.sourceName}
+요약: ${normalizedToon.aiSummaryPoints.join(" / ")}
+상세: ${normalizedToon.fullArticleContext}
 
 [목표 캐릭터 및 말투]
 ${targetPersona}
