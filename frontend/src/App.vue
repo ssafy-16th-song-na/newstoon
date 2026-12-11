@@ -559,6 +559,13 @@ function handleResetChat() {
 
 // Style Remix API Call
 async function generateStyleRemix(styleKey, styleName, toneGuide, customPrompt) {
+  if (!userToken.value) {
+    remixError.value = "화풍 각색은 회원 전용 기능입니다. 로그인 후 이용해 주세요.";
+    lastFailedRemixArgs.value = { styleKey, styleName, toneGuide, customPrompt };
+    openAuthModal("reader");
+    return;
+  }
+
   const toon = activeToon.value;
   isRemixing.value = true;
   remixError.value = null;
@@ -567,7 +574,10 @@ async function generateStyleRemix(styleKey, styleName, toneGuide, customPrompt) 
   try {
     const res = await fetch("/api/remix", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${userToken.value}`,
+      },
       body: JSON.stringify({
         toon: {
           title: toon.title,
@@ -588,6 +598,11 @@ async function generateStyleRemix(styleKey, styleName, toneGuide, customPrompt) 
 
     const data = await res.json();
     if (!res.ok) {
+      if (res.status === 401) {
+        userToken.value = null;
+        currentUser.value = null;
+        openAuthModal("reader");
+      }
       throw new Error(data.error || "대본 각색에 실패했습니다.");
     }
 

@@ -11,9 +11,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = (process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+const IS_EXTERNAL_BIND = !LOOPBACK_HOSTS.has(HOST.toLowerCase());
 
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "256kb" }));
 
 // ============================================================
 // Server-Side Admin Authentication (Bearer Session + scrypt)
@@ -36,6 +39,37 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 function getEnvAdminPasscode() {
   const raw = process.env.ADMIN_PASSCODE;
   return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+function getEnvAdminSetupToken() {
+  const raw = process.env.ADMIN_SETUP_TOKEN;
+  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+function isLoopbackAddress(addr) {
+  if (typeof addr !== "string") return false;
+  const normalized = addr.trim().toLowerCase();
+  return (
+    normalized === "127.0.0.1" ||
+    normalized === "::1" ||
+    normalized === "::ffff:127.0.0.1"
+  );
+}
+
+function canAllowAdminSetup(req) {
+  const envConfigured = Boolean(getEnvAdminPasscode());
+  if (envConfigured || claimedAdminCredential !== null) {
+    return { allowed: false, requiresSetupToken: false };
+  }
+  const setupToken = getEnvAdminSetupToken();
+  const isLocalClient = isLoopbackAddress(req.socket?.remoteAddress);
+  if (!IS_EXTERNAL_BIND && isLocalClient && !setupToken) {
+    return { allowed: true, requiresSetupToken: false };
+  }
+  if (setupToken) {
+    return { allowed: true, requiresSetupToken: true };
+  }
+  return { allowed: false, requiresSetupToken: true };
 }
 
 function constantTimeStringEqual(a, b) {
@@ -139,13 +173,16 @@ function recordLoginFailure(ipKey) {
 app.get("/api/admin/auth/status", (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const envConfigured = Boolean(getEnvAdminPasscode());
-  const needsSetup = !envConfigured && claimedAdminCredential === null;
+  const setupPolicy = canAllowAdminSetup(req);
+  const needsSetup = !envConfigured && claimedAdminCredential === null && setupPolicy.allowed;
   const session = verifyAdminToken(extractBearerToken(req));
   res.json({
     authenticated: Boolean(session),
     adminEmail: session ? session.adminEmail : null,
     needsSetup,
     envConfigured,
+    setupAllowed: setupPolicy.allowed,
+    requiresSetupToken: setupPolicy.requiresSetupToken,
   });
 });
 
@@ -157,6 +194,46 @@ app.post("/api/admin/auth/setup", (req, res) => {
       error: "관리자 비밀번호가 이미 설정되어 있습니다. 로그인 화면을 이용해 주세요.",
     });
     return;
+  }
+
+  const setupPolicy = canAllowAdminSetup(req);
+  if (!setupPolicy.allowed) {
+    res.status(403).json({
+      error:
+        "외부 바인딩 환경에서는 최초 관리자 설정이 비활성화됩니다. ADMIN_PASSCODE 또는 ADMIN_SETUP_TOKEN을 설정해 주세요.",
+    });
+    return;
+  }
+
+  if (setupPolicy.requiresSetupToken) {
+    const ipKey = `setup:${req.ip || "local"}`;
+    const rate = checkLoginRateLimit(ipKey);
+    if (!rate.allowed) {
+      res.setHeader("Retry-After", String(rate.retryAfterSec));
+      res.status(429).json({
+        error: `초기 설정 시도가 너무 많습니다. ${Math.max(1, Math.ceil(rate.retryAfterSec / 60))}분 후 다시 시도해 주세요.`,
+      });
+      return;
+    }
+
+    const headerToken = req.headers["x-admin-setup-token"];
+    const bodyToken = req.body?.setupToken;
+    const providedToken =
+      typeof headerToken === "string" && headerToken.trim().length > 0
+        ? headerToken.trim()
+        : typeof bodyToken === "string" && bodyToken.trim().length > 0
+          ? bodyToken.trim()
+          : null;
+
+    const expectedToken = getEnvAdminSetupToken();
+    if (!providedToken || !expectedToken || !constantTimeStringEqual(providedToken, expectedToken)) {
+      recordLoginFailure(ipKey);
+      res.status(401).json({
+        error: "관리자 초기 설정 사전 인증 토큰(X-Admin-Setup-Token)이 필요합니다.",
+      });
+      return;
+    }
+    loginAttemptsByIp.delete(ipKey);
   }
 
   const { password, adminEmail } = req.body ?? {};
@@ -224,6 +301,14 @@ app.post("/api/admin/auth/login", (req, res) => {
   }
 
   if (!claimedAdminCredential) {
+    const setupPolicy = canAllowAdminSetup(req);
+    if (!setupPolicy.allowed) {
+      res.status(403).json({
+        error:
+          "외부 바인딩 환경에서는 서버 환경변수 ADMIN_PASSCODE를 설정한 뒤 로그인해 주세요.",
+      });
+      return;
+    }
     res.status(409).json({
       error: "먼저 최초 관리자 비밀번호를 설정해 주세요.",
       needsSetup: true,
@@ -600,6 +685,129 @@ app.delete("/api/user/account", requireUserAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ============================================================
+// Gemini API Rate Limiting & Input Validation
+// ============================================================
+const GEMINI_LIMITS = {
+  chatWindowMs: 60 * 1000,
+  chatMaxRequests: 15,
+  remixWindowMs: 60 * 1000,
+  remixMaxRequests: 5,
+  maxChatMessageLength: 500,
+  maxHistoryItems: 6,
+  maxHistoryTextLength: 1000,
+  maxStyleKeyLength: 40,
+  maxStyleNameLength: 80,
+  maxToneGuideLength: 200,
+  maxCustomPromptLength: 60,
+  maxToonTitleLength: 200,
+  maxToonSubtitleLength: 300,
+  maxToonMetaLength: 100,
+  maxToonContextLength: 4000,
+  maxSummaryPoints: 10,
+  maxSummaryPointLength: 300,
+  maxCuts: 6,
+  maxCutFieldLength: 300,
+};
+
+const apiRateBuckets = new Map();
+
+function checkSlidingWindowLimit(bucketKey, maxRequests, windowMs) {
+  const now = Date.now();
+  if (apiRateBuckets.size > 5000) {
+    for (const [key, entry] of apiRateBuckets.entries()) {
+      if (now >= entry.resetAt) {
+        apiRateBuckets.delete(key);
+      }
+    }
+  }
+  const existing = apiRateBuckets.get(bucketKey);
+  if (!existing || now >= existing.resetAt) {
+    apiRateBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return { allowed: true };
+  }
+  if (existing.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  existing.count += 1;
+  return { allowed: true };
+}
+
+function validateOptionalString(value, maxLen, fieldLabel) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
+    return `${fieldLabel} 형식이 올바르지 않습니다.`;
+  }
+  if (value.trim().length > maxLen) {
+    return `${fieldLabel}은(는) ${maxLen}자 이하로 입력해 주세요.`;
+  }
+  return null;
+}
+
+function validateToonPayload(toon) {
+  if (!toon || typeof toon !== "object" || Array.isArray(toon)) {
+    return "뉴스 문맥 정보가 올바르지 않습니다.";
+  }
+  if (typeof toon.title !== "string" || !toon.title.trim()) {
+    return "뉴스 제목이 필요합니다.";
+  }
+  const checks = [
+    validateOptionalString(toon.title, GEMINI_LIMITS.maxToonTitleLength, "뉴스 제목"),
+    validateOptionalString(toon.subtitle, GEMINI_LIMITS.maxToonSubtitleLength, "뉴스 부제"),
+    validateOptionalString(toon.categoryLabel, GEMINI_LIMITS.maxToonMetaLength, "카테고리"),
+    validateOptionalString(toon.sourceName, GEMINI_LIMITS.maxToonMetaLength, "출처"),
+    validateOptionalString(toon.licenseType, GEMINI_LIMITS.maxToonMetaLength, "라이선스"),
+    validateOptionalString(
+      toon.fullArticleContext,
+      GEMINI_LIMITS.maxToonContextLength,
+      "기사 원문 맥락"
+    ),
+  ];
+  for (const err of checks) {
+    if (err) return err;
+  }
+
+  if (toon.aiSummaryPoints !== undefined) {
+    if (
+      !Array.isArray(toon.aiSummaryPoints) ||
+      toon.aiSummaryPoints.length > GEMINI_LIMITS.maxSummaryPoints
+    ) {
+      return `요약 항목은 최대 ${GEMINI_LIMITS.maxSummaryPoints}개까지 허용됩니다.`;
+    }
+    for (const pt of toon.aiSummaryPoints) {
+      if (typeof pt !== "string" || pt.length > GEMINI_LIMITS.maxSummaryPointLength) {
+        return `요약 항목은 각 ${GEMINI_LIMITS.maxSummaryPointLength}자 이하 문자열이어야 합니다.`;
+      }
+    }
+  }
+
+  if (toon.cuts !== undefined) {
+    if (!Array.isArray(toon.cuts) || toon.cuts.length > GEMINI_LIMITS.maxCuts) {
+      return `컷 데이터는 최대 ${GEMINI_LIMITS.maxCuts}개까지 허용됩니다.`;
+    }
+    for (const cut of toon.cuts) {
+      if (!cut || typeof cut !== "object") {
+        return "컷 데이터 형식이 올바르지 않습니다.";
+      }
+      const cutChecks = [
+        validateOptionalString(cut.sceneBanner, GEMINI_LIMITS.maxCutFieldLength, "장면 배너"),
+        validateOptionalString(cut.speakerName, GEMINI_LIMITS.maxCutFieldLength, "화자 이름"),
+        validateOptionalString(cut.primaryDialogue, GEMINI_LIMITS.maxCutFieldLength, "기본 대사"),
+        validateOptionalString(cut.secondarySpeaker, GEMINI_LIMITS.maxCutFieldLength, "보조 화자"),
+        validateOptionalString(cut.secondaryDialogue, GEMINI_LIMITS.maxCutFieldLength, "보조 대사"),
+      ];
+      for (const err of cutChecks) {
+        if (err) return err;
+      }
+    }
+  }
+
+  return null;
+}
+
 function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -618,12 +826,73 @@ function getGeminiClient() {
 }
 
 app.post("/api/chat", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const ipKey = `chat:${req.ip || "local"}`;
+  const rate = checkSlidingWindowLimit(
+    ipKey,
+    GEMINI_LIMITS.chatMaxRequests,
+    GEMINI_LIMITS.chatWindowMs
+  );
+  if (!rate.allowed) {
+    res.setHeader("Retry-After", String(rate.retryAfterSec));
+    res.status(429).json({
+      error: `질문 요청이 너무 많습니다. ${rate.retryAfterSec}초 후 다시 시도해 주세요.`,
+    });
+    return;
+  }
+
   try {
     const { toon, styleName, history, message } = req.body ?? {};
 
     if (!toon || !message || typeof message !== "string" || !message.trim()) {
       res.status(400).json({ error: "질문 내용과 뉴스 문맥이 필요합니다." });
       return;
+    }
+
+    const trimmedMessage = message.trim();
+    if (trimmedMessage.length > GEMINI_LIMITS.maxChatMessageLength) {
+      res.status(400).json({
+        error: `질문은 ${GEMINI_LIMITS.maxChatMessageLength}자 이하로 입력해 주세요.`,
+      });
+      return;
+    }
+
+    const styleErr = validateOptionalString(
+      styleName,
+      GEMINI_LIMITS.maxStyleNameLength,
+      "스타일 이름"
+    );
+    if (styleErr) {
+      res.status(400).json({ error: styleErr });
+      return;
+    }
+
+    const toonErr = validateToonPayload(toon);
+    if (toonErr) {
+      res.status(400).json({ error: toonErr });
+      return;
+    }
+
+    if (history !== undefined && !Array.isArray(history)) {
+      res.status(400).json({ error: "대화 기록 형식이 올바르지 않습니다." });
+      return;
+    }
+
+    const recentHistory = Array.isArray(history)
+      ? history.slice(-GEMINI_LIMITS.maxHistoryItems)
+      : [];
+    for (const item of recentHistory) {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        typeof item.text !== "string" ||
+        item.text.length > GEMINI_LIMITS.maxHistoryTextLength
+      ) {
+        res.status(400).json({
+          error: `대화 기록 항목은 각 ${GEMINI_LIMITS.maxHistoryTextLength}자 이하 문자열이어야 합니다.`,
+        });
+        return;
+      }
     }
 
     const ai = getGeminiClient();
@@ -659,10 +928,9 @@ ${cutsText}
 2. 답변은 모바일·사이드바에서 읽기 좋게 3~5문장 또는 짧은 핵심 글머리표로 명료하게 정리하세요.
 3. 전문 용어나 해외 제도 배경이 나오면 초보자도 바로 이해할 수 있게 쉽게 풀어주세요.`;
 
-    const recentHistory = Array.isArray(history) ? history.slice(-6) : [];
     const conversationPrompt = [
       ...recentHistory.map((h) => `${h.role === "user" ? "사용자" : "AI 챗봇"}: ${h.text}`),
-      `사용자: ${message.trim()}`,
+      `사용자: ${trimmedMessage}`,
     ].join("\n\n");
 
     const response = await ai.models.generateContent({
@@ -688,13 +956,53 @@ ${cutsText}
   }
 });
 
-app.post("/api/remix", async (req, res) => {
+app.post("/api/remix", requireUserAuth, async (req, res) => {
+  const userRate = checkSlidingWindowLimit(
+    `remix:user:${req.userSession.user.id}`,
+    GEMINI_LIMITS.remixMaxRequests,
+    GEMINI_LIMITS.remixWindowMs
+  );
+  if (!userRate.allowed) {
+    res.setHeader("Retry-After", String(userRate.retryAfterSec));
+    res.status(429).json({
+      error: `화풍 각색 요청이 너무 많습니다. ${userRate.retryAfterSec}초 후 다시 시도해 주세요.`,
+    });
+    return;
+  }
+
+  const ipRate = checkSlidingWindowLimit(
+    `remix:ip:${req.ip || "local"}`,
+    GEMINI_LIMITS.remixMaxRequests * 2,
+    GEMINI_LIMITS.remixWindowMs
+  );
+  if (!ipRate.allowed) {
+    res.setHeader("Retry-After", String(ipRate.retryAfterSec));
+    res.status(429).json({
+      error: `화풍 각색 요청이 너무 많습니다. ${ipRate.retryAfterSec}초 후 다시 시도해 주세요.`,
+    });
+    return;
+  }
+
   try {
     const { toon, styleKey, styleName, toneGuide, customPrompt } = req.body ?? {};
 
-    if (!toon || !styleKey) {
+    if (!toon || typeof styleKey !== "string" || !styleKey.trim()) {
       res.status(400).json({ error: "뉴스 데이터와 스타일 정보가 필요합니다." });
       return;
+    }
+
+    const inputChecks = [
+      validateOptionalString(styleKey, GEMINI_LIMITS.maxStyleKeyLength, "스타일 키"),
+      validateOptionalString(styleName, GEMINI_LIMITS.maxStyleNameLength, "스타일 이름"),
+      validateOptionalString(toneGuide, GEMINI_LIMITS.maxToneGuideLength, "말투 가이드"),
+      validateOptionalString(customPrompt, GEMINI_LIMITS.maxCustomPromptLength, "직접 입력 화자"),
+      validateToonPayload(toon),
+    ];
+    for (const err of inputChecks) {
+      if (err) {
+        res.status(400).json({ error: err });
+        return;
+      }
     }
 
     const ai = getGeminiClient();
@@ -796,8 +1104,13 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`NewsToon server listening on http://localhost:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`NewsToon server listening on http://${HOST}:${PORT}`);
+    if (IS_EXTERNAL_BIND && !getEnvAdminPasscode() && !getEnvAdminSetupToken()) {
+      console.warn(
+        "External bind detected without ADMIN_PASSCODE or ADMIN_SETUP_TOKEN: /api/admin/auth/setup is disabled."
+      );
+    }
   });
 }
 
