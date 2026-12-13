@@ -175,8 +175,11 @@ flowchart TB
 
 ### 6.1. ERD 다이어그램
 
+아래는 전체 설계다. [로컬 H2 스키마](../backend/src/main/resources/db/schema-h2.sql)에는 현재 원문, 기본 뉴스툰, 기본 네 컷, 회원만 포함한다. 화풍별 버전과 컷의 `variant_id`, 사용자 활동 테이블은 후속 작업에서 추가한다.
+
 ```mermaid
 erDiagram
+    article ||--o| newstoon : "원문 재구성"
     users ||--o{ user_like : "좋아요"
     users ||--o{ user_bookmark : "북마크"
     users ||--o{ comment : "작성"
@@ -192,27 +195,36 @@ erDiagram
     users {
         BIGINT user_id PK
         VARCHAR email UK
-        VARCHAR password
+        VARCHAR password_hash
         VARCHAR nickname
         VARCHAR role
         VARCHAR preferred_style_key
         TIMESTAMP created_at
     }
-    newstoon {
-        BIGINT toon_id PK
-        VARCHAR title
-        VARCHAR category
-        VARCHAR source_lang
+    article {
+        BIGINT article_id PK
         VARCHAR source_provider
         VARCHAR source_article_key
         VARCHAR source_revision
-        TEXT summary
-        VARCHAR source_name
-        VARCHAR source_author
-        VARCHAR source_license
-        VARCHAR source_license_url
+        VARCHAR source_lang
+        VARCHAR title
+        TEXT body
+        VARCHAR publisher
+        VARCHAR author
+        DATE published_date
         VARCHAR source_url
-        INT view_count
+        VARCHAR license_code
+        VARCHAR license_url
+        TIMESTAMP created_at
+    }
+    newstoon {
+        BIGINT toon_id PK
+        BIGINT article_id FK,UK
+        VARCHAR title
+        VARCHAR summary
+        VARCHAR category
+        VARCHAR adaptation
+        BIGINT view_count
         TIMESTAMP created_at
     }
     character_style {
@@ -236,9 +248,11 @@ erDiagram
         BIGINT variant_id FK
         INT cut_order
         VARCHAR image_url
+        VARCHAR alt_text
         VARCHAR speaker_name
         VARCHAR bubble_type
-        TEXT caption_text
+        VARCHAR caption_text
+        VARCHAR note
     }
     user_like {
         BIGINT like_id PK
@@ -265,10 +279,11 @@ erDiagram
 | 테이블명 | 설명 |
 | :--- | :--- |
 | **`users`** | 회원 계정, BCrypt 비밀번호, 권한(`USER`/`ADMIN`), 기본 선호 캐릭터 스타일 키(`preferred_style_key`) |
-| **`newstoon`** | 뉴스툰 메타데이터(제목, 카테고리 `POLICY`/`ECONOMY`/`IT`/`SOCIETY`/`GLOBAL`, 원문 언어 `KO`/`EN`, 요약, 출처 기관·매체명, 작성자, 라이선스 이름·링크, 원문 URL, 조회수. 공급원과 기사 고유 키(`source_provider`, `source_article_key`)에 복합 유니크 키를 두고 최신 수정 차수를 저장) |
+| **`article`** | 원문 제목·본문·언어·발행일, 발행처와 저자, 원문 및 이용 조건 링크를 저장한다. 공급원과 기사 키(`source_provider`, `source_article_key`)의 조합은 고유하며 정정 여부는 `source_revision`으로 확인한다. |
+| **`newstoon`** | 원문 한 건당 기본 뉴스툰은 최대 한 건이다. 한국어 제목, 요약, 카테고리(`POLICY`/`ECONOMY`/`IT`/`SOCIETY`/`GLOBAL`), 재구성 안내, 조회수를 저장한다. |
 | **`character_style`** | 기본 제공 캐릭터·화풍 프리셋 목록 및 저작권 안전 변환용 `style_dna_prompt`, 말투 가이드 |
 | **`newstoon_variant`** | 특정 뉴스툰에 사용자 지정 캐릭터·화풍을 적용해 생성·캐싱된 버전 정보 (`(toon_id, style_key)` 캐시 재사용) |
-| **`newstoon_cut`** | 컷별 이미지 URL, 화자(`speaker_name`), 말풍선 타입(`SPEECH`/`THOUGHT`/`NARRATION`), 대사·자막 텍스트 |
+| **`newstoon_cut`** | 컷 순서(1~4), 이미지 URL과 대체 텍스트, 화자와 말풍선 타입, 대사·자막과 주석을 저장한다. 첫 컷이 대표 이미지이며 기승전결은 컷 순서로 정한다. |
 | **`user_like` / `user_bookmark` / `comment`** | 사용자 인터랙션(복합 유니크 키로 중복 좋아요·북마크 방지) 및 300자 한 줄 댓글 |
 
 ---
@@ -409,7 +424,7 @@ flowchart LR
 | **1.1.1** | 1.0 기획·설계 | 1.1 요구사항 | 서비스 컨셉·MoSCoW 확정 (캐릭터 커스텀·말풍선 4컷 포함) | PM/전원 | M | - | 12/11 | 전체 기획서 (`NEWSTOON_기획서.md`) |
 | **1.1.2** | 1.0 기획·설계 | 1.1 요구사항 | 유스케이스 다이어그램 및 UC-01~UC-11 명세서 작성 | PM/전원 | M | 1.1.1 | 12/11 | `USE_CASE.md` |
 | **1.2.1** | 1.0 기획·설계 | 1.2 외부 API | 정책브리핑 API 인증, Global Voices RSS 본문 및 이용 조건 확인, AI API 연동 준비 | BE | M | 1.1.1 | 12/11 | API 선정표, 테스트 응답 |
-| **1.3.1** | 1.0 기획·설계 | 1.3 설계 | ERD(`character_style`, `newstoon_variant` 포함) 및 REST API 명세 | BE/FE | M | 1.1.2 | 12/14 | ERD, `schema.sql`, API 명세 |
+| **1.3.1** | 1.0 기획·설계 | 1.3 설계 | ERD(`character_style`, `newstoon_variant` 포함) 및 REST API 명세 | BE/FE | M | 1.1.2 | 12/14 | ERD, `schema-h2.sql`, API 명세 |
 | **1.4.1** | 1.0 기획·설계 | 1.4 환경·UI | 화면 설계(홈·릴스·4컷판·캐릭터 선택) 및 STS(Java 21/Maven)·Vue 3 초기 세팅 | BE/FE | M | 1.3.1 | 12/14 | `pom.xml`, `package.json`, `tokens.css` |
 | **2.1.1** | 2.0 백엔드 | 2.1 공통 인프라 | H2/MySQL 프로파일, MyBatis, 예외·CORS, 시드 데이터(뉴스툰·스타일 프리셋) | BE | M | 1.4.1 | 12/15 | `application*.yml`, `data.sql` |
 | **2.2.1** | 2.0 백엔드 | 2.2 인증·인가 | Spring Security Stateless + JWT 필터, 회원가입·로그인·내 정보 API | BE | M | 2.1.1 | 12/15~16 | `SecurityConfig`, `AuthController` |
