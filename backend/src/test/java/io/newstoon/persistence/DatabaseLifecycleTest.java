@@ -1,0 +1,178 @@
+package io.newstoon.persistence;
+
+import io.newstoon.NewsToonApplication;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.Banner;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class DatabaseLifecycleTest {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private static ConfigurableApplicationContext start(String... args) {
+        return new SpringApplicationBuilder(NewsToonApplication.class)
+                .web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF)
+                .properties("logging.level.root=WARN").run(args);
+    }
+
+    private static String databaseUrl(ConfigurableApplicationContext context) throws SQLException {
+        try (var connection = context.getBean(DataSource.class).getConnection()) {
+            return connection.getMetaData().getURL();
+        }
+    }
+
+    @Test
+    void testContextsDoNotShareData() throws SQLException {
+        try (var first = start(); var second = start()) {
+            assertTrue(databaseUrl(first).startsWith("jdbc:h2:mem:"));
+            assertNotEquals(databaseUrl(first), databaseUrl(second));
+            var users = first.getBean(UserMapper.class);
+            assertEquals(1, users.insert("reader@example.org", "test-hash", "독자"));
+            assertTrue(second.getBean(UserMapper.class).findByEmail("reader@example.org").isEmpty());
+            assertThrows(DuplicateKeyException.class,
+                    () -> users.insert("READER@example.org", "another-hash", "다른 독자"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"policy-briefing", "global-voices"})
+    void fileDatabaseSurvivesRestart(String example, @TempDir Path dir) throws Exception {
+        var path = dir.resolve("data/newstoon");
+        String[] args = {"--spring.profiles.active=local", "--NEWSTOON_DB_PATH=" + path};
+        var detail = readExample(example);
+        var article = articleFrom(detail.get("source"));
+        var cuts = cutsFrom(detail);
+        NewsToon toon;
+        long articleId;
+        long toonId;
+        try (var local = start(args)) {
+            assertTrue(databaseUrl(local).startsWith("jdbc:h2:file:"));
+            assertTrue(Files.exists(Path.of(path + ".mv.db")));
+            var articles = local.getBean(ArticleMapper.class);
+            articleId = saveArticle(articles, article);
+            assertThrows(DuplicateKeyException.class, () -> articles.insert(article));
+            toon = new NewsToon(articleId, detail.get("title").asString(), detail.get("summary").asString(),
+                    detail.get("category").asString(), detail.at("/source/adaptation").asString());
+            var toons = local.getBean(NewsToonRepository.class);
+            toonId = toons.save(toon, cuts.reversed());
+            assertTrue(toonId > 0);
+            assertThrows(DuplicateKeyException.class, () -> toons.save(toon, cuts));
+            local.getBean(UserMapper.class).insert("reader@example.org", "test-hash", "독자");
+        }
+
+        try (var restarted = start(args)) {
+            assertEquals(article, restarted.getBean(ArticleMapper.class).findById(articleId).orElseThrow());
+            var toons = restarted.getBean(NewsToonRepository.class);
+            assertEquals(toonId, toons.findIdByArticle(articleId).orElseThrow());
+            assertEquals(toon, toons.findById(toonId).orElseThrow());
+            var restoredCuts = toons.findCuts(toonId);
+            assertEquals(cuts, restoredCuts);
+            assertEquals(detail.get("thumbnailUrl").asString(), restoredCuts.getFirst().imageUrl());
+            var reader = restarted.getBean(UserMapper.class).findByEmail("reader@example.org").orElseThrow();
+            assertTrue(reader.userId() > 0);
+            assertEquals("독자", reader.nickname());
+            assertEquals("USER", reader.role());
+            assertEquals("test-hash", reader.passwordHash());
+            assertFalse(reader.toString().contains("test-hash"));
+        }
+    }
+
+    @Test
+    void rejectedCutsLeaveNoPartialToonAndAllowRetry() throws IOException {
+        var detail = readExample("policy-briefing");
+        var cuts = cutsFrom(detail);
+        try (var context = start()) {
+            long articleId = saveArticle(context.getBean(ArticleMapper.class), articleFrom(detail.get("source")));
+            var toons = context.getBean(NewsToonRepository.class);
+            var toon = new NewsToon(articleId, "제목", "요약", "POLICY", "한국어 4컷 재구성");
+            var wrongCategory = new NewsToon(articleId, "제목", "요약", "GLOBAL", "한국어 4컷 재구성");
+            assertThrows(IllegalArgumentException.class, () -> toons.save(wrongCategory, cuts));
+            assertThrows(IllegalArgumentException.class, () -> toons.save(toon, cuts.subList(0, 3)));
+            var wrongOrder = new NewsToonCut(4, cuts.getFirst().imageUrl(), "설명", "NARRATION", null, "자막", null);
+            assertThrows(IllegalArgumentException.class,
+                    () -> toons.save(toon, List.of(cuts.get(0), cuts.get(1), cuts.get(2), wrongOrder)));
+            var otherVersion = new NewsToonCut(4, "/images/toons/102-v2/04.jpg", "설명", "NARRATION", null, "자막", null);
+            assertThrows(IllegalArgumentException.class,
+                    () -> toons.save(toon, List.of(cuts.get(0), cuts.get(1), cuts.get(2), otherVersion)));
+
+            // 마지막 위치가 중복되면 먼저 넣은 세 컷과 뉴스툰도 모두 취소해야 한다.
+            assertThrows(DuplicateKeyException.class,
+                    () -> toons.save(toon, List.of(cuts.get(0), cuts.get(1), cuts.get(2), cuts.get(2))));
+            assertTrue(toons.findIdByArticle(articleId).isEmpty());
+            var noSpeaker = new NewsToonCut(4, cuts.getLast().imageUrl(), "설명", "SPEECH", null, "대사", null);
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> toons.save(toon, List.of(cuts.get(0), cuts.get(1), cuts.get(2), noSpeaker)));
+            assertTrue(toons.findIdByArticle(articleId).isEmpty());
+            long toonId = toons.save(toon, cuts);
+            assertEquals(cuts, toons.findCuts(toonId));
+        }
+    }
+
+    @Test
+    void captionAndNoteLimitsCountUnicodeCodePoints() throws IOException {
+        var detail = readExample("global-voices");
+        var cuts = new ArrayList<>(cutsFrom(detail));
+        String url = cuts.getLast().imageUrl();
+        try (var context = start()) {
+            long id = saveArticle(context.getBean(ArticleMapper.class), articleFrom(detail.get("source")));
+            var toons = context.getBean(NewsToonRepository.class);
+            var toon = new NewsToon(id, "제목", "요약", "GLOBAL", "한국어 번역 및 4컷 재구성");
+            cuts.set(3, new NewsToonCut(4, url, "설명", "NARRATION", null, "가".repeat(49), null));
+            assertThrows(DataIntegrityViolationException.class, () -> toons.save(toon, cuts));
+            cuts.set(3, new NewsToonCut(4, url, "설명", "NARRATION", null, "자막", "가".repeat(37)));
+            assertThrows(DataIntegrityViolationException.class, () -> toons.save(toon, cuts));
+            cuts.set(3, new NewsToonCut(4, url, "설명", "NARRATION", null,
+                    "🎨".repeat(48), "🌏".repeat(36)));
+            long toonId = toons.save(toon, cuts);
+            assertEquals(cuts, toons.findCuts(toonId));
+        }
+    }
+
+    private static long saveArticle(ArticleMapper mapper, Article article) {
+        assertEquals(1, mapper.insert(article));
+        return mapper.findIdBySource(article.sourceProvider(), article.sourceArticleKey()).orElseThrow();
+    }
+
+    private static JsonNode readExample(String name) throws IOException {
+        try (var input = DatabaseLifecycleTest.class.getResourceAsStream("/contracts/examples/" + name + ".json")) {
+            return JSON.readTree(Objects.requireNonNull(input));
+        }
+    }
+
+    private static Article articleFrom(JsonNode source) {
+        boolean isGlobal = source.get("sourceProvider").asString().equals("GLOBAL_VOICES");
+        String url = source.get("url").asString();
+        return new Article(source.get("sourceProvider").asString(), isGlobal ? url : "148977599",
+                isGlobal ? null : "1", source.get("language").asString(), source.get("title").asString(),
+                "테스트 본문.\n".repeat(1000), source.get("publisher").asString(), source.get("author").stringValue(),
+                LocalDate.parse(source.get("publishedDate").asString()), url, source.at("/license/code").asString(),
+                source.at("/license/url").asString());
+    }
+
+    private static List<NewsToonCut> cutsFrom(JsonNode detail) {
+        return detail.get("cuts").valueStream().map(cut -> new NewsToonCut(cut.get("cutOrder").asInt(),
+                cut.get("imageUrl").asString(), cut.get("altText").asString(), cut.get("bubbleType").asString(),
+                cut.get("speakerName").stringValue(), cut.get("captionText").asString(), cut.get("note").stringValue()
+        )).toList();
+    }
+}
