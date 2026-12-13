@@ -1,0 +1,63 @@
+{
+  "id": "101",
+  "category": "GLOBAL",
+  "title": "나빌 라자브가 지키려 했던 사람들",
+  "summary": "나빌 라자브는 바레인에서 시작한 인권 활동을 이주 노동자와 인권 활동가 보호로 넓혀 갔습니다.",
+  "thumbnailUrl": "/images/toons/101-v1/01.jpg",
+  "source": {
+    "sourceProvider": "GLOBAL_VOICES",
+    "title": "Bahrain’s Nabeel Rajab: Milestones in a remarkable human rights career and a transnational legacy",
+    "publisher": "Global Voices",
+    "author": "Khalid Ibrahim",
+    "publishedDate": "2026-12-08",
+    "language": "EN",
+    "url": "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/",
+    "license": {
+      "code": "CC_BY",
+      "url": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    "adaptation": "한국어 번역 및 4컷 재구성"
+  },
+  "cuts": [
+    {
+      "cutOrder": 1,
+      "beat": "SETUP",
+      "imageUrl": "/images/toons/101-v1/01.jpg",
+      "altText": "바레인 지도 옆에 젊은 나빌 라자브의 모습이 보인다.",
+      "bubbleType": "NARRATION",
+      "speakerName": null,
+      "captionText": "나빌 라자브는 1980년대 말부터 바레인에서 인권 활동을 시작했다.",
+      "note": null
+    },
+    {
+      "cutOrder": 2,
+      "beat": "DEVELOPMENT",
+      "imageUrl": "/images/toons/101-v1/02.jpg",
+      "altText": "활동가들이 회의 탁자에 둘러앉아 인권센터 설립을 논의한다.",
+      "bubbleType": "NARRATION",
+      "speakerName": null,
+      "captionText": "2002년에는 동료와 바레인 인권센터를 세웠다.",
+      "note": null
+    },
+    {
+      "cutOrder": 3,
+      "beat": "TURN",
+      "imageUrl": "/images/toons/101-v1/03.jpg",
+      "altText": "여러 나라에서 온 노동자들이 상담을 받는다.",
+      "bubbleType": "NARRATION",
+      "speakerName": null,
+      "captionText": "이듬해에는 이주 노동자를 보호하는 단체도 만들었다.",
+      "note": null
+    },
+    {
+      "cutOrder": 4,
+      "beat": "RESOLUTION",
+      "imageUrl": "/images/toons/101-v1/04.jpg",
+      "altText": "걸프 지역의 여러 인권 단체가 지도 위에 선으로 이어진다.",
+      "bubbleType": "NARRATION",
+      "speakerName": null,
+      "captionText": "2011년에는 걸프 인권센터 설립에 앞장섰다.",
+      "note": null
+    }
+  ]
+}

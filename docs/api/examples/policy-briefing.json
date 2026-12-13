@@ -1,0 +1,63 @@
+{
+  "id": "102",
+  "category": "POLICY",
+  "title": "라디오에도 여권이 생긴다면?",
+  "summary": "정부가 제품 수명과 환경성 정보를 확인할 수 있는 한국형 디지털제품여권 도입을 추진합니다.",
+  "thumbnailUrl": "/images/toons/102-v1/01.jpg",
+  "source": {
+    "sourceProvider": "POLICY_BRIEFING",
+    "title": "2036년 폐기물 순환이용률 82.1%로…매립률은 절반으로 낮춘다",
+    "publisher": "기후에너지환경부",
+    "author": null,
+    "publishedDate": "2026-12-09",
+    "language": "KO",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977599",
+    "license": {
+      "code": "KOGL_1",
+      "url": "https://www.kogl.or.kr/info/licenseType1.do"
+    },
+    "adaptation": "한국어 4컷 재구성"
+  },
+  "cuts": [
+    {
+      "cutOrder": 1,
+      "beat": "SETUP",
+      "imageUrl": "/images/toons/102-v1/01.jpg",
+      "altText": "밤이가 작업대에 놓인 오래된 라디오를 살펴본다.",
+      "bubbleType": "SPEECH",
+      "speakerName": "밤이",
+      "captionText": "이 라디오, 얼마나 더 쓸 수 있을까?",
+      "note": null
+    },
+    {
+      "cutOrder": 2,
+      "beat": "DEVELOPMENT",
+      "imageUrl": "/images/toons/102-v1/02.jpg",
+      "altText": "연두가 라디오 위에 떠 있는 제품 정보 카드를 가리킨다.",
+      "bubbleType": "SPEECH",
+      "speakerName": "연두",
+      "captionText": "정부가 한국형 디지털제품여권 도입을 추진해.",
+      "note": null
+    },
+    {
+      "cutOrder": 3,
+      "beat": "TURN",
+      "imageUrl": "/images/toons/102-v1/03.jpg",
+      "altText": "밤이가 제품 수명과 환경성을 나타내는 두 아이콘을 비교한다.",
+      "bubbleType": "SPEECH",
+      "speakerName": "연두",
+      "captionText": "제품 수명과 환경성 정보를 확인할 수 있게 될 거야.",
+      "note": null
+    },
+    {
+      "cutOrder": 4,
+      "beat": "RESOLUTION",
+      "imageUrl": "/images/toons/102-v1/04.jpg",
+      "altText": "밤이가 라디오 옆에 놓인 제품 정보 카드를 보며 고개를 끄덕인다.",
+      "bubbleType": "SPEECH",
+      "speakerName": "밤이",
+      "captionText": "제품을 고를 때 참고할 정보가 늘어나는 거네!",
+      "note": "2027~2036 순환경제 기본계획"
+    }
+  ]
+}
