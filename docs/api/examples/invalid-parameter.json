@@ -1,0 +1,5 @@
+{
+  "code": "INVALID_PARAMETER",
+  "message": "size는 1부터 50까지의 정수여야 합니다.",
+  "field": "size"
+}
