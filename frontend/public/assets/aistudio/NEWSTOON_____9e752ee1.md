@@ -264,7 +264,9 @@ erDiagram
 | 영역 | 메서드 및 경로 | 인증 | 설명 |
 | :--- | :--- | :---: | :--- |
 | 인증 | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` | 선택/필요 | 회원가입, JWT 발급, 내 정보 조회 |
-| 피드/상세 | `GET /api/toons?category=&page=&size=`, `GET /api/toons/{toonId}` | 선택 | 카테고리별 피드(컷 포함), 상세 조회 및 조회수 증가 |
+| 피드 목록 | `GET /api/toons?category=ALL&page=0&size=20` | 불필요 | 카테고리별 카드와 대표 이미지, 출처, 페이지 정보를 반환한다. |
+| 뉴스툰 상세 | `GET /api/toons/{toonId}` | 불필요 | 카드에 본편 네 컷과 자막을 더한다. 목록·상세 조회와 미리 불러오기는 시청 횟수에 반영하지 않는다. |
+| 시청 기록 (2차 통계) | `POST /api/toons/{toonId}/view-events` | 선택 | 본편 시작과 마무리 도달을 별도 이벤트로 기록한다. 같은 보기 세션과 뉴스툰에서 같은 이벤트는 한 번만 집계한다. |
 | **캐릭터 커스텀** | `GET /api/styles` | 불필요 | 기본 캐릭터·화풍 프리셋 목록 조회 |
 | **캐릭터 커스텀** | `GET /api/toons/{toonId}/variants?styleKey=` | 선택 | 특정 뉴스툰의 캐릭터 버전 4컷 조회(캐시 히트 시 즉시 반환) |
 | **캐릭터 커스텀** | `POST /api/toons/{toonId}/variants` | 필요 | `{ styleKey, customPrompt }`로 대화형 말풍선 4컷 만화 생성(캐시 또는 신규 AI 생성) |
@@ -354,8 +356,8 @@ flowchart LR
 | ID | 유스케이스명 | 액터 | 우선순위 | 핵심 흐름 요약 |
 | :--- | :--- | :--- | :---: | :--- |
 | **UC-01** | 회원가입 및 로그인 | 비회원 | M | 이메일 중복 검증·BCrypt 암호화 가입 → JWT 발급 및 Axios 헤더 자동 주입 |
-| **UC-02** | 홈 피드 및 카테고리 탐색 | 비회원, 회원 | M | 대표 4컷 미리보기 + 전체/정책/경제/IT/사회/**해외(`GLOBAL`)** 필터링 → 릴스 이동 |
-| **UC-03** | 릴스·4컷 만화 시청 | 비회원, 회원 | M | 세로 스와이프 릴스(`/reels`) 3.5초 자동 컷 전환·말풍선 표시 ↔ 4컷 한눈에(2×2) 전환, 조회수 증가 |
+| **UC-02** | 홈 피드 및 카테고리 탐색 | 비회원, 회원 | M | 대표 이미지로 목록 표시, 전체·국내·정책·경제·IT·사회·해외 필터링, 선택한 기사의 상세로 네 컷 미리보기 |
+| **UC-03** | 릴스·4컷 만화 시청 | 비회원, 회원 | M | 상세 응답으로 표지 → 본편 네 컷(3.5초 간격) → 마무리와 출처를 구성하고 본편만 2×2 보기로 전환 |
 | **UC-04** | 출처 및 원문 확인 (국내/해외) | 비회원, 회원 | M | 국내 공공누리 제1유형 / 해외 The Guardian 출처 상시 노출 + 원문 링크 새 탭 열람 |
 | **UC-05** | 문맥 기반 AI 챗봇 질문 | 비회원, 회원, AI | S | 현재 뉴스툰 요약·4컷 대본 기반 Q&A (API 미설정·오류 시 로컬 폴백) |
 | **UC-06** | 좋아요 토글 | 회원 | S | `user_like` 토글 및 최신 좋아요 수 즉시 반영 |
@@ -397,7 +399,7 @@ flowchart LR
 | **1.4.1** | 1.0 기획·설계 | 1.4 환경·UI | 화면 설계(홈·릴스·4컷판·캐릭터 선택) 및 STS(Java 21/Maven)·Vue 3 초기 세팅 | BE/FE | M | 1.3.1 | 12/14 | `pom.xml`, `package.json`, `tokens.css` |
 | **2.1.1** | 2.0 백엔드 | 2.1 공통 인프라 | H2/MySQL 프로파일, MyBatis, 예외·CORS, 시드 데이터(뉴스툰·스타일 프리셋) | BE | M | 1.4.1 | 12/15 | `application*.yml`, `data.sql` |
 | **2.2.1** | 2.0 백엔드 | 2.2 인증·인가 | Spring Security Stateless + JWT 필터, 회원가입·로그인·내 정보 API | BE | M | 2.1.1 | 12/15~16 | `SecurityConfig`, `AuthController` |
-| **2.3.1** | 2.0 백엔드 | 2.3 피드·인터랙션 | 피드·상세(조회수·출처), 좋아요/북마크 토글, 댓글 CRUD API | BE | M/S | 2.1.1 | 12/16 | `NewsToonController`, `NewsToonMapper.xml` |
+| **2.3.1** | 2.0 백엔드 | 2.3 피드·인터랙션 | 피드 목록(대표 이미지), 상세(네 컷·자막·출처), 좋아요/북마크 토글, 댓글 CRUD API | BE | M/S | 2.1.1 | 12/16 | `NewsToonController`, `NewsToonMapper.xml` |
 | **2.4.1** | 2.0 백엔드 | 2.4 AI 챗봇 | 뉴스툰 문맥 System Prompt, Spring AI `ChatClient` + 로컬 폴백 API | BE/AI | S | 2.3.1 | 12/17 | `ChatService`, `ChatController` |
 | **2.5.1** | 2.0 백엔드 | 2.5 배치 파이프라인 | 공공 API + **The Guardian 외신 Reader**, 중복 필터, 한국어 각색 4컷 대본·이미지 Processor, Retry/Skip | BE/AI | M/S | 2.3.1 | 12/17~18 | `NewsToonBatchConfig`, `GuardianNewsClient`, `BatchController` |
 | **2.6.1** | 2.0 백엔드 | 2.6 캐릭터 커스텀 | `StylePromptMapper`(Style DNA 변환), 프리셋 조회·리믹스 생성·캐싱 API | BE/AI | S | 2.5.1 | 12/18 | `StyleController`, `VariantService` |

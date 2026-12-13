@@ -57,7 +57,7 @@
 | **2.1.2** | 2.0 백엔드 개발 | 2.1 공통 인프라 | 초기 샘플 뉴스툰 4편(국내 정책뉴스·Global Voices 포함, 총 16컷) 시드 데이터 및 테스트 계정 구성 | BE | M | 2.1.1 | 12/15 | 12/15 | `data.sql`, `DemoUserSeeder` |
 | **2.2.1** | 2.0 백엔드 개발 | 2.2 회원 인증·인가 | Spring Security Stateless 설정, `JwtProvider` 및 `JwtAuthenticationFilter` 구현 | BE | M | 2.1.1 | 12/15 | 12/15 | `SecurityConfig`, JWT 필터 |
 | **2.2.2** | 2.0 백엔드 개발 | 2.2 회원 인증·인가 | 회원가입(중복 검증·BCrypt), 로그인(JWT 발급), 내 정보 조회(`/api/auth/me`) API | BE | M | 2.2.1 | 12/15 | 12/16 | `AuthController`, `UserService`, `UserMapper.xml` |
-| **2.3.1** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | 피드 목록(카테고리 필터·페이징·컷 포함) 및 단건 상세(조회수 증가·출처) API | BE | M | 2.1.2 | 12/16 | 12/16 | `NewsToonController`, `NewsToonMapper.xml` |
+| **2.3.1** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | [피드 목록(대표 이미지·카테고리·페이징) 및 단건 상세(네 컷·자막·출처) API](api/README.md). 시청 집계는 2차 통계의 별도 이벤트로 처리 | BE | M | 2.1.2 | 12/16 | 12/16 | `NewsToonController`, `NewsToonMapper.xml` |
 | **2.3.2** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | 좋아요 토글, 북마크 토글·내 저장함 조회, 한 줄 댓글 조회/등록/본인 삭제 API | BE | S | 2.3.1 | 12/16 | 12/16 | 인터랙션·댓글 API 및 검증 로직 |
 | **2.4.1** | 2.0 백엔드 개발 | 2.4 AI 챗봇 | 뉴스툰 요약·컷 대본 기반 System Prompt 구성, Spring AI `ChatClient` 및 로컬 폴백 구현 | BE/AI | S | 2.3.1 | 12/17 | 12/17 | `ChatService`, `ChatController` |
 | **2.5.1** | 2.0 백엔드 개발 | 2.5 뉴스툰 배치 | **국내 정책브리핑 API·해외 Global Voices RSS 필수 수집 Reader**, 본문·작성자·라이선스 매핑, 기사 키와 수정 차수 처리 | BE | M | 2.3.1 | 12/17 | 12/17 | `PublicNewsClient`, `GlobalVoicesFeedClient` |
@@ -66,7 +66,7 @@
 | **2.6.1** | 2.0 백엔드 개발 | 2.6 캐릭터 커스텀 | `StylePromptMapper`(저작권 안전 Style DNA 변환), 프리셋 조회 및 `(toon_id, style_key)` 리믹스 생성·캐싱 API | BE/AI | S | 2.5.2 | 12/18 | 12/18 | `StyleController`, `VariantService`, `StylePromptMapper` |
 | **3.1.1** | 3.0 프론트엔드 | 3.1 공통 기반 | Vue Router, Pinia(`auth`, `feed`), Axios JWT 인터셉터, Vite `/api`·`/images` 프록시 | FE | M | 1.4.2 | 12/16 | 12/16 | `router`, `stores`, `api/client.js`, `vite.config.js` |
 | **3.2.1** | 3.0 프론트엔드 | 3.2 홈·내비게이션 | 상단 공통 메뉴(`홈`·`릴스`·`저장함`·`로그인`), 에디토리얼 홈 히어로·국내/해외(`GLOBAL`) 카테고리 필터·목록 | FE | M | 3.1.1 | 12/17 | 12/17 | `AppNav.vue`, `HomeView.vue` |
-| **3.3.1** | 3.0 프론트엔드 | 3.3 전용 릴스 뷰어 | 세로 Scroll Snap 릴스 뷰어(`/reels`), IntersectionObserver 활성 감지 및 조회수 연동 | FE | M | 3.1.1 | 12/18 | 12/18 | `ReelsView.vue` |
+| **3.3.1** | 3.0 프론트엔드 | 3.3 전용 릴스 뷰어 | 세로 Scroll Snap 릴스 뷰어(`/reels`), IntersectionObserver로 활성 기사 감지 및 상세 조회 | FE | M | 3.1.1 | 12/18 | 12/18 | `ReelsView.vue` |
 | **3.3.2** | 3.0 프론트엔드 | 3.3 전용 릴스 뷰어 | 4컷 자동 전환(`useCutPlayer`), 대화형 말풍선 오버레이, 4컷 한눈에(2×2) 전환 및 Ken Burns 모션 | FE | M/S | 3.3.1 | 12/18 | 12/21 | `ReelsSlide.vue`, `ComicGrid.vue`, `useCutPlayer.js` |
 | **3.4.1** | 3.0 프론트엔드 | 3.4 인터랙션·시트 | 캐릭터·화풍 선택 패널(프리셋+직접 입력), 우측 액션 레일, 댓글·AI 챗봇·출처 바텀 시트 | FE | S | 3.3.2 | 12/21 | 12/21 | `StylePicker.vue`, `ContextSheet.vue` |
 | **3.5.1** | 3.0 프론트엔드 | 3.5 인증·마이페이지 | 로그인/회원가입 화면, 토큰 유지/로그아웃, 북마크 저장함(`/bookmarks`) 구현 | FE | M/S | 3.1.1 | 12/21 | 12/21 | `AuthView.vue`, `BookmarksView.vue` |
