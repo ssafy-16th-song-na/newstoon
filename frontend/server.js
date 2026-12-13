@@ -1231,6 +1231,10 @@ ${targetPersona}
 
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
+    if (process.argv.includes("--mock-feed")) {
+      const { feedMock } = await import("./mocks/feed.js");
+      app.use("/api/toons", feedMock);
+    }
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },

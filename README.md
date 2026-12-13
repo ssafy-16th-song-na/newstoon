@@ -6,9 +6,9 @@
 
 | 경로 | 초기 구성 |
 | --- | --- |
-| [frontend/](frontend/) | Vue 진입점, 서비스 이름을 표시하는 화면, Vite·pnpm 설정 |
+| [frontend/](frontend/) | Vue 홈·릴스·관리자 화면, Express 개발 서버, 피드 모의 응답 |
 | [backend/](backend/) | Spring Boot 진입점, 로컬 H2 설정, Maven Wrapper |
-| [docs/](docs/) | 기획 문서와 개발 워크플로 |
+| [docs/](docs/) | 기획 문서, [피드·상세·출처 API 계약과 응답 예시](docs/api/README.md), 개발 워크플로 |
 
 두 앱은 각 폴더에서 개별 실행하고 빌드합니다. GitLab CI에서도 프론트엔드 빌드와 백엔드 검증을 별도 작업으로 실행합니다.
 
@@ -38,9 +38,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Vue 개발 화면은 `http://127.0.0.1:5173`에서 열 수 있습니다. Spring Boot는 `127.0.0.1:8080`에서 시작합니다.
+기본 개발 서버 주소는 Vue·Express가 `http://127.0.0.1:3000`, Spring Boot가 `http://127.0.0.1:8080`입니다.
 
-백엔드에는 실행 진입점과 로컬 H2 설정이, 프론트엔드에는 서비스 이름을 표시하는 화면이 있습니다. 배치 실행과 메타데이터 테이블 초기화는 기능 구현 이슈에서 설정합니다.
+피드 연동 작업에는 [목록·상세·출처 API 계약과 예시](docs/api/README.md)를 사용합니다. `frontend/`에서 `pnpm dev:feed`를 실행하면 개발 서버의 `/api/toons`에서 국내외 샘플을 조회할 수 있습니다. Vue 화면은 기존 로컬 데이터를 사용합니다. Spring Boot 조회 API와 배치 실행은 후속 이슈에서 구현합니다.
 
 ## AI와 협업하는 작업 절차
 
@@ -91,7 +91,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기

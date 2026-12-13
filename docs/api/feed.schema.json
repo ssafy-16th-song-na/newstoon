@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "뉴스툰 공개 피드 응답",
+  "oneOf": [
+    { "$ref": "#/$defs/page" },
+    { "$ref": "#/$defs/detail" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "https": { "type": "string", "format": "uri", "pattern": "^https://[^/\\s]+" },
+    "image": { "type": "string", "pattern": "^/images/toons/[a-zA-Z0-9_-]+/0[1-4]\\.jpg$" },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "page", "size", "totalElements", "hasNext"],
+      "properties": {
+        "items": {
+          "type": "array", "maxItems": 50,
+          "items": { "$ref": "#/$defs/card", "unevaluatedProperties": false }
+        },
+        "page": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "size": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "totalElements": { "type": "integer", "minimum": 0 },
+        "hasNext": { "type": "boolean" }
+      }
+    },
+    "card": {
+      "type": "object",
+      "required": ["id", "category", "title", "summary", "thumbnailUrl", "source"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
+        "category": { "enum": ["POLICY", "ECONOMY", "IT", "SOCIETY", "GLOBAL"] },
+        "title": { "$ref": "#/$defs/text" },
+        "summary": { "$ref": "#/$defs/text" },
+        "thumbnailUrl": { "$ref": "#/$defs/image" },
+        "source": { "$ref": "#/$defs/source" }
+      },
+      "if": { "properties": { "category": { "const": "GLOBAL" } } },
+      "then": {
+        "properties": {
+          "source": {
+            "properties": {
+              "sourceProvider": { "const": "GLOBAL_VOICES" },
+              "language": { "const": "EN" },
+              "author": { "$ref": "#/$defs/text" },
+              "license": { "properties": { "code": { "const": "CC_BY" } } }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "source": {
+            "properties": {
+              "sourceProvider": { "const": "POLICY_BRIEFING" },
+              "language": { "const": "KO" },
+              "license": { "properties": { "code": { "const": "KOGL_1" } } }
+            }
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceProvider", "title", "publisher", "author", "publishedDate", "language", "url", "license", "adaptation"],
+      "properties": {
+        "sourceProvider": { "enum": ["POLICY_BRIEFING", "GLOBAL_VOICES"] },
+        "title": { "$ref": "#/$defs/text" },
+        "publisher": { "$ref": "#/$defs/text" },
+        "author": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "publishedDate": { "type": "string", "format": "date" },
+        "language": { "enum": ["KO", "EN"] },
+        "url": { "$ref": "#/$defs/https" },
+        "license": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "url"],
+          "properties": {
+            "code": { "enum": ["KOGL_1", "CC_BY"] },
+            "url": { "$ref": "#/$defs/https" }
+          }
+        },
+        "adaptation": { "$ref": "#/$defs/text" }
+      }
+    },
+    "detail": {
+      "$ref": "#/$defs/card",
+      "unevaluatedProperties": false,
+      "required": ["cuts"],
+      "properties": {
+        "cuts": {
+          "type": "array", "minItems": 4, "maxItems": 4,
+          "prefixItems": [
+            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 1 }, "beat": { "const": "SETUP" } } },
+            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 2 }, "beat": { "const": "DEVELOPMENT" } } },
+            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 3 }, "beat": { "const": "TURN" } } },
+            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 4 }, "beat": { "const": "RESOLUTION" } } }
+          ]
+        }
+      }
+    },
+    "cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cutOrder", "beat", "imageUrl", "altText", "bubbleType", "speakerName", "captionText", "note"],
+      "properties": {
+        "cutOrder": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "beat": { "enum": ["SETUP", "DEVELOPMENT", "TURN", "RESOLUTION"] },
+        "imageUrl": { "$ref": "#/$defs/image" },
+        "altText": { "$ref": "#/$defs/text" },
+        "bubbleType": { "enum": ["SPEECH", "THOUGHT", "NARRATION"] },
+        "speakerName": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "captionText": { "$ref": "#/$defs/text", "maxLength": 48 },
+        "note": { "anyOf": [{ "$ref": "#/$defs/text", "maxLength": 36 }, { "type": "null" }] }
+      },
+      "if": { "properties": { "bubbleType": { "const": "NARRATION" } } },
+      "then": { "properties": { "speakerName": { "type": "null" } } },
+      "else": { "properties": { "speakerName": { "$ref": "#/$defs/text" } } }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "field"],
+      "properties": {
+        "code": { "enum": ["INVALID_PARAMETER", "TOON_NOT_FOUND", "INTERNAL_ERROR"] },
+        "message": { "$ref": "#/$defs/text" },
+        "field": { "type": ["string", "null"] }
+      },
+      "if": { "properties": { "code": { "const": "INVALID_PARAMETER" } } },
+      "then": { "properties": { "field": { "enum": ["category", "page", "size", "toonId"] } } },
+      "else": { "properties": { "field": { "type": "null" } } }
+    }
+  }
+}
