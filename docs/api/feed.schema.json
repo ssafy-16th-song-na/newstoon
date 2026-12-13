@@ -29,11 +29,36 @@
       "type": "object",
       "required": ["id", "category", "title", "summary", "thumbnailUrl", "source"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
+        "id": {
+          "type": "string", "pattern": "^[1-9][0-9]{0,18}$",
+          "$comment": "19자리 문자열은 9223372036854775807보다 처음으로 작아지는 자리 또는 허용되는 마지막 자리까지 비교한다.",
+          "if": { "minLength": 19 },
+          "then": {
+            "anyOf": [
+              { "pattern": "^[1-8]" },
+              { "pattern": "^9[0-1]" },
+              { "pattern": "^92[0-1]" },
+              { "pattern": "^922[0-2]" },
+              { "pattern": "^9223[0-2]" },
+              { "pattern": "^92233[0-6]" },
+              { "pattern": "^922337[0-1]" },
+              { "pattern": "^92233720[0-2]" },
+              { "pattern": "^922337203[0-5]" },
+              { "pattern": "^9223372036[0-7]" },
+              { "pattern": "^92233720368[0-4]" },
+              { "pattern": "^922337203685[0-3]" },
+              { "pattern": "^9223372036854[0-6]" },
+              { "pattern": "^92233720368547[0-6]" },
+              { "pattern": "^922337203685477[0-4]" },
+              { "pattern": "^9223372036854775[0-7]" },
+              { "pattern": "^922337203685477580[0-7]" }
+            ]
+          }
+        },
         "category": { "enum": ["POLICY", "ECONOMY", "IT", "SOCIETY", "GLOBAL"] },
         "title": { "$ref": "#/$defs/text" },
         "summary": { "$ref": "#/$defs/text" },
-        "thumbnailUrl": { "$ref": "#/$defs/image" },
+        "thumbnailUrl": { "$ref": "#/$defs/image", "pattern": "/01\\.jpg$" },
         "source": { "$ref": "#/$defs/source" }
       },
       "if": { "properties": { "category": { "const": "GLOBAL" } } },
@@ -93,10 +118,34 @@
         "cuts": {
           "type": "array", "minItems": 4, "maxItems": 4,
           "prefixItems": [
-            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 1 }, "beat": { "const": "SETUP" } } },
-            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 2 }, "beat": { "const": "DEVELOPMENT" } } },
-            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 3 }, "beat": { "const": "TURN" } } },
-            { "$ref": "#/$defs/cut", "properties": { "cutOrder": { "const": 4 }, "beat": { "const": "RESOLUTION" } } }
+            {
+              "$ref": "#/$defs/cut",
+              "properties": {
+                "cutOrder": { "const": 1 }, "beat": { "const": "SETUP" },
+                "imageUrl": { "pattern": "/01\\.jpg$" }
+              }
+            },
+            {
+              "$ref": "#/$defs/cut",
+              "properties": {
+                "cutOrder": { "const": 2 }, "beat": { "const": "DEVELOPMENT" },
+                "imageUrl": { "pattern": "/02\\.jpg$" }
+              }
+            },
+            {
+              "$ref": "#/$defs/cut",
+              "properties": {
+                "cutOrder": { "const": 3 }, "beat": { "const": "TURN" },
+                "imageUrl": { "pattern": "/03\\.jpg$" }
+              }
+            },
+            {
+              "$ref": "#/$defs/cut",
+              "properties": {
+                "cutOrder": { "const": 4 }, "beat": { "const": "RESOLUTION" },
+                "imageUrl": { "pattern": "/04\\.jpg$" }
+              }
+            }
           ]
         }
       }

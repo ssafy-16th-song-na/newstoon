@@ -64,10 +64,36 @@ class FeedContractTest {
         int index = 0;
         for (String file : new String[]{"policy-briefing", "global-voices"}) {
             ObjectNode detail = read("examples/" + file);
-            JsonNode cuts = detail.remove("cuts");
+            assertTrue(hasConsistentImages(detail), file);
+            detail.remove("cuts");
             assertEquals(detail, cards.get(index++));
-            assertEquals(detail.get("thumbnailUrl"), cuts.get(0).get("imageUrl"));
         }
+    }
+
+    // 스키마는 컷별 파일명을 검사한다. 생성 폴더는 응답 안의 경로끼리 비교한다.
+    private static boolean hasConsistentImages(JsonNode detail) {
+        String thumbnail = detail.get("thumbnailUrl").asString();
+        String folder = thumbnail.substring(0, thumbnail.lastIndexOf('/') + 1);
+        JsonNode cuts = detail.get("cuts");
+        if (cuts.size() != 4 || !thumbnail.equals(folder + "01.jpg")) {
+            return false;
+        }
+        for (int i = 0; i < cuts.size(); i++) {
+            String expected = folder + "0" + (i + 1) + ".jpg";
+            if (!expected.equals(cuts.get(i).get("imageUrl").asString())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"102-v2", "101-v1"})
+    void rejectsCutsFromAnotherGenerationOrToon(String otherFolder) throws IOException {
+        ObjectNode detail = read("examples/policy-briefing");
+        ObjectNode last = (ObjectNode) detail.get("cuts").get(3);
+        last.put("imageUrl", "/images/toons/" + otherFolder + "/04.jpg");
+        assertFalse(hasConsistentImages(detail));
     }
 
     @Test
@@ -80,6 +106,34 @@ class FeedContractTest {
         assertFalse(schema.validate(detail).isEmpty());
         first.put("cutOrder", 1);
         cuts.remove(3);
+        assertFalse(schema.validate(detail).isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0, false", "01, false", "-1, false", "1, true",
+            "999999999999999999, true", "1000000000000000000, true",
+            "9223372036854775806, true", "9223372036854775807, true",
+            "9223372036854775808, false", "9999999999999999999, false",
+            "10000000000000000000, false"
+    })
+    void checksSignedBigintRangeOnCardsAndDetails(String id, boolean valid) throws IOException {
+        ObjectNode page = read("examples/feed");
+        ((ObjectNode) page.get("items").get(0)).put("id", id);
+        ObjectNode detail = read("examples/policy-briefing").put("id", id);
+        assertEquals(valid, responseSchema("page").validate(page).isEmpty());
+        assertEquals(valid, responseSchema("detail").validate(detail).isEmpty());
+    }
+
+    @Test
+    void rejectsIncorrectThumbnailAndCutNumbers() throws IOException {
+        Schema schema = responseSchema("detail");
+        ObjectNode detail = read("examples/policy-briefing");
+        var cuts = detail.withArray("cuts");
+        detail.set("thumbnailUrl", cuts.get(1).get("imageUrl"));
+        assertFalse(schema.validate(detail).isEmpty());
+        detail.set("thumbnailUrl", cuts.get(0).get("imageUrl"));
+        ((ObjectNode) cuts.get(1)).set("imageUrl", cuts.get(0).get("imageUrl"));
         assertFalse(schema.validate(detail).isEmpty());
     }
 

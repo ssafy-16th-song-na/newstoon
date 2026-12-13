@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
 import express from "express";
-import { feedMock } from "../mocks/feed.js";
+import { assertCutImages, feedMock } from "../mocks/feed.js";
 import feed from "../../docs/api/examples/feed.json" with { type: "json" };
 import empty from "../../docs/api/examples/feed-empty.json" with { type: "json" };
 import invalid from "../../docs/api/examples/invalid-parameter.json" with { type: "json" };
@@ -37,6 +37,16 @@ test("기본 목록과 상세의 제목·출처·대표 이미지가 일치한�
   }
 });
 
+test("이미지 검증에서 중복된 컷과 다른 버전 또는 다른 기사의 컷을 거부한다", async () => {
+  const detail = await get("/102");
+  const other = await get("/101");
+  assert.doesNotThrow(() => assertCutImages(detail));
+  for (const url of [detail.thumbnailUrl, "/images/toons/102-v2/02.jpg", other.cuts[1].imageUrl]) {
+    detail.cuts[1].imageUrl = url;
+    assert.throws(() => assertCutImages(detail), /생성 폴더 또는 순서/);
+  }
+});
+
 test("국내외와 카테고리를 먼저 거르고 페이지를 계산한다", async () => {
   const [policy, globalVoices] = feed.items;
   for (const category of ["DOMESTIC", "POLICY"]) {
@@ -65,11 +75,30 @@ test("존재하지 않는 기사와 잘못된 입력을 구분한다", async () 
     ["?category=NOPE", "category"], ["?category=IT&category=GLOBAL", "category"],
     ["?page=-1", "page"], ["?page=2147483648", "page"], ["?page=1.5", "page"],
     ["?size=0", "size"], ["?size=", "size"], ["?size=1&size=1", "size"],
-    ["/0", "toonId"], ["/abc", "toonId"], ["/9223372036854775808", "toonId"],
+    ["/0", "toonId"], ["/abc", "toonId"],
   ]) {
     const error = await get(path, 400);
     assert.equal(error.code, invalid.code);
     assert.equal(error.field, field);
     assert.ok(error.message);
+  }
+});
+
+test("경로를 디코딩할 수 없는 경우에도 기사 ID 오류를 JSON으로 반환한다", async () => {
+  const expected = await get("/abc", 400);
+  for (const path of ["/%", "/%E0%A4", "/%GG"]) {
+    assert.deepEqual(await get(path, 400), expected);
+  }
+  assert.equal((await get("/%31%30%32")).id, "102");
+});
+
+test("양의 BIGINT 범위에서만 기사 존재 여부를 조회한다", async () => {
+  for (const id of ["1", "9223372036854775807"]) {
+    assert.deepEqual(await get("/" + id, 404), missing);
+  }
+  for (const id of ["01", "-1", "9223372036854775808", "9999999999999999999", "10000000000000000000"]) {
+    const error = await get("/" + id, 400);
+    assert.equal(error.code, invalid.code);
+    assert.equal(error.field, "toonId");
   }
 });
