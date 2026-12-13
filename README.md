@@ -7,7 +7,7 @@
 | 경로 | 초기 구성 |
 | --- | --- |
 | [frontend/](frontend/) | Vue 홈·릴스·관리자 화면, Express 개발 서버, 피드 모의 응답 |
-| [backend/](backend/) | Spring Boot 진입점, 로컬 H2 설정, Maven Wrapper |
+| [backend/](backend/) | Spring Boot, MyBatis 매퍼, 로컬 H2 파일 DB, Maven Wrapper |
 | [docs/](docs/) | 기획 문서, [피드·상세·출처 API 계약과 응답 예시](docs/api/README.md), 개발 워크플로 |
 
 두 앱은 각 폴더에서 개별 실행하고 빌드합니다. GitLab CI에서도 프론트엔드 빌드와 백엔드 검증을 별도 작업으로 실행합니다.
@@ -41,6 +41,14 @@ pnpm dev
 기본 개발 서버 주소는 Vue·Express가 `http://127.0.0.1:3000`, Spring Boot가 `http://127.0.0.1:8080`입니다.
 
 피드 연동 작업에는 [목록·상세·출처 API 계약과 예시](docs/api/README.md)를 사용합니다. `frontend/`에서 `pnpm dev:feed`를 실행하면 개발 서버의 `/api/toons`에서 국내외 샘플을 조회할 수 있습니다. Vue 화면은 기존 로컬 데이터를 사용합니다. Spring Boot 조회 API와 배치 실행은 후속 이슈에서 구현합니다.
+
+### 로컬 DB와 테스트
+
+`backend/`에서 실행하면 기본 `local` 프로필이 `backend/data/newstoon.mv.db`를 만듭니다. 같은 작업 디렉터리에서 재시작하면 기존 데이터를 다시 엽니다. IntelliJ의 작업 디렉터리도 `backend/`로 맞추거나, 두 실행 환경의 `NEWSTOON_DB_PATH`에 같은 절대 경로를 지정하세요. 예를 들어 `C:/dev/newstoon/data/newstoon`처럼 파일 확장자를 생략합니다. 같은 파일은 한 프로세스에서만 여세요.
+
+- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블만 만듭니다. 기존 데이터를 지우거나 샘플을 덮어쓰지 않습니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
+- [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
+- `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [재시작 테스트](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)만 임시 디렉터리의 H2 파일을 닫고 다시 열어 국내외 기사, 뉴스툰, 네 컷, 회원 정보를 대조합니다.
 
 ## AI와 협업하는 작업 절차
 

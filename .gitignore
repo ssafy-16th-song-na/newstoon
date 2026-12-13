@@ -15,3 +15,6 @@ node_modules/
 data/
 uploads/
 *.log
+*.mv.db
+*.trace.db
+*.lock.db

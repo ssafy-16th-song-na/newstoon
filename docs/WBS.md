@@ -49,7 +49,7 @@
 | **1.1.1** | 1.0 기획·설계 | 1.1 요구사항 정의 | 서비스 컨셉·타겟·문제 정의 및 기능 범위(MoSCoW) 확정 | PM/전원 | M | - | 12/11 | 12/11 | 프로젝트 기획서 (`NEWSTOON_기획서.md`) |
 | **1.1.2** | 1.0 기획·설계 | 1.1 요구사항 정의 | 유스케이스 다이어그램 및 유스케이스 명세서 작성 | PM/전원 | M | 1.1.1 | 12/11 | 12/11 | 유스케이스 명세서 (`USE_CASE.md`) |
 | **1.2.1** | 1.0 기획·설계 | 1.2 외부 API 준비 | 정책브리핑 API 인증, Global Voices 공개 RSS 본문·CC BY 이용 조건 확인, AI API 연동 준비 | BE | M | 1.1.1 | 12/11 | 12/11 | 국내 API 및 Global Voices RSS 응답 샘플 |
-| **1.3.1** | 1.0 기획·설계 | 1.3 아키텍처·설계 | ERD 설계 (`users`, `newstoon`, `newstoon_cut`, `user_like`, `user_bookmark`, `comment`) | BE | M | 1.1.2 | 12/14 | 12/14 | ERD 및 DDL (`schema.sql`) |
+| **1.3.1** | 1.0 기획·설계 | 1.3 아키텍처·설계 | ERD 설계 (`users`, `article`, `newstoon`, `newstoon_cut`, `user_like`, `user_bookmark`, `comment`) | BE | M | 1.1.2 | 12/14 | 12/14 | ERD 및 [로컬 DDL](../backend/src/main/resources/db/schema-h2.sql) |
 | **1.3.2** | 1.0 기획·설계 | 1.3 아키텍처·설계 | REST API 명세서 작성 (Auth, Toon, Interaction, Chat, Batch) | BE/FE | M | 1.3.1 | 12/14 | 12/14 | API 명세서 |
 | **1.4.1** | 1.0 기획·설계 | 1.4 UI/환경 세팅 | 화면 설계(홈·릴스·저장함·인증) 및 디자인 토큰 정의 | FE | M | 1.1.2 | 12/14 | 12/14 | 화면 설계서, `tokens.css` |
 | **1.4.2** | 1.0 기획·설계 | 1.4 UI/환경 세팅 | Git 저장소, STS Maven(Java 21) 백엔드 및 Vite Vue 3 프론트 초기 세팅 | BE/FE | M | 1.3.1 | 12/14 | 12/14 | `pom.xml`, `package.json`, 초기 구조 |

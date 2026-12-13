@@ -204,7 +204,7 @@ flowchart LR
      * 국내는 `NewsItemId`로 식별하고 `ModifyId`를 비교한다. 해외는 RSS `guid`를 쓰며 비어 있으면 원문 URL을 사용한다. 공급원과 기사 키가 같고 변경이 없으면 대상에서 제외한다.
      * 정책기사의 수정 차수가 증가하면 4컷을 다시 생성한다. 새 버전 저장이 성공하면 공개본을 갱신하고 이전 화풍 캐시를 무효화한다.
      * 신규 기사면 Spring AI `ChatClient`로 4컷 대본(JSON)을 생성한다(해외 영문 기사는 한국 독자 눈높이로 자연스럽게 의역·배경 풀이 각색). 이어 `ImageModel`로 컷 이미지를 생성해 로컬 업로드 경로(`./uploads/images/toons/`)에 저장한다.
-  4. **Writer** — 작성자·라이선스·원문 링크를 포함한 `newstoon`과 `newstoon_cut` 4건을 MyBatis로 트랜잭션에 저장한다.
+  4. **Writer** — 원문·작성자·라이선스·원문 링크를 `article`에 보관한다. 해당 원문에 연결된 `newstoon` 한 건과 `newstoon_cut` 네 건을 MyBatis로 한 트랜잭션에서 저장한다.
   5. 실행 결과(`status`, `readCount`, `writtenCount`, `skippedCount`)를 반환한다.
 * **대안/예외 흐름:**
   * 일반 회원(`ROLE_USER`)이 `POST /api/batch/run`을 호출하면 `403 Forbidden`을 반환한다.

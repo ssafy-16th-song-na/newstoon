@@ -4,11 +4,35 @@ server:
 spring:
   application:
     name: newstoon-api
-  datasource:
-    url: jdbc:h2:mem:newstoon;DB_CLOSE_DELAY=-1
-    username: sa
+  profiles:
+    default: local
   batch:
     job:
       enabled: false
     jdbc:
       initialize-schema: never
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "local | test"
+  datasource:
+    username: sa
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema-h2.sql
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:file:${NEWSTOON_DB_PATH:./data/newstoon}
