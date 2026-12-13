@@ -9,6 +9,9 @@ import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import tools.jackson.databind.JsonNode;
@@ -22,6 +25,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,15 +34,46 @@ class DatabaseLifecycleTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static ConfigurableApplicationContext start(String... args) {
+        return start(new StandardEnvironment(), args);
+    }
+
+    private static ConfigurableApplicationContext start(StandardEnvironment environment, String... args) {
+        // 개발용 프로필과 DB 접속 정보가 테스트 설정을 덮어쓰지 않게 한다.
+        var sources = environment.getPropertySources();
+        sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         return new SpringApplicationBuilder(NewsToonApplication.class)
+                .environment(environment)
                 .web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF)
-                .properties("logging.level.root=WARN").run(args);
+                .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/")
+                .run(args);
     }
 
     private static String databaseUrl(ConfigurableApplicationContext context) throws SQLException {
         try (var connection = context.getBean(DataSource.class).getConnection()) {
             return connection.getMetaData().getURL();
         }
+    }
+
+    @Test
+    void developerOverridesCannotRedirectTestsToFileDatabase(@TempDir Path dir) throws SQLException {
+        // JVM 전체 설정을 바꾸지 않고 이 컨텍스트에만 외부 설정을 재현한다.
+        var environment = new StandardEnvironment();
+        var sources = environment.getPropertySources();
+        String env = StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
+        String jvm = StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME;
+        sources.replace(env, new SystemEnvironmentPropertySource(env, Map.of(
+                "SPRING_PROFILES_ACTIVE", "local",
+                "NEWSTOON_DB_PATH", dir.resolve("developer").toString())));
+        sources.replace(jvm, new MapPropertySource(jvm, Map.of(
+                "spring.datasource.url", "jdbc:h2:file:" + dir.resolve("override"))));
+
+        try (var context = start(environment)) {
+            assertArrayEquals(new String[]{"test"}, context.getEnvironment().getActiveProfiles());
+            assertTrue(databaseUrl(context).startsWith("jdbc:h2:mem:"));
+        }
+        assertFalse(Files.exists(dir.resolve("developer.mv.db")));
+        assertFalse(Files.exists(dir.resolve("override.mv.db")));
     }
 
     @Test
