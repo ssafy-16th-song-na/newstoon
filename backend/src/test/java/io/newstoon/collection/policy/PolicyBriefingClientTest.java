@@ -7,11 +7,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.SocketException;
 import java.net.URI;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static io.newstoon.collection.policy.PolicyBriefingException.Reason.*;
@@ -54,6 +62,50 @@ class PolicyBriefingClientTest {
         assertEquals(MISSING_KEY, assertThrows(PolicyBriefingException.class, () -> missing.fetch(DAY)).reason());
         assertEquals(INVALID_KEY, assertThrows(PolicyBriefingException.class, () -> malformed.fetch(DAY)).reason());
         assertNull(query.get());
+    }
+
+    @ParameterizedTest(name = "본문 수신 중 요청 취소 (호출 스레드 인터럽트 = {0})")
+    @ValueSource(booleans = {false, true})
+    void cancelsIncompleteResponse(boolean interrupt) throws Exception {
+        // 소켓에서 직접 연결 종료를 관찰해 호출자만 대기에서 풀리는 경우도 검출한다.
+        try (var listener = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            listener.setSoTimeout(5000);
+            URI uri = URI.create("http://127.0.0.1:" + listener.getLocalPort() + "/policyNewsList2");
+            var client = new PolicyBriefingClient("private-key", uri, Duration.ofSeconds(interrupt ? 20 : 2));
+            var fetch = new FutureTask<>(() -> {
+                var error = assertThrows(PolicyBriefingException.class, () -> client.fetch(DAY));
+                assertEquals(interrupt, Thread.currentThread().isInterrupted());
+                return error;
+            });
+            var caller = Thread.startVirtualThread(fetch);
+            try (var connection = listener.accept()) {
+                connection.setSoTimeout(5000);
+                var input = new BufferedReader(new InputStreamReader(connection.getInputStream(), UTF_8));
+                String header;
+                do {
+                    header = input.readLine();
+                    assertNotNull(header, "요청 헤더를 받기 전에 연결이 닫혔습니다.");
+                } while (!header.isEmpty());
+                var output = connection.getOutputStream();
+                output.write("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n<response>".getBytes(UTF_8));
+                output.flush();
+                if (interrupt) {
+                    caller.interrupt();
+                }
+
+                var error = fetch.get(5, TimeUnit.SECONDS);
+                assertEquals(REQUEST_FAILED, error.reason());
+                assertFalse(error.getMessage().contains("private-key"));
+                assertNull(error.getCause());
+                try {
+                    assertEquals(-1, input.read());
+                } catch (SocketException reset) {
+                    // 플랫폼에 따라 클라이언트의 취소가 EOF 대신 연결 재설정으로 전달된다.
+                }
+            } finally {
+                fetch.cancel(true);
+            }
+        }
     }
 
     @Test

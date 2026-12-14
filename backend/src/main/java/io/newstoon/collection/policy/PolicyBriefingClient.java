@@ -6,7 +6,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriUtils;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -15,6 +14,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static io.newstoon.collection.policy.PolicyBriefingException.Reason.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -27,6 +29,7 @@ public class PolicyBriefingClient {
 
     private final String serviceKey;
     private final URI endpoint;
+    private final Duration timeout;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Autowired
@@ -35,6 +38,11 @@ public class PolicyBriefingClient {
     }
 
     PolicyBriefingClient(String serviceKey, URI endpoint) {
+        this(serviceKey, endpoint, Duration.ofSeconds(20));
+    }
+
+    PolicyBriefingClient(String serviceKey, URI endpoint, Duration timeout) {
+        this.timeout = timeout;
         this.serviceKey = serviceKey;
         this.endpoint = endpoint;
     }
@@ -42,17 +50,26 @@ public class PolicyBriefingClient {
     public List<Article> fetch(LocalDate date) {
         String day = date.format(BASIC_ISO_DATE);
         URI uri = URI.create(endpoint + "?startDate=" + day + "&endDate=" + day + "&serviceKey=" + encodedKey());
-        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(20)).GET().build();
+        var response = send(HttpRequest.newBuilder(uri).GET().build());
+        if (response.statusCode() != 200) {
+            throw new PolicyBriefingException(API_ERROR, "정책뉴스 HTTP 오류 " + response.statusCode());
+        }
+        return PolicyBriefingXml.parse(response.body());
+    }
+
+    private HttpResponse<byte[]> send(HttpRequest request) {
+        // Java 21의 요청 타임아웃은 헤더 수신 후 본문이 멈추는 경우를 처리하지 못한다.
+        var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
-            var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() != 200) {
-                throw new PolicyBriefingException(API_ERROR, "정책뉴스 HTTP 오류 " + response.statusCode());
-            }
-            return PolicyBriefingXml.parse(response.body());
+            return pending.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            pending.cancel(true);
+            throw new PolicyBriefingException(REQUEST_FAILED, "정책뉴스 응답 시간이 초과됐습니다.");
         } catch (InterruptedException e) {
+            pending.cancel(true);
             Thread.currentThread().interrupt();
             throw new PolicyBriefingException(REQUEST_FAILED, "정책뉴스 요청이 중단됐습니다.");
-        } catch (IOException e) {
+        } catch (ExecutionException e) {
             // 요청 URL에 인증키가 있어 원본 예외나 응답 본문을 로그로 전달하지 않는다.
             throw new PolicyBriefingException(REQUEST_FAILED, "정책뉴스 서버와 통신할 수 없습니다.");
         }
