@@ -23,6 +23,14 @@ public interface ArticleMapper {
             """)
     Optional<Long> findIdBySource(@Param("provider") String provider, @Param("key") String key);
 
+    record StoredSource(long articleId, String sourceRevision) { }
+
+    @Select("""
+            SELECT article_id, source_revision FROM article
+            WHERE source_provider = #{provider} AND source_article_key = #{key}
+            """)
+    Optional<StoredSource> findSource(@Param("provider") String provider, @Param("key") String key);
+
     @Select("""
             SELECT source_provider, source_article_key, source_revision, source_lang,
                    title, body, publisher, author, published_date, source_url, license_code, license_url

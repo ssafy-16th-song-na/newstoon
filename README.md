@@ -50,6 +50,20 @@ pnpm dev
 - [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
 - `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [재시작 테스트](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)만 임시 디렉터리의 H2 파일을 닫고 다시 열어 국내외 기사, 뉴스툰, 네 컷, 회원 정보를 대조합니다.
 
+### 생성 전 기사 판정
+
+수집한 `Article`을 [ArticleEligibility](backend/src/main/java/io/newstoon/collection/ArticleEligibility.java)의 `evaluate(article)`에 넘깁니다. 대본과 이미지를 생성하기 전에 [판정 결과](backend/src/main/java/io/newstoon/collection/ArticleDecision.java)를 확인하세요.
+
+| 결과 | 처리 방법 |
+| --- | --- |
+| `NewArticle` | 이용 조건이 확인된 신규 기사입니다. 반환된 `article()`에 라이선스 정보가 들어 있습니다. |
+| `Correction` | 정책기사의 수정 차수가 증가했습니다. 새 컷 저장 시 기존 기사 ID와 이전 수정 차수를 다시 확인할 수 있도록 함께 반환합니다. |
+| `Skipped` | 생성하지 않습니다. `reason()`과 로그에 전재(`REPRINT`), 이용 조건 미확인(`UNVERIFIED_LICENSE`), 원문 조회 실패(`SOURCE_UNAVAILABLE`), 출처·차수 오류(`INVALID_SOURCE`, `INVALID_REVISION`), 중복(`DUPLICATE`), 이전 차수(`OUTDATED_REVISION`)를 구분합니다. |
+
+- 정책브리핑은 [공공누리 제1유형](https://www.kogl.or.kr/info/licenseType1.do)만 대상으로 삼습니다. 같은 `NewsItemId`의 `ModifyId`는 숫자로 비교합니다.
+- [Global Voices 이용 가이드](https://globalvoices.org/about/global-voices-attribution-policy/)에 따라 자체 기사 여부를 확인합니다. 신규 후보는 개별 원문을 조회해 대표 URL, 제목, 작성자, 미디어를 제외한 본문, 기사 크레딧의 CC BY 3.0 링크를 대조합니다. 전재 안내나 상충하는 조건이 있거나, 페이지 구조가 바뀌어 대조할 수 없으면 제외합니다. 문구와 HTML 구조를 이용하는 자동 검사이므로 새로운 전재 표기 방식이 생기면 규칙과 샘플을 함께 갱신하세요.
+- 중복은 DB에 저장된 공급원과 기사 키 조합을 기준으로 판정합니다. 이 단계에서는 DB, 공개본, 캐시를 변경하지 않습니다. 동시에 실행되는 두 작업 간의 중복 저장은 저장 단계의 고유 제약으로 막습니다.
+
 ### 정책브리핑 기사 수집
 
 [정책뉴스 API](https://www.data.go.kr/data/15095335/openapi.do)를 사용하는 [PolicyBriefingClient](backend/src/main/java/io/newstoon/collection/policy/PolicyBriefingClient.java)를 주입받아 `fetch(LocalDate)`를 호출하면 해당 날짜의 `List<Article>`을 반환합니다. 앱 시작 시 외부 요청이나 기사 저장은 실행하지 않습니다.
