@@ -1,5 +1,6 @@
 package io.newstoon.collection.policy;
 
+import io.newstoon.collection.ArticleHttpClient;
 import io.newstoon.persistence.Article;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,14 +9,11 @@ import org.springframework.web.util.UriUtils;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static io.newstoon.collection.policy.PolicyBriefingException.Reason.*;
@@ -30,7 +28,6 @@ public class PolicyBriefingClient {
     private final String serviceKey;
     private final URI endpoint;
     private final Duration timeout;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Autowired
     public PolicyBriefingClient(@Value("${NEWSTOON_POLICY_SERVICE_KEY:}") String serviceKey) {
@@ -50,23 +47,19 @@ public class PolicyBriefingClient {
     public List<Article> fetch(LocalDate date) {
         String day = date.format(BASIC_ISO_DATE);
         URI uri = URI.create(endpoint + "?startDate=" + day + "&endDate=" + day + "&serviceKey=" + encodedKey());
-        var response = send(HttpRequest.newBuilder(uri).GET().build());
+        var response = send(uri);
         if (response.statusCode() != 200) {
             throw new PolicyBriefingException(API_ERROR, "정책뉴스 HTTP 오류 " + response.statusCode());
         }
         return PolicyBriefingXml.parse(response.body());
     }
 
-    private HttpResponse<byte[]> send(HttpRequest request) {
-        // Java 21의 요청 타임아웃은 헤더 수신 후 본문이 멈추는 경우를 처리하지 못한다.
-        var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+    private HttpResponse<byte[]> send(URI uri) {
         try {
-            return pending.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            return ArticleHttpClient.get(uri, timeout);
         } catch (TimeoutException e) {
-            pending.cancel(true);
             throw new PolicyBriefingException(REQUEST_FAILED, "정책뉴스 응답 시간이 초과됐습니다.");
         } catch (InterruptedException e) {
-            pending.cancel(true);
             Thread.currentThread().interrupt();
             throw new PolicyBriefingException(REQUEST_FAILED, "정책뉴스 요청이 중단됐습니다.");
         } catch (ExecutionException e) {

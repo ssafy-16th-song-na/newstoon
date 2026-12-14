@@ -78,6 +78,20 @@ pnpm dev
 .\mvnw.cmd -B -ntp "-Dtest=PolicyBriefingLiveIT" test
 ```
 
+### Global Voices RSS 기사 수집
+
+[GlobalVoicesFeedClient](backend/src/main/java/io/newstoon/collection/globalvoices/GlobalVoicesFeedClient.java)를 주입받아 `fetch()`를 호출하면 [영문 RSS](https://globalvoices.org/feed/)에 있는 최신 기사를 `List<Article>`로 반환합니다. 별도 인증키는 필요 없습니다. 앱을 시작할 때 자동으로 수집하거나 저장하지 않습니다.
+
+- `guid`가 없거나 공백이면 원문 `link`를 기사 키로 씁니다. `dc:creator`에서 작성자를 읽고, 발행일은 `pubDate`에 적힌 현지 날짜를 사용합니다.
+- `content:encoded`에서 미디어, 사진 설명과 RSS 공통 안내를 덜어낸 본문을 읽습니다. 본문에 있는 제휴·전재 안내는 남깁니다. #6에서 이용 조건을 확인하기 전까지 `licenseCode`와 `licenseUrl`은 `null`이므로 수집 결과를 바로 DB에 저장하지 않습니다.
+- 제목, 본문, 작성자, 발행일, 원문 링크 중 하나라도 누락되거나 유효하지 않으면 해당 기사를 건너뜁니다. 기사가 한 건도 없는 피드는 빈 목록을 반환합니다. 전체 항목이 유효하지 않거나 XML 형식이 잘못되면 `GlobalVoicesException`이 발생합니다. `reason()`으로 응답 형식 오류(`INVALID_RESPONSE`), 통신 실패(`REQUEST_FAILED`), HTTP 오류(`HTTP_ERROR`)를 구분합니다.
+
+기본 `verify`와 CI는 [RSS 샘플](backend/src/test/resources/globalvoices/feed.xml)과 로컬 모의 서버를 사용합니다. 실제 피드의 첫 기사와 본문 길이를 확인하려면 `backend/`에서 아래 명령을 실행하세요.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=GlobalVoicesLiveIT" test
+```
+
 ## AI와 협업하는 작업 절차
 
 처음 합류할 때는 SSAFY GitLab에서 프로젝트 접근 권한을 확인하고 저장소를 복제합니다. AI 도구에서도 같은 저장소 루트를 엽니다.
