@@ -50,6 +50,20 @@ pnpm dev
 - [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
 - `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [재시작 테스트](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)만 임시 디렉터리의 H2 파일을 닫고 다시 열어 국내외 기사, 뉴스툰, 네 컷, 회원 정보를 대조합니다.
 
+### 정책브리핑 기사 수집
+
+[정책뉴스 API](https://www.data.go.kr/data/15095335/openapi.do)를 사용하는 [PolicyBriefingClient](backend/src/main/java/io/newstoon/collection/policy/PolicyBriefingClient.java)를 주입받아 `fetch(LocalDate)`를 호출하면 해당 날짜의 `List<Article>`을 반환합니다. 앱 시작 시 외부 요청이나 기사 저장은 실행하지 않습니다.
+
+- `NewsItemId`와 `ModifyId`를 기사 키와 수정 차수로 보관합니다. 발행일은 최초 승인일인 `ApproveDate`를 사용합니다. `MinisterCode`가 비어 있으면 발행처에 ‘대한민국 정책브리핑’을 표시합니다.
+- `KoglType`이 `1`인 기사만 반환합니다. HTML 본문은 이미지·영상과 그림 설명을 제외하고 텍스트로 변환합니다.
+- `PolicyBriefingException.reason()`으로 키 누락(`MISSING_KEY`), 잘못된 키 인코딩(`INVALID_KEY`), 통신 실패(`REQUEST_FAILED`), HTTP·API 오류(`API_ERROR`), 잘못된 XML·필수 필드(`INVALID_RESPONSE`)를 구분합니다.
+
+일반 `verify`와 CI는 인증키 없이 [XML 샘플](backend/src/test/resources/policy/response.xml)과 로컬 모의 서버로 검사합니다. 실제 응답을 확인하려면 공공데이터포털에서 정책뉴스 API 활용을 신청하고, 실행 환경의 `NEWSTOON_POLICY_SERVICE_KEY`에 일반 인증키 또는 인코딩된 인증키를 설정하세요. `backend/`에서 아래 명령으로 [기후에너지환경부 기사](https://www.korea.kr/news/policyNewsView.do?newsId=148977599)를 대조합니다. 인증키와 요청 URL은 저장소나 MR에 남기지 마세요.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=PolicyBriefingLiveIT" test
+```
+
 ## AI와 협업하는 작업 절차
 
 처음 합류할 때는 SSAFY GitLab에서 프로젝트 접근 권한을 확인하고 저장소를 복제합니다. AI 도구에서도 같은 저장소 루트를 엽니다.
