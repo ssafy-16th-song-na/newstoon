@@ -2,6 +2,8 @@ package io.newstoon.collection.policy;
 
 import io.newstoon.persistence.Article;
 import org.jsoup.Jsoup;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
@@ -21,6 +23,7 @@ import static io.newstoon.collection.policy.PolicyBriefingException.Reason.INVAL
 import static org.springframework.util.xml.DomUtils.*;
 
 final class PolicyBriefingXml {
+    private static final Logger log = LoggerFactory.getLogger(PolicyBriefingXml.class);
     private static final DateTimeFormatter APPROVAL = DateTimeFormatter
             .ofPattern("MM/dd/uuuu HH:mm:ss").withResolverStyle(ResolverStyle.STRICT);
 
@@ -48,9 +51,20 @@ final class PolicyBriefingXml {
             throw invalid("NewsItem");
         }
         return items.stream()
-                .filter(item -> "1".equals(field(item, "KoglType")))
+                .filter(PolicyBriefingXml::allowsAdaptation)
                 .map(PolicyBriefingXml::toArticle)
                 .toList();
+    }
+
+    private static boolean allowsAdaptation(Element item) {
+        if ("1".equals(field(item, "KoglType"))) {
+            return true;
+        }
+        // 제1유형 이외의 원문은 Article을 만들기 전에 제외하므로 여기서 사유를 남긴다.
+        String id = field(item, "NewsItemId");
+        log.info("기사 생성 제외 provider=POLICY_BRIEFING key={} reason=UNVERIFIED_LICENSE",
+                id.matches("[0-9]+") ? id : "unknown");
+        return false;
     }
 
     private static Article toArticle(Element item) {

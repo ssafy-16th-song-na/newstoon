@@ -1,6 +1,7 @@
 package io.newstoon.persistence;
 
 import io.newstoon.NewsToonApplication;
+import io.newstoon.collection.ArticleEligibility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,6 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static io.newstoon.collection.ArticleDecision.*;
+import static io.newstoon.collection.ArticleDecision.SkipReason.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseLifecycleTest {
@@ -181,6 +184,66 @@ class DatabaseLifecycleTest {
             long toonId = toons.save(toon, cuts);
             assertEquals(cuts, toons.findCuts(toonId));
         }
+    }
+
+    @Test
+    void comparesPolicyRevisionsNumericallyWithoutUpdatingThePublishedArticle() {
+        try (var context = start()) {
+            var eligibility = context.getBean(ArticleEligibility.class);
+            var mapper = context.getBean(ArticleMapper.class);
+            var original = policy("9");
+            assertEquals(new NewArticle(original), eligibility.evaluate(original));
+            long id = saveArticle(mapper, original);
+            assertEquals(new Skipped(DUPLICATE), eligibility.evaluate(original));
+            assertEquals(new Skipped(OUTDATED_REVISION), eligibility.evaluate(policy("8")));
+            for (String revision : List.of("10", "1234567890123456789012345")) {
+                Article incoming = policy(revision);
+                assertEquals(new Correction(incoming, id, "9"), eligibility.evaluate(incoming));
+            }
+            assertEquals(original, mapper.findById(id).orElseThrow());
+            for (String invalid : List.of("", "0", "-1", "10a", "1".repeat(101))) {
+                assertEquals(new Skipped(INVALID_REVISION), eligibility.evaluate(policy(invalid)));
+            }
+        }
+    }
+
+    @Test
+    void neverRegeneratesWhenStoredRevisionOrIncomingLicenseIsUnknown() {
+        try (var context = start()) {
+            var eligibility = context.getBean(ArticleEligibility.class);
+            saveArticle(context.getBean(ArticleMapper.class), policy(null));
+            assertEquals(new Skipped(INVALID_REVISION), eligibility.evaluate(policy("2")));
+            assertEquals(new Skipped(UNVERIFIED_LICENSE), eligibility.evaluate(policy("2", null, null)));
+            assertEquals(new Skipped(UNVERIFIED_LICENSE),
+                    eligibility.evaluate(policy("2", "KOGL_1", "https://www.kogl.or.kr/info/licenseType3.do")));
+        }
+    }
+
+    @Test
+    void scopesDuplicatesToProviderAndKeyAndChecksReprintsBeforeLoadingPages() {
+        try (var context = start()) {
+            var eligibility = context.getBean(ArticleEligibility.class);
+            String url = "https://globalvoices.org/2026/12/08/sample/";
+            var article = new Article("GLOBAL_VOICES", "42", null, "EN", "City", "Original.",
+                    "Global Voices", "Alex", LocalDate.of(2026, 12, 8), url,
+                    "CC_BY", "https://creativecommons.org/licenses/by/3.0/");
+            saveArticle(context.getBean(ArticleMapper.class), article);
+            assertEquals(new Skipped(DUPLICATE), eligibility.evaluate(article));
+            assertEquals(new NewArticle(policy("1")), eligibility.evaluate(policy("1")));
+            var reprint = new Article("GLOBAL_VOICES", url, null, "EN", "City",
+                    "An edited version is being republished on Global Voices under a content partnership agreement.",
+                    "Global Voices", "Alex", article.publishedDate(), url, null, null);
+            assertEquals(new Skipped(REPRINT), eligibility.evaluate(reprint));
+        }
+    }
+
+    private static Article policy(String revision) {
+        return policy(revision, "KOGL_1", "https://www.kogl.or.kr/info/licenseType1.do");
+    }
+
+    private static Article policy(String revision, String code, String license) {
+        return new Article("POLICY_BRIEFING", "42", revision, "KO", "새 소식", "본문", "대한민국 정책브리핑",
+                null, LocalDate.of(2026, 12, 8), "https://www.korea.kr/news/policyNewsView.do?newsId=42", code, license);
     }
 
     private static long saveArticle(ArticleMapper mapper, Article article) {
