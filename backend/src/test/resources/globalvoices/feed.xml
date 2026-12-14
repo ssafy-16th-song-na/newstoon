@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+    <channel>
+        <title>Global Voices</title>
+        <atom:link href="https://globalvoices.org/feed/" rel="self"/>
+        <link>https://globalvoices.org/</link>
+        <language>en-US</language>
+        <item>
+            <title>Rivers &amp; cities</title>
+            <atom:link href="https://globalvoices.org/feed/"/>
+            <link>https://globalvoices.org/2026/12/14/sample/</link>
+            <dc:creator><![CDATA[  Ana Díaz  ]]></dc:creator>
+            <pubDate>Mon, 14 Dec 2026 23:30:00 -0300</pubDate>
+            <guid isPermaLink="false">  urn:sample:42  </guid>
+            <description>Preview only</description>
+            <content:encoded><![CDATA[
+                <p><big class="tagline">Tagline</big></p>
+                <p class="originally-published">Originally published on Global Voices</p>
+                <div class="wp-caption"><img src="photo.jpg"><p>Photo credit</p></div>
+                <p>Water &amp; <strong>cities</strong>.</p>
+                <figure><figcaption>Caption</figcaption></figure>
+                <script>ignore()</script>
+                <p>Republished under a content partnership agreement.</p>
+                <div class="gv-rss-footer">Subscribe</div>
+            ]]></content:encoded>
+        </item>
+    </channel>
+</rss>
