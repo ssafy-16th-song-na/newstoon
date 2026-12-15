@@ -22,6 +22,10 @@ import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.newstoon.ai.AiException.Reason.*;
@@ -38,10 +42,13 @@ class AiTextClientTest {
                     "NEWSTOON_CHAT_BASE_URL", chat.url(), "NEWSTOON_CHAT_API_KEY", "chat-sample",
                     "NEWSTOON_CHAT_MODEL", "chat-model", "NEWSTOON_CHAT_MAX_OUTPUT_TOKENS", "99",
                     "NEWSTOON_CHAT_OUTPUT_PARAMETER", "max_tokens");
-            var client = new AiTextClient(AiSettingsTest.settings(options));
-            client.call(STORYBOARD, List.of(new SystemMessage("JSON"), new UserMessage("기사")));
-            client.call(CHAT, List.of(new UserMessage("질문")));
-            client.call(STORYBOARD, List.of(new UserMessage("다음 기사")));
+            var settings = AiSettingsTest.settings(options);
+            var client = new AiTextClient();
+            var newsClient = client.prepare(STORYBOARD, settings.text(STORYBOARD));
+            var chatClient = client.prepare(CHAT, settings.text(CHAT));
+            newsClient.call(List.of(new SystemMessage("JSON"), new UserMessage("기사")));
+            chatClient.call(List.of(new UserMessage("질문")));
+            client.prepare(STORYBOARD, settings.text(STORYBOARD)).call(List.of(new UserMessage("다음 기사")));
             assertEquals(2, news.calls.get());
             assertEquals("Bearer news-sample", news.authorization);
             assertEquals("news-model", news.body.path("model").asString());
@@ -54,6 +61,28 @@ class AiTextClientTest {
             assertEquals(99, chat.body.path("max_tokens").asInt());
             assertFalse(chat.body.has("max_completion_tokens"));
             assertFalse(chat.body.has("response_format"));
+        }
+    }
+
+    @Test
+    void concurrentAttemptsOnOneRunSendOnlyOneRequest() throws Exception {
+        try (var server = new Server(); var pool = Executors.newFixedThreadPool(2)) {
+            var run = GenerationTestSupport.start(server.url(), Map.of("BASE_URL", server.url(),
+                    "API_KEY", "sample-only", "MODEL", "mock-news"));
+            var barrier = new CyclicBarrier(2);
+            Callable<String> attempt = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                try {
+                    return run.requestStoryboard(List.of(new UserMessage("JSON")));
+                } catch (AiException e) {
+                    return e.reason().name();
+                }
+            };
+            var results = pool.invokeAll(List.of(attempt, attempt));
+            var responses = List.of(results.getFirst().get(), results.getLast().get());
+            assertTrue(responses.contains("{}"));
+            assertTrue(responses.contains(LIMIT_EXCEEDED.name()));
+            assertEquals(1, server.calls.get());
         }
     }
 
@@ -71,12 +100,13 @@ class AiTextClientTest {
             properties.put("NEWSTOON_CHAT_MODEL", "chat-model");
             properties.put("NEWSTOON_CHAT_ENCODING", "o200k_base");
             properties.put("NEWSTOON_CHAT_MAX_INPUT_TOKENS", String.valueOf(tokens - 1));
-            var limited = new AiTextClient(AiSettingsTest.settings(properties));
+            var client = new AiTextClient();
+            var limited = client.prepare(CHAT, AiSettingsTest.settings(properties).text(CHAT));
             assertEquals(INPUT_LIMIT_EXCEEDED, assertThrows(AiException.class,
-                    () -> limited.call(CHAT, messages)).reason());
+                    () -> limited.call(messages)).reason());
             assertEquals(0, server.calls.get());
             properties.put("NEWSTOON_CHAT_MAX_INPUT_TOKENS", String.valueOf(tokens));
-            new AiTextClient(AiSettingsTest.settings(properties)).call(CHAT, messages);
+            client.prepare(CHAT, AiSettingsTest.settings(properties).text(CHAT)).call(messages);
             assertEquals(1, server.calls.get());
             assertEquals(4, server.body.path("messages").size());
             for (int i = 0; i < messages.size(); i++) {

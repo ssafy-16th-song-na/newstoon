@@ -2,6 +2,7 @@ package io.newstoon.ai;
 
 public final class AiException extends RuntimeException {
     public enum Reason {
+        ADMIN_REQUIRED, GMS_DISABLED, INVALID_RUN_LIMIT, UNSUPPORTED_MODE, MODE_MISMATCH, LIMIT_EXCEEDED,
         MODEL_NOT_CONFIGURED, INVALID_CONFIGURATION, UNSUPPORTED_OPTION, INPUT_LIMIT_EXCEEDED, REQUEST_FAILED
     }
 
