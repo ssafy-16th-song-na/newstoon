@@ -99,50 +99,62 @@ pnpm dev
 수집·판정을 거친 기사에 [StoryboardGenerator](backend/src/main/java/io/newstoon/storyboard/StoryboardGenerator.java)를 사용합니다. 아래는 `ArticleEligibility`가 반환한 신규 또는 정정 기사에 프리셋을 지정하는 예입니다.
 
 ```java
-var document = generator.generate(decision, "PASTEL_CUTE", List.of("BAMI", "YEONDU"));
+var run = policy.start(GenerationPolicy.Mode.MOCK);
+var document = generator.generate(run, decision, "PASTEL_CUTE", List.of("BAMI", "YEONDU"));
 var cut = document.storyboard().cuts().getFirst();
 var original = document.evidenceFor(cut);
 ```
 
 - [화풍과 등장인물](docs/comic-generation/presets.json)은 서버가 선택한 키로 조회합니다. 제외된 기사, 잘못된 화풍, 중복되거나 등록되지 않은 캐릭터는 모델 호출 전에 거절합니다.
-- 본문은 문단별로, 한 줄짜리 본문은 문장별로 나눕니다. [Spring AI ChatClient](https://docs.spring.io/spring-ai/reference/api/chatclient.html)에 [대본 작성 규칙](docs/comic-generation/storyboard.prompt.md)과 근거가 담긴 입력 JSON을 별도 메시지로 보냅니다. 모델이 작성하는 부분은 `storyboard`입니다. 출처와 근거, 이미지 규격은 서버가 결합합니다.
+- 실행을 생략한 `generator.generate(decision, styleKey, characterIds)`도 기본값은 `MOCK`입니다. 로컬 기사와 고정 문구로 검증용 네 컷을 만듭니다. 외부 전송은 없습니다.
+- 본문은 문단별로, 한 줄짜리 본문은 문장별로 나눕니다. 승인된 GMS 실행에서만 [Spring AI ChatClient](https://docs.spring.io/spring-ai/reference/api/chatclient.html)에 [대본 작성 규칙](docs/comic-generation/storyboard.prompt.md)과 근거가 담긴 입력 JSON을 별도 메시지로 보냅니다. 모델이 작성하는 부분은 `storyboard`입니다. 출처와 근거, 이미지 규격은 서버가 결합합니다.
 - [JSON 스키마](docs/comic-generation/contract.schema.json)와 서버 검사로 네 컷의 순서, 등장인물과 화자, 한국어 제목·자막, 근거 ID를 확인합니다. 자막과 보조 문구의 아라비아 숫자·백분율은 해당 컷의 근거와 대조합니다. 국내 기사에서는 년·월·일과 원·달러 금액 단위도 비교합니다. 날짜 조합, 신청 조건, 시행 여부와 번역의 의미는 `evidenceFor(cut)`이 돌려주는 원문을 함께 검토하세요.
+
+### 개발 모드와 관리자 시연 배치
+
+[GenerationPolicy](backend/src/main/java/io/newstoon/ai/GenerationPolicy.java)는 요청에 모드가 없으면 `MOCK`을 반환합니다. 예약 실행과 기동 시 Job 자동 실행은 꺼져 있습니다. 키만 추가해도 기본 동작은 같습니다.
+
+| 구분 | 동작 |
+| --- | --- |
+| `MOCK` | 개발·CI 전용입니다. `run.publicationSource()`가 비어 있고 `run.recordsGmsUsage()`가 거짓입니다. 결과를 공개하거나 통계에 넣지 않습니다. |
+| `GMS` | 서버가 허용하고 인증된 관리자가 명시적으로 선택해야 합니다. 실행당 대본은 한 번만 전송합니다. 실패하면 대체 생성 없이 중단합니다. |
+| `PREGENERATED` | 사전 제작물의 등록 출처입니다. 실행 모드로 받지 않습니다. |
+| `LOCAL` | 로컬 모델이 준비될 때까지 `UNSUPPORTED_MODE`로 거절합니다. |
+
+관리자 실행 API(#17)는 인증(#11)을 마친 요청 스레드에서 `policy.start(requestedMode)`를 호출합니다. GMS는 Spring Security의 `ROLE_ADMIN`을 확인합니다. 권한·주소·키는 요청 본문에서 받지 않습니다. 발급된 `Run`은 배치(#9)의 대본과 이미지(#8) 단계에서 함께 사용하세요. 키를 포함한 설정 객체를 응답, 로그, JobParameters에 넣지 마세요. 일반 피드·문답·색인·스타일 요청에는 GMS 실행을 연결하지 않습니다.
 
 ### AI 용도별 설정과 요청 한도
 
-대본은 기존 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_STORYBOARD_MODEL`로 생성합니다. JSON 객체 응답을 지원하는 모델이 필요합니다. 실제 호출 시 기사 내용이 지정한 서버로 전송됩니다. 키는 각자 로컬 실행 환경에 두고 저장소, 이슈, MR에 올리지 마세요.
-
-[설정 코드](backend/src/main/java/io/newstoon/ai/AiSettings.java)는 `NEWSTOON_<용도>_<항목>`을 읽습니다. 서버는 키 없이 시작할 수 있습니다. 키와 모델은 해당 기능을 호출할 때 필요하며 다른 용도의 값을 빌려 쓰지 않습니다.
+[설정 코드](backend/src/main/java/io/newstoon/ai/AiSettings.java)는 `NEWSTOON_<용도>_<항목>`을 읽습니다. 서버는 키 없이 시작할 수 있습니다. GMS 실행을 열 때 대본·이미지 설정을 모두 검사합니다. 각 용도의 키는 서버 환경에만 두세요.
 
 | 용도 | 현재 적용 범위 | 전용 설정과 기본값 |
 | --- | --- | --- |
 | `STORYBOARD` | 한국어 4컷 대본, JSON 객체 응답 | 입력 16,384, 출력 2,048토큰 |
-| `CHAT` | 문답용 텍스트 호출과 대화 이력 검사. RAG 연동은 #27에서 진행 | 입력 16,384, 출력 2,048토큰 |
+| `CHAT` | 문답 설정과 대화 이력 검사. RAG 연동은 #27 | 입력 16,384, 출력 2,048토큰 |
 | `IMAGE` | #8에서 쓸 요청 검사 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
 | `EMBEDDING` | #25에서 쓸 문단별 입력 검사 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
 
-- 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`입니다. 기본 주소는 `https://api.openai.com/v1`, 제한 시간은 60초입니다. 주소를 바꾸면 기본 공급자는 `OPENAI`에서 `OPENAI_COMPATIBLE`로 바뀝니다. 호환 공급자를 직접 지정하면 해당 주소도 필요합니다. 로컬 테스트용 루프백 외에는 HTTPS를 사용합니다. 텍스트 클라이언트는 용도별로 재사용하므로 설정 변경 후 서버를 다시 시작하세요.
+- 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`(기본 60초)입니다. GMS 실행에서는 대본과 이미지 모두 [호환표](docs/gms-compatibility.md)의 GMS 기본 주소를 명시해야 합니다. 다른 공급자나 임의의 주소는 거절합니다.
 - 대본·문답은 `MAX_INPUT_TOKENS`, `MAX_OUTPUT_TOKENS`를 지정할 수 있습니다. [출력 옵션](https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html)은 모델에 맞춰 `OUTPUT_PARAMETER`에 `MAX_COMPLETION_TOKENS`(기본) 또는 `MAX_TOKENS` 중 하나를 지정합니다. [SSAFY GMS 호환표와 검증 절차](docs/gms-compatibility.md)에서 모델별 경로, 토큰 단가, 대본 설정 예시와 실호출 전에 확인할 항목을 볼 수 있습니다.
 - [입력량 계산](backend/src/main/java/io/newstoon/ai/TokenBudget.java)은 [텍스트 대화 추정 방식](https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken/)에 따라 역할과 메시지 구분자까지 포함합니다. 대본의 지시문·스키마·기사와 문답의 이전 대화 모두 검사합니다. `CONTEXT_WINDOW` 및 라이브러리가 아는 모델 문맥 한도에서 출력 예약량을 뺀 값과 입력 상한 중 작은 값을 사용합니다. 임베딩은 출력 예약 없이 문단별로 검사합니다.
-- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. 호출별 사용량 기록과 시연 배치의 실행별 한도 제어는 #54·#55에서 진행합니다.
+- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. 호출별 사용량 기록과 재기동을 포함한 실행별 한도 관리는 #54·#55에서 진행합니다.
 
-로컬 모의 서버용 설정 예시입니다. 포트는 서버에 맞춰 변경하세요. 아래 테스트는 자체 임시 서버를 사용하므로 별도 설정이 필요 없습니다.
+기본 개발·CI에는 별도 설정이 필요 없습니다. 시연을 준비할 때 다음 한도와 [대본·이미지 설정](docs/gms-compatibility.md)을 갖추고, 승인된 시연 동안만 서버에서 `NEWSTOON_GMS_ENABLED=true`로 변경하세요.
 
 ```dotenv
-NEWSTOON_STORYBOARD_BASE_URL=http://127.0.0.1:18080/v1
-NEWSTOON_STORYBOARD_API_KEY=local-mock-only
-NEWSTOON_STORYBOARD_MODEL=mock-news
-NEWSTOON_STORYBOARD_ENCODING=O200K_BASE
-NEWSTOON_STORYBOARD_MAX_INPUT_TOKENS=8192
-NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
+NEWSTOON_GMS_ENABLED=false
+NEWSTOON_GMS_MAX_ARTICLES=1
+NEWSTOON_GMS_MAX_IMAGES=4
 ```
+
+권한 누락은 `ADMIN_REQUIRED`, 서버 비허용은 `GMS_DISABLED`, 실행 한도 누락·오류는 `INVALID_RUN_LIMIT`입니다. 모의 실행의 외부 호출은 `MODE_MISMATCH`, 같은 실행의 대본 재전송은 `LIMIT_EXCEEDED`로 거절합니다.
 
 키·모델 누락은 `MODEL_NOT_CONFIGURED`, 잘못된 수치·주소는 `INVALID_CONFIGURATION`, 미지원 옵션은 `UNSUPPORTED_OPTION`, 입력 초과는 `INPUT_LIMIT_EXCEEDED`로 구분합니다. 모두 전송 전에 중단하며 원문과 근거를 임의로 자르지 않습니다. Spring AI 2.0.1의 빈 응답 경고에 프롬프트가 노출될 수 있어 `OpenAiChatModel` 클래스의 로그를 껐습니다.
 
-`backend/`에서 다음 명령으로 대본·문답 분리, 입력 경계, 이미지·임베딩 옵션과 국내외 대본 검증을 실행합니다.
+`backend/`에서 다음 명령으로 실행 권한과 모드, 대본·문답 분리, 입력 경계, 이미지·임베딩 옵션과 국내외 대본 검증을 실행합니다.
 
 ```powershell
-.\mvnw.cmd -B -ntp "-Dtest=Ai*Test,Storyboard*Test" test
+.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,Storyboard*Test" test
 ```
 
 ## AI와 협업하는 작업 절차

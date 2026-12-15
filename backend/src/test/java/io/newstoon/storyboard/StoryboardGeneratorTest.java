@@ -1,16 +1,15 @@
 package io.newstoon.storyboard;
 
 import com.sun.net.httpserver.HttpServer;
-import io.newstoon.ai.AiSettings;
-import io.newstoon.ai.AiTextClient;
+import io.newstoon.ai.AiException;
+import io.newstoon.ai.GenerationPolicy.Run;
+import io.newstoon.ai.GenerationTestSupport;
 import io.newstoon.collection.ArticleDecision;
 import io.newstoon.persistence.Article;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.core.env.MapPropertySource;
-import org.springframework.core.env.StandardEnvironment;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,6 +32,7 @@ class StoryboardGeneratorTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<String> CAST = List.of("MINJI", "MARKET_GUIDE");
     private static final String GMS_PATH = "/gmsapi/api.openai.com/v1";
+    private final StoryboardGenerator generator = new StoryboardGenerator();
     private final AtomicInteger calls = new AtomicInteger();
     private volatile String requestTarget;
     private volatile String authorization;
@@ -56,11 +56,14 @@ class StoryboardGeneratorTest {
         var policy = new Article("POLICY_BRIEFING", "148977582", "12", "KO", source.get("title").asString(),
                 body, source.get("publisher").asString(), null, LocalDate.of(2026, 12, 9),
                 source.get("url").asString(), "KOGL_1", source.at("/license/url").asString());
-        var generator = model(200, sample.get("storyboard").toString(), basePath);
-        var doc = generator.generate(new ArticleDecision.Correction(policy, 10, "11"), "EDITORIAL", CAST);
+        var run = model(200, sample.get("storyboard").toString(), basePath);
+        var doc = generator.generate(run, new ArticleDecision.Correction(policy, 10, "11"), "EDITORIAL", CAST);
 
         assertRequest(basePath);
         assertEquals(4, doc.storyboard().cuts().size());
+        assertEquals(AiException.Reason.LIMIT_EXCEEDED, assertThrows(AiException.class,
+                () -> generator.generate(run, candidate(), "EDITORIAL", CAST)).reason());
+        assertEquals(1, calls.get());
         var request = sent.get();
         assertEquals("system", request.at("/messages/0/role").asString());
         String system = request.at("/messages/0/content").asString();
@@ -89,10 +92,13 @@ class StoryboardGeneratorTest {
         var global = new Article("GLOBAL_VOICES", "urn:sample:1", null, "EN", source.get("title").asString(),
                 body, "Global Voices", source.get("author").asString(), LocalDate.of(2026, 12, 8),
                 source.get("url").asString(), "CC_BY", source.at("/license/url").asString());
-        var generator = model(200, read("/storyboard/global-voices.json").toString(), basePath);
-        var doc = generator.generate(new ArticleDecision.NewArticle(global), "RETRO_COMIC", List.of("BAMI"));
+        var run = model(200, read("/storyboard/global-voices.json").toString(), basePath);
+        var doc = generator.generate(run, new ArticleDecision.NewArticle(global), "RETRO_COMIC", List.of("BAMI"));
         assertRequest(basePath);
         assertEquals(4, doc.storyboard().cuts().size());
+        var mock = generator.generate(new ArticleDecision.NewArticle(global), "RETRO_COMIC", List.of("BAMI"));
+        assertEquals(doc.request(), mock.request());
+        assertEquals(1, calls.get());
         assertEquals(global.author(), doc.request().article().author());
         assertEquals(global.sourceUrl(), doc.request().article().url());
         assertEquals("CC_BY", doc.request().article().license().code());
@@ -105,15 +111,15 @@ class StoryboardGeneratorTest {
 
     @Test
     void noModelCallForSkippedArticlesOrInvalidPresets() throws IOException {
-        var generator = model(200, "{}");
+        var run = model(200, "{}");
         var skip = new ArticleDecision.Skipped(ArticleDecision.SkipReason.REPRINT);
         assertEquals(NOT_ELIGIBLE, assertThrows(StoryboardException.class,
-                () -> generator.generate(skip, "EDITORIAL", CAST)).reason());
+                () -> generator.generate(run, skip, "EDITORIAL", CAST)).reason());
         assertEquals(INVALID_REQUEST, assertThrows(StoryboardException.class,
-                () -> generator.generate(candidate(), "UNKNOWN", CAST)).reason());
+                () -> generator.generate(run, candidate(), "UNKNOWN", CAST)).reason());
         for (var ids : List.of(List.<String>of(), List.of("BAMI", "BAMI"), List.of("MISSING"))) {
             assertEquals(INVALID_REQUEST, assertThrows(StoryboardException.class,
-                    () -> generator.generate(candidate(), "EDITORIAL", ids)).reason());
+                    () -> generator.generate(run, candidate(), "EDITORIAL", ids)).reason());
         }
         assertNull(sent.get());
     }
@@ -122,13 +128,13 @@ class StoryboardGeneratorTest {
     void missingKeyAndUnsupportedOptionsAreRejectedBeforeTransmission() throws IOException {
         model(200, "{}");
         var options = new HashMap<>(Map.of("BASE_URL", url(), "MODEL", "mock-news"));
-        assertEquals(MODEL_NOT_CONFIGURED, assertThrows(StoryboardException.class,
-                () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+        assertEquals(AiException.Reason.MODEL_NOT_CONFIGURED,
+                assertThrows(AiException.class, () -> configured(options)).reason());
         options.put("API_KEY", "sample-only");
         for (var name : List.of("PROVIDER", "OUTPUT_PARAMETER", "ENCODING", "QUALITIES")) {
             options.put(name, "unsupported");
-            assertEquals(UNSUPPORTED_OPTION, assertThrows(StoryboardException.class,
-                    () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+            assertEquals(AiException.Reason.UNSUPPORTED_OPTION,
+                    assertThrows(AiException.class, () -> configured(options)).reason());
             options.remove(name);
         }
         assertNull(sent.get());
@@ -136,9 +142,9 @@ class StoryboardGeneratorTest {
 
     @Test
     void checksEntireStoryboardIncludingSchemaWithoutTruncatingSource() throws IOException {
-        var generator = model(200, "{}");
+        var run = model(200, "{}");
         assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
-                () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
+                () -> generator.generate(run, candidate(), "EDITORIAL", CAST)).reason());
         var original = sent.getAndSet(null).get("messages");
         int total = 3;
         for (JsonNode message : original) {
@@ -148,26 +154,28 @@ class StoryboardGeneratorTest {
         var options = new HashMap<>(Map.of("BASE_URL", url(), "MODEL", "mock-news", "API_KEY", "sample-only"));
         options.put("MAX_INPUT_TOKENS", String.valueOf(total - 1));
         assertEquals(INPUT_LIMIT_EXCEEDED, assertThrows(StoryboardException.class,
-                () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+                () -> generator.generate(configured(options), candidate(), "EDITORIAL", CAST)).reason());
         assertNull(sent.get());
         options.put("MAX_INPUT_TOKENS", String.valueOf(total));
         assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
-                () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+                () -> generator.generate(configured(options), candidate(), "EDITORIAL", CAST)).reason());
         assertEquals(original, sent.get().get("messages"));
     }
 
     @Test
-    void startsWithoutCredentialsAndFailsOnlyWhenInvoked() {
-        var generator = configured(Map.of());
-        assertEquals(MODEL_NOT_CONFIGURED, assertThrows(StoryboardException.class,
-                () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
+    void defaultsToLocalFourCutsWithoutCredentials() {
+        var doc = generator.generate(candidate(), "EDITORIAL", CAST);
+        assertEquals(4, doc.storyboard().cuts().size());
+        assertEquals("모의 실행용 뉴스툰", doc.storyboard().headline());
+        assertEquals("목표는 82.1%입니다.", doc.evidenceFor(doc.storyboard().cuts().getLast()).getFirst().text());
+        assertEquals(doc, generator.generate(Run.mock(), candidate(), "EDITORIAL", CAST));
     }
 
     @Test
     void malformedModelOutputIsNotSilentlyReplaced() throws IOException {
-        var generator = model(200, "{\"cuts\":[]}");
+        var run = model(200, "{\"cuts\":[]}");
         assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
-                () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
+                () -> generator.generate(run, candidate(), "EDITORIAL", CAST)).reason());
         var evidence = JSON.readTree(sent.get().at("/messages/1/content").asString()).at("/article/evidence");
         assertEquals(2, evidence.size());
         assertEquals("목표는 82.1%입니다.", evidence.get(1).get("text").asString());
@@ -176,8 +184,9 @@ class StoryboardGeneratorTest {
     @ParameterizedTest
     @ValueSource(ints = {400, 401, 403, 429, 503})
     void failsOnceWithoutExposingProviderErrors(int status) throws IOException {
-        var generator = model(status, "example-private-response", GMS_PATH);
-        var error = assertThrows(StoryboardException.class, () -> generator.generate(candidate(), "EDITORIAL", CAST));
+        var run = model(status, "example-private-response", GMS_PATH);
+        var error = assertThrows(StoryboardException.class,
+                () -> generator.generate(run, candidate(), "EDITORIAL", CAST));
         assertRequest(GMS_PATH);
         assertEquals(REQUEST_FAILED, error.reason());
         assertFalse(error.getMessage().contains("example-private-response"));
@@ -208,11 +217,11 @@ class StoryboardGeneratorTest {
                 "https://www.kogl.or.kr/info/licenseType1.do"));
     }
 
-    private StoryboardGenerator model(int status, String content) throws IOException {
+    private Run model(int status, String content) throws IOException {
         return model(status, content, "/v1");
     }
 
-    private StoryboardGenerator model(int status, String content, String basePath) throws IOException {
+    private Run model(int status, String content, String basePath) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(basePath + "/chat/completions", exchange -> {
             try (exchange) {
@@ -247,15 +256,8 @@ class StoryboardGeneratorTest {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
-    private static StoryboardGenerator configured(Map<String, String> options) {
-        var env = new StandardEnvironment();
-        var sources = env.getPropertySources();
-        sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-        sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-        var values = new HashMap<String, Object>();
-        options.forEach((key, value) -> values.put("NEWSTOON_STORYBOARD_" + key, value));
-        sources.addFirst(new MapPropertySource("storyboard-test", values));
-        return new StoryboardGenerator(new AiTextClient(new AiSettings(env)));
+    private static Run configured(Map<String, String> options) {
+        return GenerationTestSupport.start(options.get("BASE_URL"), options);
     }
 
     private static JsonNode read(String path) throws IOException {
