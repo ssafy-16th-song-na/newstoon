@@ -7,6 +7,8 @@ import io.newstoon.collection.ArticleDecision;
 import io.newstoon.persistence.Article;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import tools.jackson.databind.JsonNode;
@@ -19,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -29,6 +32,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class StoryboardGeneratorTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<String> CAST = List.of("MINJI", "MARKET_GUIDE");
+    private static final String GMS_PATH = "/gmsapi/api.openai.com/v1";
+    private final AtomicInteger calls = new AtomicInteger();
+    private volatile String requestTarget;
+    private volatile String authorization;
     private final AtomicReference<JsonNode> sent = new AtomicReference<>();
     private HttpServer server;
 
@@ -39,8 +46,9 @@ class StoryboardGeneratorTest {
         }
     }
 
-    @Test
-    void callsSpringAiWithSeparateInstructionsAndReturnsCitedPolicyCuts() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"/v1", GMS_PATH})
+    void callsSpringAiWithSeparateInstructionsAndReturnsCitedPolicyCuts(String basePath) throws IOException {
         JsonNode sample = read("/comic-generation/examples/onnuri.json");
         var source = sample.at("/request/article");
         String body = source.get("evidence").valueStream().map(e -> e.get("text").asString())
@@ -48,14 +56,12 @@ class StoryboardGeneratorTest {
         var policy = new Article("POLICY_BRIEFING", "148977582", "12", "KO", source.get("title").asString(),
                 body, source.get("publisher").asString(), null, LocalDate.of(2026, 12, 9),
                 source.get("url").asString(), "KOGL_1", source.at("/license/url").asString());
-        var generator = model(200, sample.get("storyboard").toString());
+        var generator = model(200, sample.get("storyboard").toString(), basePath);
         var doc = generator.generate(new ArticleDecision.Correction(policy, 10, "11"), "EDITORIAL", CAST);
 
+        assertRequest(basePath);
+        assertEquals(4, doc.storyboard().cuts().size());
         var request = sent.get();
-        assertEquals("mock-news", request.get("model").asString());
-        assertEquals(2048, request.get("max_completion_tokens").asInt());
-        assertFalse(request.has("max_tokens"));
-        assertEquals("json_object", request.at("/response_format/type").asString());
         assertEquals("system", request.at("/messages/0/role").asString());
         String system = request.at("/messages/0/content").asString();
         assertTrue(system.contains("SETUP → DEVELOPMENT → TURN → RESOLUTION"));
@@ -71,8 +77,9 @@ class StoryboardGeneratorTest {
         assertTrue(doc.evidenceFor(doc.storyboard().cuts().getLast()).getFirst().text().contains("조기 종료"));
     }
 
-    @Test
-    void linksKoreanNarrationToTheEnglishSourceAndKeepsTheOriginalByline() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"/v1", GMS_PATH})
+    void linksKoreanNarrationToTheEnglishSourceAndKeepsTheOriginalByline(String basePath) throws IOException {
         var source = read("/contracts/examples/global-voices.json").get("source");
         // 영문은 API 예시의 사건을 재구성한 테스트 입력이다.
         String body = "Rajab began human rights work in Bahrain in the late 1980s. "
@@ -82,8 +89,10 @@ class StoryboardGeneratorTest {
         var global = new Article("GLOBAL_VOICES", "urn:sample:1", null, "EN", source.get("title").asString(),
                 body, "Global Voices", source.get("author").asString(), LocalDate.of(2026, 12, 8),
                 source.get("url").asString(), "CC_BY", source.at("/license/url").asString());
-        var generator = model(200, read("/storyboard/global-voices.json").toString());
+        var generator = model(200, read("/storyboard/global-voices.json").toString(), basePath);
         var doc = generator.generate(new ArticleDecision.NewArticle(global), "RETRO_COMIC", List.of("BAMI"));
+        assertRequest(basePath);
+        assertEquals(4, doc.storyboard().cuts().size());
         assertEquals(global.author(), doc.request().article().author());
         assertEquals(global.sourceUrl(), doc.request().article().url());
         assertEquals("CC_BY", doc.request().article().license().code());
@@ -164,13 +173,32 @@ class StoryboardGeneratorTest {
         assertEquals("목표는 82.1%입니다.", evidence.get(1).get("text").asString());
     }
 
-    @Test
-    void doesNotExposeProviderFailureOrTreatItAsAValidStoryboard() throws IOException {
-        var generator = model(503, "example-private-response");
+    @ParameterizedTest
+    @ValueSource(ints = {400, 401, 403, 429, 503})
+    void failsOnceWithoutExposingProviderErrors(int status) throws IOException {
+        var generator = model(status, "example-private-response", GMS_PATH);
         var error = assertThrows(StoryboardException.class, () -> generator.generate(candidate(), "EDITORIAL", CAST));
+        assertRequest(GMS_PATH);
         assertEquals(REQUEST_FAILED, error.reason());
         assertFalse(error.getMessage().contains("example-private-response"));
         assertNull(error.getCause());
+    }
+
+    private void assertRequest(String basePath) {
+        assertEquals(1, calls.get());
+        assertEquals("POST " + basePath + "/chat/completions", requestTarget);
+        assertEquals("Bearer sample-only", authorization);
+        var request = sent.get();
+        assertEquals("json_object", request.at("/response_format/type").asString());
+        if (GMS_PATH.equals(basePath)) {
+            assertEquals("gpt-4.1-mini", request.get("model").asString());
+            assertEquals(2048, request.get("max_tokens").asInt());
+            assertFalse(request.has("max_completion_tokens"));
+        } else {
+            assertEquals("mock-news", request.get("model").asString());
+            assertEquals(2048, request.get("max_completion_tokens").asInt());
+            assertFalse(request.has("max_tokens"));
+        }
     }
 
     private static ArticleDecision candidate() {
@@ -181,9 +209,16 @@ class StoryboardGeneratorTest {
     }
 
     private StoryboardGenerator model(int status, String content) throws IOException {
+        return model(status, content, "/v1");
+    }
+
+    private StoryboardGenerator model(int status, String content, String basePath) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v1/chat/completions", exchange -> {
+        server.createContext(basePath + "/chat/completions", exchange -> {
             try (exchange) {
+                calls.incrementAndGet();
+                requestTarget = exchange.getRequestMethod() + " " + exchange.getRequestURI();
+                authorization = exchange.getRequestHeaders().getFirst("Authorization");
                 sent.set(JSON.readTree(exchange.getRequestBody().readAllBytes()));
                 String response = """
                         {"id":"test","object":"chat.completion","created":1,"model":"mock-news",
@@ -196,11 +231,20 @@ class StoryboardGeneratorTest {
             }
         });
         server.start();
+        if (GMS_PATH.equals(basePath)) {
+            return configured(Map.of("API_KEY", "sample-only", "MODEL", "gpt-4.1-mini",
+                    "PROVIDER", "OPENAI_COMPATIBLE", "BASE_URL", origin() + basePath,
+                    "CONTEXT_WINDOW", "128000", "OUTPUT_PARAMETER", "MAX_TOKENS", "ENCODING", "O200K_BASE"));
+        }
         return configured(Map.of("API_KEY", "sample-only", "MODEL", "mock-news", "BASE_URL", url()));
     }
 
     private String url() {
-        return "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+        return origin() + "/v1";
+    }
+
+    private String origin() {
+        return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
     private static StoryboardGenerator configured(Map<String, String> options) {
