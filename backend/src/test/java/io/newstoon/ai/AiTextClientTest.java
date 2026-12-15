@@ -6,14 +6,10 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.metadata.EmptyUsage;
-import org.springframework.ai.openai.OpenAiChatModel;
-import org.springframework.ai.openai.OpenAiChatOptions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,9 +42,9 @@ class AiTextClientTest {
             var client = new AiTextClient();
             var newsClient = client.prepare(STORYBOARD, settings.text(STORYBOARD));
             var chatClient = client.prepare(CHAT, settings.text(CHAT));
-            newsClient.call(List.of(new SystemMessage("JSON"), new UserMessage("기사")));
-            chatClient.call(List.of(new UserMessage("질문")));
-            client.prepare(STORYBOARD, settings.text(STORYBOARD)).call(List.of(new UserMessage("다음 기사")));
+            newsClient.call(List.of(new SystemMessage("JSON"), new UserMessage("기사")), () -> { });
+            chatClient.call(List.of(new UserMessage("질문")), () -> { });
+            client.prepare(STORYBOARD, settings.text(STORYBOARD)).call(List.of(new UserMessage("다음 기사")), () -> { });
             assertEquals(2, news.calls.get());
             assertEquals("Bearer news-sample", news.authorization);
             assertEquals("news-model", news.body.path("model").asString());
@@ -73,7 +69,8 @@ class AiTextClientTest {
             Callable<String> attempt = () -> {
                 barrier.await(5, TimeUnit.SECONDS);
                 try {
-                    return run.requestStoryboard(List.of(new UserMessage("JSON")));
+                    return run.requestStoryboard(GenerationTestSupport.ARTICLE, List.of(new UserMessage("JSON")),
+                            text -> text);
                 } catch (AiException e) {
                     return e.reason().name();
                 }
@@ -103,10 +100,10 @@ class AiTextClientTest {
             var client = new AiTextClient();
             var limited = client.prepare(CHAT, AiSettingsTest.settings(properties).text(CHAT));
             assertEquals(INPUT_LIMIT_EXCEEDED, assertThrows(AiException.class,
-                    () -> limited.call(messages)).reason());
+                    () -> limited.call(messages, () -> { })).reason());
             assertEquals(0, server.calls.get());
             properties.put("NEWSTOON_CHAT_MAX_INPUT_TOKENS", String.valueOf(tokens));
-            client.prepare(CHAT, AiSettingsTest.settings(properties).text(CHAT)).call(messages);
+            client.prepare(CHAT, AiSettingsTest.settings(properties).text(CHAT)).call(messages, () -> { });
             assertEquals(1, server.calls.get());
             assertEquals(4, server.body.path("messages").size());
             for (int i = 0; i < messages.size(); i++) {
@@ -115,31 +112,20 @@ class AiTextClientTest {
         }
     }
 
-    // AiTextClient는 아직 본문만 반환한다. 같은 Spring AI 버전에서 응답 메타데이터를 따로 검증한다.
     @ParameterizedTest
     @CsvSource({"17, 9, 26", "0, 0, 0", ", , "})
     void distinguishesReportedTokensFromMissingUsage(Integer input, Integer output, Integer total) throws IOException {
         var usage = input == null ? null : Map.of(
                 "prompt_tokens", input, "completion_tokens", output, "total_tokens", total);
         try (var server = new Server("/gmsapi/api.openai.com/v1", usage)) {
-            var options = OpenAiChatOptions.builder().baseUrl(server.url()).apiKey("sample-only")
-                    .model("gpt-4.1-mini").maxTokens(2048).maxRetries(0)
-                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
-                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT).build()).build();
-            var client = ChatClient.create(OpenAiChatModel.builder().options(options).build());
-            var response = client.prompt().user("JSON 객체로 답하세요.").call().chatResponse();
+            var settings = AiSettingsTest.settings(Map.of("NEWSTOON_STORYBOARD_API_KEY", "sample-only",
+                    "NEWSTOON_STORYBOARD_MODEL", "gpt-4.1-mini", "NEWSTOON_STORYBOARD_BASE_URL", server.url()));
+            var client = new AiTextClient().prepare(STORYBOARD, settings.text(STORYBOARD));
+            var response = client.call(List.of(new UserMessage("JSON 객체로 답하세요.")), () -> { });
             assertEquals(1, server.calls.get());
             assertNotNull(response);
             assertEquals("{}", response.getResult().getOutput().getText());
-            var metadata = response.getMetadata().getUsage();
-            if (usage == null) {
-                assertInstanceOf(EmptyUsage.class, metadata);
-            } else {
-                assertFalse(metadata instanceof EmptyUsage);
-                assertEquals(input, metadata.getPromptTokens());
-                assertEquals(output, metadata.getCompletionTokens());
-                assertEquals(total, metadata.getTotalTokens());
-            }
+            assertEquals(new AiUsage.Reading("sample", input, output, total, null), AiUsage.Reading.from(response));
         }
     }
 

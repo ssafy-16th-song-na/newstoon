@@ -1,13 +1,16 @@
 package io.newstoon.ai;
 
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import static io.newstoon.ai.AiException.Reason.*;
 import static io.newstoon.ai.AiSettings.Purpose.STORYBOARD;
@@ -22,20 +25,26 @@ public final class GenerationPolicy {
     private final AuthenticationTrustResolverImpl trust = new AuthenticationTrustResolverImpl();
     private final AiSettings settings;
     private final String allowedUrl;
+    private final AiUsage usage;
     private final AiTextClient client = new AiTextClient();
 
     @Autowired
-    public GenerationPolicy(AiSettings settings) {
-        this(settings, GMS_URL);
+    public GenerationPolicy(AiSettings settings, AiUsage usage) {
+        this(settings, usage, GMS_URL);
     }
 
     // 테스트에서만 루프백 서버를 공급자 대신 지정한다. 요청이나 환경변수로 허용 주소를 바꾸지 않는다.
-    GenerationPolicy(AiSettings settings, String allowedUrl) {
+    GenerationPolicy(AiSettings settings, AiUsage usage, String allowedUrl) {
         this.settings = settings;
+        this.usage = usage;
         this.allowedUrl = allowedUrl;
     }
 
     public Run start(Mode requested) {
+        return start(requested, AiUsage.Generation.create());
+    }
+
+    public Run start(Mode requested, AiUsage.Generation generation) {
         if (requested == null || requested == Mode.MOCK) {
             return Run.mock();
         }
@@ -58,20 +67,25 @@ public final class GenerationPolicy {
         if (image.maxImages() != 1) {
             throw new AiException(INVALID_RUN_LIMIT, "이미지는 요청당 한 장씩 생성해야 합니다.");
         }
-        return new Run(client.prepare(STORYBOARD, text), image);
+        return new Run(client.prepare(STORYBOARD, text), image, usage, Objects.requireNonNull(generation));
     }
 
     public static final class Run {
         private final AiTextClient.Request storyboard;
         private final AiSettings.Image image;
+        private final AiUsage usage;
+        private final AiUsage.Generation generation;
 
-        private Run(AiTextClient.Request storyboard, AiSettings.Image image) {
+        private Run(AiTextClient.Request storyboard, AiSettings.Image image,
+                    AiUsage usage, AiUsage.Generation generation) {
             this.storyboard = storyboard;
             this.image = image;
+            this.usage = usage;
+            this.generation = generation;
         }
 
         public static Run mock() {
-            return new Run(null, null);
+            return new Run(null, null, null, null);
         }
 
         public Mode mode() {
@@ -87,9 +101,41 @@ public final class GenerationPolicy {
             return mode() == Mode.GMS;
         }
 
-        public String requestStoryboard(List<Message> messages) {
+        public AiUsage.Generation generation() {
             requireGms();
-            return storyboard.call(messages);
+            return generation;
+        }
+
+        public <T> T requestStoryboard(AiUsage.ArticleRef article, List<Message> messages,
+                                       Function<String, T> validate) {
+            requireGms();
+            Objects.requireNonNull(validate);
+            var attempt = AiUsage.Attempt.create(generation, article, AiUsage.Call.storyboard(storyboard.model()));
+            ChatResponse response;
+            try {
+                response = storyboard.call(messages, () -> {
+                    if (!usage.begin(attempt, mode(), Source.GMS, false)) {
+                        throw new AiException(LIMIT_EXCEEDED, "중복된 대본 전송입니다.");
+                    }
+                });
+            } catch (AiException e) {
+                if (e.reason() == REQUEST_FAILED) {
+                    usage.finish(attempt, AiUsage.Outcome.REQUEST_FAILED, AiUsage.Reading.unknown());
+                }
+                throw e;
+            }
+
+            var reading = AiUsage.Reading.from(response);
+            var outcome = AiUsage.Outcome.INVALID_RESPONSE;
+            try {
+                var result = response == null ? null : response.getResult();
+                var output = result == null ? null : result.getOutput();
+                T document = validate.apply(output == null ? null : output.getText());
+                outcome = AiUsage.Outcome.SUCCESS;
+                return document;
+            } finally {
+                usage.finish(attempt, outcome, reading);
+            }
         }
 
         public AiSettings.Image image() {

@@ -1,6 +1,7 @@
 package io.newstoon.storyboard;
 
 import io.newstoon.ai.AiException;
+import io.newstoon.ai.AiUsage;
 import io.newstoon.ai.GenerationPolicy.Mode;
 import io.newstoon.ai.GenerationPolicy.Run;
 import io.newstoon.collection.ArticleDecision;
@@ -26,10 +27,13 @@ public class StoryboardGenerator {
         if (run.mode() == Mode.MOCK) {
             return contract.parse(request, MockStoryboard.response(request));
         }
-        String response;
+        var source = request.article();
+        var article = new AiUsage.ArticleRef(source.sourceProvider(), source.articleId(), source.sourceRevision(),
+                decision instanceof ArticleDecision.Correction correction ? correction.articleId() : null);
         try {
-            response = run.requestStoryboard(List.of(new SystemMessage(contract.systemPrompt()),
-                    new UserMessage(input)));
+            return run.requestStoryboard(article,
+                    List.of(new SystemMessage(contract.systemPrompt()), new UserMessage(input)),
+                    response -> contract.parse(request, response));
         } catch (AiException e) {
             var reason = switch (e.reason()) {
                 case MODEL_NOT_CONFIGURED -> MODEL_NOT_CONFIGURED;
@@ -41,6 +45,5 @@ public class StoryboardGenerator {
             };
             throw new StoryboardException(reason, e.getMessage());
         }
-        return contract.parse(request, response);
     }
 }

@@ -57,12 +57,12 @@ NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
 `backend/`에서 아래 명령을 실행한다. 네트워크 전송 검증에는 임시 포트의 `127.0.0.1`과 가짜 키를 쓴다. 실제 모델이 답을 생성하거나 크레딧을 차감하지 않는다.
 
 ```powershell
-.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,AiTextClientTest,StoryboardGeneratorTest" test
+.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,StoryboardGeneratorTest" test
 ```
 
 1. [StoryboardGeneratorTest](../backend/src/test/java/io/newstoon/storyboard/StoryboardGeneratorTest.java)에서 [온누리 정책 예시](comic-generation/examples/onnuri.json)와 [Global Voices 영문 사례의 한국어 대본](../backend/src/test/resources/storyboard/global-voices.json)을 각각 일반 경로와 GMS 경로로 실행한다. 전송 방식, 전체 경로, Bearer, 모델 ID, JSON 옵션, 출력 한도와 4컷을 검사한다. 한국어 할인 한도와 조기 종료 조건, 영어 근거와 한국어 자막, 원저자 연결을 확인했다.
 2. 같은 테스트에서 HTTP 400·401·403·429·503을 재현했다. 각 요청은 1회로 끝났고 호출자는 공급자 본문이나 예외 체인 없이 `REQUEST_FAILED`를 받았다. 이 코드만으로 실제 HTTP 상태를 역추정할 수 없다.
-3. [AiTextClientTest](../backend/src/test/java/io/newstoon/ai/AiTextClientTest.java)에서 [Spring AI의 `chatResponse()`](https://docs.spring.io/spring-ai/reference/api/chatclient.html)로 사용량을 별도 검사했다. 17·9·26과 명시된 0·0·0은 각 값이 유지되고, `usage` 자체가 없으면 `EmptyUsage`가 된다. 현재 앱의 `content()`는 본문만 반환한다. #54에서는 한 번 받은 응답에서 본문과 메타데이터를 함께 읽고 누락은 미확인으로 기록한다. 사용량을 얻기 위해 다시 호출하지 않는다.
+3. [AiTextClientTest](../backend/src/test/java/io/newstoon/ai/AiTextClientTest.java)에서 [Spring AI의 `chatResponse()`](https://docs.spring.io/spring-ai/reference/api/chatclient.html)로 본문과 토큰 수를 함께 확인했다. 17·9·26과 명시된 0·0·0은 각 값이 유지되고, `usage` 자체가 없으면 `EmptyUsage`가 된다. [호출 기록](ai-usage.md)은 사용량 누락 시 비용을 미확인으로 남긴다. 사용량을 얻기 위해 다시 호출하지 않는다.
 4. [GenerationPolicyTest](../backend/src/test/java/io/newstoon/ai/GenerationPolicyTest.java)로 키 없는 기동, 권한·서버 허용 여부, 실행 한도, 모드 혼합과 잘못된 주소를 검사한다. 모의 실행은 공개 출처가 없고 실제 사용량을 기록하지 않는다.
 
 ### 승인 후 GMS 확인 절차
@@ -71,6 +71,6 @@ NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
 
 1. 팀의 모델 접근 권한, 최신 단가와 만료 시각을 확인하고 호출 횟수와 예산을 정한다. 다른 작업이 없는 시간에 시작 잔액을 확인한다. 키·계정 정보·요청 전문·응답 원문은 로그, 이슈, MR에 남기지 않는다.
 2. 관리자 실행 경로가 연결되면 로컬 시연 환경에 위 설정을 적용한다. 테스트의 두 입력 구조를 따르되 기사와 출처 정보는 합성 사례로 바꾼다. 예를 들어 한국어는 “가상시 도서관은 5월 2일 문을 연다. 첫날은 무료다.”, 영어는 “The fictional town opens its library on May 2. Entry is free on opening day.”를 쓴다. 언어별로 각각 승인한 별도 실행에서 한 번씩만 요청한다.
-3. 승인된 실행을 [대본 생성기](../backend/src/main/java/io/newstoon/storyboard/StoryboardGenerator.java)에 전달한다. #54에서 사용량 처리가 연결되면 `chatResponse()` 한 건에서 `getResult().getOutput().getText()`와 `getMetadata().getUsage()`를 읽는다. `StoryboardContract.parse` 통과, 기승전결 네 컷, 한국어 자막과 근거 일치를 각각 확인한다.
+3. 승인된 실행을 [대본 생성기](../backend/src/main/java/io/newstoon/storyboard/StoryboardGenerator.java)에 전달한다. `chatResponse()` 한 건에서 `getResult().getOutput().getText()`와 `getMetadata().getUsage()`를 읽는다. `StoryboardContract.parse` 통과, 기승전결 네 컷, 한국어 자막과 근거 일치를 각각 확인한다.
 4. 입력·출력·합계 토큰과 전후 잔액 차이를 비교한다. 동시 사용이나 사용량 누락으로 대조가 불가능하면 비용을 미확인으로 둔다. 확인 날짜, 모델 ID, 옵션, 합격 여부와 익명화한 수치만 남긴다.
 5. 400이면 모델과 옵션을, 401·403이면 인증과 권한을, 429이면 잔액과 호출 제한을 확인한다. 5xx 또는 시간 초과 시 중복 과금 여부부터 확인한다. 잘린 응답과 스키마 위반은 실패로 처리한다. 오류를 만들기 위해 실제 한도를 소진하지 않는다. 실패 시 자동 재시도하거나 다른 유료 공급자로 전환하지 않는다.
