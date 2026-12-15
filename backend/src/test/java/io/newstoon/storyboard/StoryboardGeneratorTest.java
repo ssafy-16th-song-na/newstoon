@@ -1,17 +1,23 @@
 package io.newstoon.storyboard;
 
 import com.sun.net.httpserver.HttpServer;
+import io.newstoon.ai.AiSettings;
+import io.newstoon.ai.AiTextClient;
 import io.newstoon.collection.ArticleDecision;
 import io.newstoon.persistence.Article;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -47,6 +53,8 @@ class StoryboardGeneratorTest {
 
         var request = sent.get();
         assertEquals("mock-news", request.get("model").asString());
+        assertEquals(2048, request.get("max_completion_tokens").asInt());
+        assertFalse(request.has("max_tokens"));
         assertEquals("json_object", request.at("/response_format/type").asString());
         assertEquals("system", request.at("/messages/0/role").asString());
         String system = request.at("/messages/0/content").asString();
@@ -102,8 +110,46 @@ class StoryboardGeneratorTest {
     }
 
     @Test
+    void missingKeyAndUnsupportedOptionsAreRejectedBeforeTransmission() throws IOException {
+        model(200, "{}");
+        var options = new HashMap<>(Map.of("BASE_URL", url(), "MODEL", "mock-news"));
+        assertEquals(MODEL_NOT_CONFIGURED, assertThrows(StoryboardException.class,
+                () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+        options.put("API_KEY", "sample-only");
+        for (var name : List.of("PROVIDER", "OUTPUT_PARAMETER", "ENCODING", "QUALITIES")) {
+            options.put(name, "unsupported");
+            assertEquals(UNSUPPORTED_OPTION, assertThrows(StoryboardException.class,
+                    () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+            options.remove(name);
+        }
+        assertNull(sent.get());
+    }
+
+    @Test
+    void checksEntireStoryboardIncludingSchemaWithoutTruncatingSource() throws IOException {
+        var generator = model(200, "{}");
+        assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
+                () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
+        var original = sent.getAndSet(null).get("messages");
+        int total = 3;
+        for (JsonNode message : original) {
+            total += 3 + message.get("role").asString().getBytes(UTF_8).length
+                    + message.get("content").asString().getBytes(UTF_8).length;
+        }
+        var options = new HashMap<>(Map.of("BASE_URL", url(), "MODEL", "mock-news", "API_KEY", "sample-only"));
+        options.put("MAX_INPUT_TOKENS", String.valueOf(total - 1));
+        assertEquals(INPUT_LIMIT_EXCEEDED, assertThrows(StoryboardException.class,
+                () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+        assertNull(sent.get());
+        options.put("MAX_INPUT_TOKENS", String.valueOf(total));
+        assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
+                () -> configured(options).generate(candidate(), "EDITORIAL", CAST)).reason());
+        assertEquals(original, sent.get().get("messages"));
+    }
+
+    @Test
     void startsWithoutCredentialsAndFailsOnlyWhenInvoked() {
-        var generator = new StoryboardGenerator("", "", "");
+        var generator = configured(Map.of());
         assertEquals(MODEL_NOT_CONFIGURED, assertThrows(StoryboardException.class,
                 () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
     }
@@ -150,7 +196,22 @@ class StoryboardGeneratorTest {
             }
         });
         server.start();
-        return new StoryboardGenerator("sample-only", "mock-news", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+        return configured(Map.of("API_KEY", "sample-only", "MODEL", "mock-news", "BASE_URL", url()));
+    }
+
+    private String url() {
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+    }
+
+    private static StoryboardGenerator configured(Map<String, String> options) {
+        var env = new StandardEnvironment();
+        var sources = env.getPropertySources();
+        sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        var values = new HashMap<String, Object>();
+        options.forEach((key, value) -> values.put("NEWSTOON_STORYBOARD_" + key, value));
+        sources.addFirst(new MapPropertySource("storyboard-test", values));
+        return new StoryboardGenerator(new AiTextClient(new AiSettings(env)));
     }
 
     private static JsonNode read(String path) throws IOException {

@@ -12,6 +12,11 @@ spring:
     jdbc:
       initialize-schema: never
 
+# Spring AI 2.0.1은 응답 선택지가 비어 있을 때 이 클래스에서 전체 프롬프트를 기록한다.
+logging:
+  level:
+    org.springframework.ai.openai.OpenAiChatModel: "OFF"
+
 mybatis:
   configuration:
     map-underscore-to-camel-case: true

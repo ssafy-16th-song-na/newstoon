@@ -106,12 +106,41 @@ var original = document.evidenceFor(cut);
 - 본문은 문단별로, 한 줄짜리 본문은 문장별로 나눕니다. [Spring AI ChatClient](https://docs.spring.io/spring-ai/reference/api/chatclient.html)에 [대본 작성 규칙](docs/comic-generation/storyboard.prompt.md)과 근거가 담긴 입력 JSON을 별도 메시지로 보냅니다. 모델이 작성하는 부분은 `storyboard`입니다. 출처와 근거, 이미지 규격은 서버가 결합합니다.
 - [JSON 스키마](docs/comic-generation/contract.schema.json)와 서버 검사로 네 컷의 순서, 등장인물과 화자, 한국어 제목·자막, 근거 ID를 확인합니다. 자막과 보조 문구의 아라비아 숫자·백분율은 해당 컷의 근거와 대조합니다. 국내 기사에서는 년·월·일과 원·달러 금액 단위도 비교합니다. 날짜 조합, 신청 조건, 시행 여부와 번역의 의미는 `evidenceFor(cut)`이 돌려주는 원문을 함께 검토하세요.
 
-실제 호출에는 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_STORYBOARD_MODEL`이 필요합니다. JSON 객체 응답을 지원하는 모델을 지정하세요. 기본 주소는 `https://api.openai.com/v1`입니다. 호환 서버를 쓸 때는 `NEWSTOON_STORYBOARD_BASE_URL`에 해당 서버의 API 기본 주소를 지정합니다. 설정값은 로컬 실행 환경에서만 관리하세요. 실제 호출 시 기사 본문이 설정한 모델 서버로 전송됩니다.
+### AI 용도별 설정과 요청 한도
 
-키가 없어도 앱은 시작됩니다. 미설정 상태에서 생성을 요청하면 `StoryboardException`이 발생하며 사유는 `MODEL_NOT_CONFIGURED`입니다. `backend/`에서 아래 명령을 실행하면 실제 키 없이 로컬 모의 서버로 국내외 요청과 잘못된 응답을 검증합니다.
+대본은 기존 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_STORYBOARD_MODEL`로 생성합니다. JSON 객체 응답을 지원하는 모델이 필요합니다. 실제 호출 시 기사 내용이 지정한 서버로 전송됩니다. 키는 각자 로컬 실행 환경에 두고 저장소, 이슈, MR에 올리지 마세요.
+
+[설정 코드](backend/src/main/java/io/newstoon/ai/AiSettings.java)는 `NEWSTOON_<용도>_<항목>`을 읽습니다. 서버는 키 없이 시작할 수 있습니다. 키와 모델은 해당 기능을 호출할 때 필요하며 다른 용도의 값을 빌려 쓰지 않습니다.
+
+| 용도 | 현재 적용 범위 | 전용 설정과 기본값 |
+| --- | --- | --- |
+| `STORYBOARD` | 한국어 4컷 대본, JSON 객체 응답 | 입력 16,384, 출력 2,048토큰 |
+| `CHAT` | 문답용 텍스트 호출과 대화 이력 검사. RAG 연동은 #27에서 진행 | 입력 16,384, 출력 2,048토큰 |
+| `IMAGE` | #8에서 쓸 요청 검사 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
+| `EMBEDDING` | #25에서 쓸 문단별 입력 검사 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
+
+- 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`입니다. 기본 주소는 `https://api.openai.com/v1`, 제한 시간은 60초입니다. 주소를 바꾸면 기본 공급자는 `OPENAI`에서 `OPENAI_COMPATIBLE`로 바뀝니다. 호환 공급자를 직접 지정하면 해당 주소도 필요합니다. 로컬 테스트용 루프백 외에는 HTTPS를 사용합니다. 텍스트 클라이언트는 용도별로 재사용하므로 설정 변경 후 서버를 다시 시작하세요.
+- 대본·문답은 `MAX_INPUT_TOKENS`, `MAX_OUTPUT_TOKENS`를 지정할 수 있습니다. [출력 옵션](https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html)은 모델에 맞춰 `OUTPUT_PARAMETER`에 `MAX_COMPLETION_TOKENS`(기본) 또는 `MAX_TOKENS` 중 하나를 지정합니다. 공급자와 모델별 호환성은 #53에서 별도 확인합니다.
+- [입력량 계산](backend/src/main/java/io/newstoon/ai/TokenBudget.java)은 [텍스트 대화 추정 방식](https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken/)에 따라 역할과 메시지 구분자까지 포함합니다. 대본의 지시문·스키마·기사와 문답의 이전 대화 모두 검사합니다. `CONTEXT_WINDOW` 및 라이브러리가 아는 모델 문맥 한도에서 출력 예약량을 뺀 값과 입력 상한 중 작은 값을 사용합니다. 임베딩은 출력 예약 없이 문단별로 검사합니다.
+- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. 호출별 사용량 기록과 일일 예산 제어는 #54·#55에서 진행합니다.
+
+로컬 모의 서버용 설정 예시입니다. 포트는 서버에 맞춰 변경하세요. 아래 테스트는 자체 임시 서버를 사용하므로 별도 설정이 필요 없습니다.
+
+```dotenv
+NEWSTOON_STORYBOARD_BASE_URL=http://127.0.0.1:18080/v1
+NEWSTOON_STORYBOARD_API_KEY=local-mock-only
+NEWSTOON_STORYBOARD_MODEL=mock-news
+NEWSTOON_STORYBOARD_ENCODING=O200K_BASE
+NEWSTOON_STORYBOARD_MAX_INPUT_TOKENS=8192
+NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
+```
+
+키·모델 누락은 `MODEL_NOT_CONFIGURED`, 잘못된 수치·주소는 `INVALID_CONFIGURATION`, 미지원 옵션은 `UNSUPPORTED_OPTION`, 입력 초과는 `INPUT_LIMIT_EXCEEDED`로 구분합니다. 모두 전송 전에 중단하며 원문과 근거를 임의로 자르지 않습니다. Spring AI 2.0.1의 빈 응답 경고에 프롬프트가 노출될 수 있어 `OpenAiChatModel` 클래스의 로그를 껐습니다.
+
+`backend/`에서 다음 명령으로 대본·문답 분리, 입력 경계, 이미지·임베딩 옵션과 국내외 대본 검증을 실행합니다.
 
 ```powershell
-.\mvnw.cmd -B -ntp "-Dtest=Storyboard*Test" test
+.\mvnw.cmd -B -ntp "-Dtest=Ai*Test,Storyboard*Test" test
 ```
 
 ## AI와 협업하는 작업 절차
