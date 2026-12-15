@@ -73,7 +73,7 @@ public final class AiSettings {
                 config.option("OUTPUT_PARAMETER", OutputParameter.MAX_COMPLETION_TOKENS));
     }
 
-    public Image image() {
+    Image image() {
         var config = new Config(Purpose.IMAGE);
         Endpoint endpoint = config.endpoint();
         config.reject("MAX_INPUT_TOKENS", "MAX_OUTPUT_TOKENS", "CONTEXT_WINDOW", "ENCODING",
@@ -82,11 +82,29 @@ public final class AiSettings {
                 config.allowed("QUALITIES"));
     }
 
-    public Embedding embedding() {
+    Embedding embedding() {
         var config = new Config(Purpose.EMBEDDING);
         Endpoint endpoint = config.endpoint();
         config.reject("MAX_OUTPUT_TOKENS", "OUTPUT_PARAMETER", "SIZES", "QUALITIES", "MAX_IMAGES");
         return new Embedding(endpoint, config.budget(endpoint, 0), config.positive("MAX_BATCH_SIZE", 1));
+    }
+
+    void checkGmsAccess() {
+        if (!"true".equalsIgnoreCase(read("NEWSTOON_GMS_ENABLED", ""))) {
+            throw new AiException(GMS_DISABLED, "서버에서 GMS 시연을 허용하지 않았습니다.");
+        }
+        if (!"1".equals(read("NEWSTOON_GMS_MAX_ARTICLES", ""))
+                || !"4".equals(read("NEWSTOON_GMS_MAX_IMAGES", ""))) {
+            throw new AiException(INVALID_RUN_LIMIT, "시연 실행 한도를 기사 1건, 본편 4장으로 지정하세요.");
+        }
+    }
+
+    private String read(String name, String fallback) {
+        try {
+            return environment.getProperty(name, fallback).strip();
+        } catch (IllegalArgumentException e) {
+            throw new AiException(INVALID_CONFIGURATION, name + " 설정을 확인하세요.");
+        }
     }
 
     private final class Config {
@@ -97,11 +115,7 @@ public final class AiSettings {
         }
 
         String value(String name, String fallback) {
-            try {
-                return environment.getProperty(prefix + name, fallback).strip();
-            } catch (IllegalArgumentException e) {
-                throw invalid(name);
-            }
+            return read(prefix + name, fallback);
         }
 
         Endpoint endpoint() {
