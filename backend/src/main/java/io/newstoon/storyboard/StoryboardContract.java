@@ -78,6 +78,13 @@ final class StoryboardContract {
         }
     }
 
+    void validateForImages(StoryboardDocument document) {
+        if (document == null || !schema.validate(json.valueToTree(document)).isEmpty()) {
+            throw invalid();
+        }
+        StoryboardRules.validate(document);
+    }
+
     private String prompt(JsonNode contract) {
         String markdown = resource("storyboard.prompt.md");
         int begin = markdown.indexOf("```text");
@@ -95,7 +102,7 @@ final class StoryboardContract {
         return rules + "\n\n응답 JSON Schema\n" + json.writeValueAsString(output);
     }
 
-    private static String resource(String name) {
+    static String resource(String name) {
         try {
             return new ClassPathResource("comic-generation/" + name).getContentAsString(UTF_8);
         } catch (IOException e) {
