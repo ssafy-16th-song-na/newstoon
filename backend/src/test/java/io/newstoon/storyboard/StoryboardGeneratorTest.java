@@ -1,0 +1,161 @@
+package io.newstoon.storyboard;
+
+import com.sun.net.httpserver.HttpServer;
+import io.newstoon.collection.ArticleDecision;
+import io.newstoon.persistence.Article;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+
+import static io.newstoon.storyboard.StoryboardException.Reason.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.*;
+
+class StoryboardGeneratorTest {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final List<String> CAST = List.of("MINJI", "MARKET_GUIDE");
+    private final AtomicReference<JsonNode> sent = new AtomicReference<>();
+    private HttpServer server;
+
+    @AfterEach
+    void stopServer() {
+        if (server != null) {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void callsSpringAiWithSeparateInstructionsAndReturnsCitedPolicyCuts() throws IOException {
+        JsonNode sample = read("/comic-generation/examples/onnuri.json");
+        var source = sample.at("/request/article");
+        String body = source.get("evidence").valueStream().map(e -> e.get("text").asString())
+                .collect(Collectors.joining("\n"));
+        var policy = new Article("POLICY_BRIEFING", "148977582", "12", "KO", source.get("title").asString(),
+                body, source.get("publisher").asString(), null, LocalDate.of(2026, 12, 9),
+                source.get("url").asString(), "KOGL_1", source.at("/license/url").asString());
+        var generator = model(200, sample.get("storyboard").toString());
+        var doc = generator.generate(new ArticleDecision.Correction(policy, 10, "11"), "EDITORIAL", CAST);
+
+        var request = sent.get();
+        assertEquals("mock-news", request.get("model").asString());
+        assertEquals("json_object", request.at("/response_format/type").asString());
+        assertEquals("system", request.at("/messages/0/role").asString());
+        String system = request.at("/messages/0/content").asString();
+        assertTrue(system.contains("SETUP → DEVELOPMENT → TURN → RESOLUTION"));
+        assertTrue(system.contains("#/$defs/overlay"));
+        assertFalse(system.contains(policy.title()));
+        assertEquals("user", request.at("/messages/1/role").asString());
+        assertEquals(JSON.valueToTree(doc.request()), JSON.readTree(request.at("/messages/1/content").asString()));
+        assertEquals("12", doc.request().article().sourceRevision());
+        assertEquals(sample.get("storyboard"), JSON.valueToTree(doc.storyboard()));
+        assertEquals(sample.get("imageSpec"), JSON.valueToTree(doc.imageSpec()));
+        var turn = doc.storyboard().cuts().get(2);
+        assertTrue(doc.evidenceFor(turn).getFirst().text().contains("최대 100만 원"));
+        assertTrue(doc.evidenceFor(doc.storyboard().cuts().getLast()).getFirst().text().contains("조기 종료"));
+    }
+
+    @Test
+    void linksKoreanNarrationToTheEnglishSourceAndKeepsTheOriginalByline() throws IOException {
+        var source = read("/contracts/examples/global-voices.json").get("source");
+        // 영문은 API 예시의 사건을 재구성한 테스트 입력이다.
+        String body = "Rajab began human rights work in Bahrain in the late 1980s. "
+                + "In 2002 he co-founded the Bahrain Center for Human Rights. "
+                + "The following year he founded an organization to protect migrant workers. "
+                + "In 2011 he took a leading role in establishing the Gulf Centre for Human Rights.";
+        var global = new Article("GLOBAL_VOICES", "urn:sample:1", null, "EN", source.get("title").asString(),
+                body, "Global Voices", source.get("author").asString(), LocalDate.of(2026, 12, 8),
+                source.get("url").asString(), "CC_BY", source.at("/license/url").asString());
+        var generator = model(200, read("/storyboard/global-voices.json").toString());
+        var doc = generator.generate(new ArticleDecision.NewArticle(global), "RETRO_COMIC", List.of("BAMI"));
+        assertEquals(global.author(), doc.request().article().author());
+        assertEquals(global.sourceUrl(), doc.request().article().url());
+        assertEquals("CC_BY", doc.request().article().license().code());
+        assertNull(doc.request().article().sourceRevision());
+        var second = doc.storyboard().cuts().get(1);
+        assertNull(second.overlay().speakerId());
+        assertTrue(second.overlay().captionText().contains("2002년"));
+        assertEquals("In 2002 he co-founded the Bahrain Center for Human Rights.", doc.evidenceFor(second).getFirst().text());
+    }
+
+    @Test
+    void noModelCallForSkippedArticlesOrInvalidPresets() throws IOException {
+        var generator = model(200, "{}");
+        var skip = new ArticleDecision.Skipped(ArticleDecision.SkipReason.REPRINT);
+        assertEquals(NOT_ELIGIBLE, assertThrows(StoryboardException.class,
+                () -> generator.generate(skip, "EDITORIAL", CAST)).reason());
+        assertEquals(INVALID_REQUEST, assertThrows(StoryboardException.class,
+                () -> generator.generate(candidate(), "UNKNOWN", CAST)).reason());
+        for (var ids : List.of(List.<String>of(), List.of("BAMI", "BAMI"), List.of("MISSING"))) {
+            assertEquals(INVALID_REQUEST, assertThrows(StoryboardException.class,
+                    () -> generator.generate(candidate(), "EDITORIAL", ids)).reason());
+        }
+        assertNull(sent.get());
+    }
+
+    @Test
+    void startsWithoutCredentialsAndFailsOnlyWhenInvoked() {
+        var generator = new StoryboardGenerator("", "", "");
+        assertEquals(MODEL_NOT_CONFIGURED, assertThrows(StoryboardException.class,
+                () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
+    }
+
+    @Test
+    void malformedModelOutputIsNotSilentlyReplaced() throws IOException {
+        var generator = model(200, "{\"cuts\":[]}");
+        assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
+                () -> generator.generate(candidate(), "EDITORIAL", CAST)).reason());
+        var evidence = JSON.readTree(sent.get().at("/messages/1/content").asString()).at("/article/evidence");
+        assertEquals(2, evidence.size());
+        assertEquals("목표는 82.1%입니다.", evidence.get(1).get("text").asString());
+    }
+
+    @Test
+    void doesNotExposeProviderFailureOrTreatItAsAValidStoryboard() throws IOException {
+        var generator = model(503, "example-private-response");
+        var error = assertThrows(StoryboardException.class, () -> generator.generate(candidate(), "EDITORIAL", CAST));
+        assertEquals(REQUEST_FAILED, error.reason());
+        assertFalse(error.getMessage().contains("example-private-response"));
+        assertNull(error.getCause());
+    }
+
+    private static ArticleDecision candidate() {
+        return new ArticleDecision.NewArticle(new Article("POLICY_BRIEFING", "42", "1", "KO", "새 기사",
+                "첫 문장입니다. 목표는 82.1%입니다.", "기관", null, LocalDate.of(2026, 12, 9),
+                "https://www.korea.kr/news/policyNewsView.do?newsId=42", "KOGL_1",
+                "https://www.kogl.or.kr/info/licenseType1.do"));
+    }
+
+    private StoryboardGenerator model(int status, String content) throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            try (exchange) {
+                sent.set(JSON.readTree(exchange.getRequestBody().readAllBytes()));
+                String response = """
+                        {"id":"test","object":"chat.completion","created":1,"model":"mock-news",
+                         "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":%s}}]}
+                        """.formatted(JSON.writeValueAsString(content));
+                byte[] payload = (status == 200 ? response : content).getBytes(UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(status, payload.length);
+                exchange.getResponseBody().write(payload);
+            }
+        });
+        server.start();
+        return new StoryboardGenerator("sample-only", "mock-news", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+    }
+
+    private static JsonNode read(String path) throws IOException {
+        try (var stream = StoryboardGeneratorTest.class.getResourceAsStream(path)) {
+            return JSON.readTree(Objects.requireNonNull(stream));
+        }
+    }
+}

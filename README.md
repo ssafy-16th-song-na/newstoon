@@ -17,9 +17,9 @@
 | 영역 | 구성 |
 | --- | --- |
 | 백엔드 | Java 21, Spring Boot 4.1.3, Maven Wrapper 3.9.16 |
-| 수집·데이터 기반 | Spring Batch 6.0.6(JDBC), MyBatis 4.1.0, 로컬 H2 |
+| 수집·데이터 기반 | Spring Batch 6.0.6(JDBC), MyBatis 4.1.0, 로컬 H2, Spring AI 2.0.1 |
 | 프론트엔드 | Vue 3.5, Vite 8, JavaScript, Node.js 24, pnpm 11 |
-| 기능 구현에 사용할 구성 | MySQL, Spring AI 2.0.x, Spring Security(JWT), Axios, Vue Router, Pinia |
+| 기능 구현에 사용할 구성 | MySQL, Spring Security(JWT), Axios, Vue Router, Pinia |
 
 Spring AI 2.0.x가 지원하는 Spring Boot 4.1 계열을 사용합니다. Spring Batch 버전은 Spring Boot가 관리합니다.
 
@@ -90,6 +90,28 @@ pnpm dev
 
 ```powershell
 .\mvnw.cmd -B -ntp "-Dtest=GlobalVoicesLiveIT" test
+```
+
+### 기사 근거를 연결한 한국어 대본 생성
+
+수집·판정을 거친 기사에 [StoryboardGenerator](backend/src/main/java/io/newstoon/storyboard/StoryboardGenerator.java)를 사용합니다. 아래는 `ArticleEligibility`가 반환한 신규 또는 정정 기사에 프리셋을 지정하는 예입니다.
+
+```java
+var document = generator.generate(decision, "PASTEL_CUTE", List.of("BAMI", "YEONDU"));
+var cut = document.storyboard().cuts().getFirst();
+var original = document.evidenceFor(cut);
+```
+
+- [화풍과 등장인물](docs/comic-generation/presets.json)은 서버가 선택한 키로 조회합니다. 제외된 기사, 잘못된 화풍, 중복되거나 등록되지 않은 캐릭터는 모델 호출 전에 거절합니다.
+- 본문은 문단별로, 한 줄짜리 본문은 문장별로 나눕니다. [Spring AI ChatClient](https://docs.spring.io/spring-ai/reference/api/chatclient.html)에 [대본 작성 규칙](docs/comic-generation/storyboard.prompt.md)과 근거가 담긴 입력 JSON을 별도 메시지로 보냅니다. 모델이 작성하는 부분은 `storyboard`입니다. 출처와 근거, 이미지 규격은 서버가 결합합니다.
+- [JSON 스키마](docs/comic-generation/contract.schema.json)와 서버 검사로 네 컷의 순서, 등장인물과 화자, 한국어 제목·자막, 근거 ID를 확인합니다. 자막과 보조 문구의 아라비아 숫자·백분율은 해당 컷의 근거와 대조합니다. 국내 기사에서는 년·월·일과 원·달러 금액 단위도 비교합니다. 날짜 조합, 신청 조건, 시행 여부와 번역의 의미는 `evidenceFor(cut)`이 돌려주는 원문을 함께 검토하세요.
+
+실제 호출에는 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_STORYBOARD_MODEL`이 필요합니다. JSON 객체 응답을 지원하는 모델을 지정하세요. 기본 주소는 `https://api.openai.com/v1`입니다. 호환 서버를 쓸 때는 `NEWSTOON_STORYBOARD_BASE_URL`에 해당 서버의 API 기본 주소를 지정합니다. 설정값은 로컬 실행 환경에서만 관리하세요. 실제 호출 시 기사 본문이 설정한 모델 서버로 전송됩니다.
+
+키가 없어도 앱은 시작됩니다. 미설정 상태에서 생성을 요청하면 `StoryboardException`이 발생하며 사유는 `MODEL_NOT_CONFIGURED`입니다. `backend/`에서 아래 명령을 실행하면 실제 키 없이 로컬 모의 서버로 국내외 요청과 잘못된 응답을 검증합니다.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=Storyboard*Test" test
 ```
 
 ## AI와 협업하는 작업 절차

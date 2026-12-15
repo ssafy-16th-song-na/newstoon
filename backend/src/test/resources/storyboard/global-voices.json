@@ -1,0 +1,82 @@
+{
+  "headline": "나빌 라자브가 지키려 했던 사람들",
+  "world": {
+    "setting": "바레인에서 걸프 지역까지 지도가 펼쳐진 책상",
+    "time": "낮",
+    "palette": "남색과 황토색",
+    "recurringProps": [
+      "지도",
+      "기록 카드"
+    ]
+  },
+  "cuts": [
+    {
+      "cutOrder": 1,
+      "beat": "SETUP",
+      "shot": "WIDE",
+      "castIds": [],
+      "action": "바레인 지도 옆에 젊은 나빌 라자브의 모습이 보인다.",
+      "keyVisual": "바레인 지도",
+      "overlay": {
+        "speakerId": null,
+        "bubbleType": "NARRATION",
+        "captionText": "나빌 라자브는 1980년대 말부터 바레인에서 인권 활동을 시작했다.",
+        "note": null
+      },
+      "evidenceIds": [
+        "F1"
+      ]
+    },
+    {
+      "cutOrder": 2,
+      "beat": "DEVELOPMENT",
+      "shot": "MEDIUM",
+      "castIds": [],
+      "action": "활동가들이 회의 탁자에 둘러앉아 인권센터 설립을 논의한다.",
+      "keyVisual": "원탁과 동료들",
+      "overlay": {
+        "speakerId": null,
+        "bubbleType": "NARRATION",
+        "captionText": "2002년에는 동료와 바레인 인권센터를 세웠다.",
+        "note": null
+      },
+      "evidenceIds": [
+        "F2"
+      ]
+    },
+    {
+      "cutOrder": 3,
+      "beat": "TURN",
+      "shot": "CLOSE_UP",
+      "castIds": [],
+      "action": "여러 나라에서 온 노동자들이 상담을 받는다.",
+      "keyVisual": "상담 창구",
+      "overlay": {
+        "speakerId": null,
+        "bubbleType": "NARRATION",
+        "captionText": "이듬해에는 이주 노동자를 보호하는 단체도 만들었다.",
+        "note": null
+      },
+      "evidenceIds": [
+        "F3"
+      ]
+    },
+    {
+      "cutOrder": 4,
+      "beat": "RESOLUTION",
+      "shot": "WIDE",
+      "castIds": [],
+      "action": "걸프 지역의 여러 인권 단체가 지도 위에 선으로 이어진다.",
+      "keyVisual": "지도를 잇는 선",
+      "overlay": {
+        "speakerId": null,
+        "bubbleType": "NARRATION",
+        "captionText": "2011년에는 걸프 인권센터 설립에 앞장섰다.",
+        "note": null
+      },
+      "evidenceIds": [
+        "F4"
+      ]
+    }
+  ]
+}
