@@ -4,10 +4,16 @@ import com.knuddels.jtokkit.Encodings;
 import com.knuddels.jtokkit.api.EncodingType;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.EmptyUsage;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -20,7 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.newstoon.ai.AiException.Reason.*;
 import static io.newstoon.ai.AiSettings.Purpose.*;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AiTextClientTest {
@@ -80,23 +85,62 @@ class AiTextClientTest {
         }
     }
 
+    // AiTextClient는 아직 본문만 반환한다. 같은 Spring AI 버전에서 응답 메타데이터를 따로 검증한다.
+    @ParameterizedTest
+    @CsvSource({"17, 9, 26", "0, 0, 0", ", , "})
+    void distinguishesReportedTokensFromMissingUsage(Integer input, Integer output, Integer total) throws IOException {
+        var usage = input == null ? null : Map.of(
+                "prompt_tokens", input, "completion_tokens", output, "total_tokens", total);
+        try (var server = new Server("/gmsapi/api.openai.com/v1", usage)) {
+            var options = OpenAiChatOptions.builder().baseUrl(server.url()).apiKey("sample-only")
+                    .model("gpt-4.1-mini").maxTokens(2048).maxRetries(0)
+                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT).build()).build();
+            var client = ChatClient.create(OpenAiChatModel.builder().options(options).build());
+            var response = client.prompt().user("JSON 객체로 답하세요.").call().chatResponse();
+            assertEquals(1, server.calls.get());
+            assertNotNull(response);
+            assertEquals("{}", response.getResult().getOutput().getText());
+            var metadata = response.getMetadata().getUsage();
+            if (usage == null) {
+                assertInstanceOf(EmptyUsage.class, metadata);
+            } else {
+                assertFalse(metadata instanceof EmptyUsage);
+                assertEquals(input, metadata.getPromptTokens());
+                assertEquals(output, metadata.getCompletionTokens());
+                assertEquals(total, metadata.getTotalTokens());
+            }
+        }
+    }
+
     private static final class Server implements AutoCloseable {
         private final HttpServer http;
+        private final String basePath;
         private final AtomicInteger calls = new AtomicInteger();
         private volatile String authorization;
         private volatile JsonNode body;
 
         Server() throws IOException {
+            this("/v1", null);
+        }
+
+        Server(String basePath, Map<String, Integer> usage) throws IOException {
+            this.basePath = basePath;
+            var json = JsonMapper.builder().build();
+            var completion = json.createObjectNode().put("id", "test").put("object", "chat.completion")
+                    .put("created", 1).put("model", "sample");
+            completion.putArray("choices").addObject().put("index", 0).put("finish_reason", "stop")
+                    .putObject("message").put("role", "assistant").put("content", "{}");
+            if (usage != null) {
+                completion.set("usage", json.valueToTree(usage));
+            }
+            var response = json.writeValueAsBytes(completion);
             http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            http.createContext("/v1/chat/completions", exchange -> {
+            http.createContext(basePath + "/chat/completions", exchange -> {
                 try (exchange) {
                     calls.incrementAndGet();
                     authorization = exchange.getRequestHeaders().getFirst("Authorization");
-                    body = JsonMapper.builder().build().readTree(exchange.getRequestBody().readAllBytes());
-                    var response = """
-                            {"id":"test","object":"chat.completion","created":1,"model":"sample",
-                             "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{}"}}]}
-                            """.getBytes(UTF_8);
+                    body = json.readTree(exchange.getRequestBody().readAllBytes());
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, response.length);
                     exchange.getResponseBody().write(response);
@@ -106,7 +150,7 @@ class AiTextClientTest {
         }
 
         String url() {
-            return "http://127.0.0.1:" + http.getAddress().getPort() + "/v1";
+            return "http://127.0.0.1:" + http.getAddress().getPort() + basePath;
         }
 
         @Override
