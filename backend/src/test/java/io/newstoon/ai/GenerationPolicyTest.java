@@ -1,16 +1,11 @@
 package io.newstoon.ai;
 
 import com.sun.net.httpserver.HttpServer;
-import io.newstoon.NewsToonApplication;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.boot.Banner;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.core.env.StandardEnvironment;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -38,12 +33,7 @@ class GenerationPolicyTest {
 
     @Test
     void startsWithoutCredentialsOrScheduledJobs() {
-        var env = new StandardEnvironment();
-        env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-        env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-        try (var app = new SpringApplicationBuilder(NewsToonApplication.class)
-                .environment(env).web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF)
-                .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/").run()) {
+        try (var app = testApplication()) {
             assertEquals(MOCK, app.getBean(GenerationPolicy.class).start(null).mode());
             assertEquals("false", app.getEnvironment().getProperty("spring.batch.job.enabled"));
             assertTrue(app.getBeansOfType(ScheduledAnnotationBeanPostProcessor.class).isEmpty());
@@ -54,14 +44,14 @@ class GenerationPolicyTest {
     void evenAnAdminWithAllSettingsMustExplicitlyChooseGms() {
         authenticate("ROLE_ADMIN");
         String url = "http://127.0.0.1:1/v1";
-        var policy = new GenerationPolicy(AiSettingsTest.settings(options(url)), url);
+        var policy = new GenerationPolicy(AiSettingsTest.settings(options(url)), TEST_USAGE, url);
         for (var mock : List.of(policy.start(null), policy.start(MOCK))) {
             assertEquals(MOCK, mock.mode());
             assertTrue(mock.publicationSource().isEmpty());
             assertFalse(mock.recordsGmsUsage());
             assertEquals(MODE_MISMATCH, assertThrows(AiException.class, mock::image).reason());
             assertEquals(MODE_MISMATCH, assertThrows(AiException.class,
-                    () -> mock.requestStoryboard(List.of(new UserMessage("local")))).reason());
+                    () -> mock.requestStoryboard(ARTICLE, List.of(new UserMessage("local")), text -> text)).reason());
         }
         assertEquals(UNSUPPORTED_MODE, assertThrows(AiException.class, () -> policy.start(LOCAL)).reason());
         assertThrows(IllegalArgumentException.class, () -> GenerationPolicy.Mode.valueOf("PREGENERATED"));
@@ -151,7 +141,7 @@ class GenerationPolicyTest {
         try {
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/gmsapi/api.openai.com/v1";
             var values = options(url);
-            var policy = new GenerationPolicy(AiSettingsTest.settings(values), url);
+            var policy = new GenerationPolicy(AiSettingsTest.settings(values), TEST_USAGE, url);
             assertEquals(ADMIN_REQUIRED, assertThrows(AiException.class, () -> policy.start(GMS)).reason());
             authenticate("ROLE_ADMIN");
             values.remove("NEWSTOON_IMAGE_API_KEY");
@@ -166,14 +156,14 @@ class GenerationPolicyTest {
             assertEquals(0, calls.get());
 
             assertEquals(INPUT_LIMIT_EXCEEDED, assertThrows(AiException.class,
-                    () -> run.requestStoryboard(List.of(new UserMessage("x".repeat(150))))).reason());
+                    () -> run.requestStoryboard(ARTICLE, List.of(new UserMessage("x".repeat(150))), text -> text)).reason());
             assertEquals(0, calls.get());
 
             var input = new UserMessage("synthetic JSON");
             assertEquals(REQUEST_FAILED, assertThrows(AiException.class,
-                    () -> run.requestStoryboard(List.of(input))).reason());
+                    () -> run.requestStoryboard(ARTICLE, List.of(input), text -> text)).reason());
             assertEquals(LIMIT_EXCEEDED, assertThrows(AiException.class,
-                    () -> run.requestStoryboard(List.of(input))).reason());
+                    () -> run.requestStoryboard(ARTICLE, List.of(input), text -> text)).reason());
             SecurityContextHolder.clearContext();
             assertEquals(ADMIN_REQUIRED, assertThrows(AiException.class, () -> policy.start(GMS)).reason());
             assertEquals(1, calls.get());
@@ -183,7 +173,7 @@ class GenerationPolicyTest {
     }
 
     private static GenerationPolicy policy(Map<String, Object> values) {
-        return new GenerationPolicy(AiSettingsTest.settings(values));
+        return new GenerationPolicy(AiSettingsTest.settings(values), TEST_USAGE);
     }
 
     private static void assertDenied(AiException.Reason reason, Map<String, Object> values) {

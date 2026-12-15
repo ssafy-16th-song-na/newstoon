@@ -3,6 +3,7 @@ package io.newstoon.ai;
 import io.newstoon.ai.AiSettings.Purpose;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
@@ -19,7 +20,7 @@ final class AiTextClient {
 
     Request prepare(Purpose purpose, AiSettings.Text config) {
         var options = new Options(purpose, config.endpoint(), config.maxOutputTokens(), config.outputParameter());
-        return new Request(clients.computeIfAbsent(options, this::create), config.input());
+        return new Request(clients.computeIfAbsent(options, this::create), config.input(), config.endpoint().model());
     }
 
     private record Options(Purpose purpose, AiSettings.Endpoint endpoint, int maxOutputTokens,
@@ -49,21 +50,29 @@ final class AiTextClient {
     static final class Request {
         private final ChatClient chat;
         private final TokenBudget budget;
+        private final String model;
         private final AtomicBoolean sent = new AtomicBoolean();
 
-        private Request(ChatClient chat, TokenBudget budget) {
+        private Request(ChatClient chat, TokenBudget budget, String model) {
             this.chat = chat;
             this.budget = budget;
+            this.model = model;
         }
 
-        String call(List<Message> messages) {
+        String model() {
+            return model;
+        }
+
+        ChatResponse call(List<Message> messages, Runnable beforeSend) {
             var input = List.copyOf(messages);
             budget.checkMessages(input);
             if (!sent.compareAndSet(false, true)) {
                 throw new AiException(LIMIT_EXCEEDED, "같은 실행에서 텍스트를 다시 요청할 수 없습니다.");
             }
+            var prompt = chat.prompt().messages(input);
+            beforeSend.run();
             try {
-                return chat.prompt().messages(input).call().content();
+                return prompt.call().chatResponse();
             } catch (RuntimeException e) {
                 // 공급자 오류와 예외 체인에 원문 또는 인증 정보가 들어올 수 있다.
                 throw new AiException(REQUEST_FAILED, "AI 모델 요청에 실패했습니다.");
