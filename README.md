@@ -131,7 +131,7 @@ var original = document.evidenceFor(cut);
 | --- | --- | --- |
 | `STORYBOARD` | 한국어 4컷 대본, JSON 객체 응답 | 입력 16,384, 출력 2,048토큰 |
 | `CHAT` | 문답 설정과 대화 이력 검사. RAG 연동은 #27 | 입력 16,384, 출력 2,048토큰 |
-| `IMAGE` | #8에서 쓸 요청 검사 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
+| `IMAGE` | 본편 4컷 생성 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
 | `EMBEDDING` | #25에서 쓸 문단별 입력 검사 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
 
 - 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`(기본 60초)입니다. GMS 실행에서는 대본과 이미지 모두 [호환표](docs/gms-compatibility.md)의 GMS 기본 주소를 명시해야 합니다. 다른 공급자나 임의의 주소는 거절합니다.
@@ -154,8 +154,12 @@ NEWSTOON_GMS_MAX_IMAGES=4
 `backend/`에서 다음 명령으로 실행 권한과 모드, 대본·문답 분리, 입력 경계, 이미지·임베딩 옵션과 국내외 대본 검증을 실행합니다.
 
 ```powershell
-.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,Storyboard*Test" test
+.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,Storyboard*Test,Panel*Test" test
 ```
+
+### 본편 이미지
+
+[4컷 생성과 저장 절차](docs/panel-images.md)에 따라 같은 실행에서 검증된 대본을 사용합니다. `NEWSTOON_UPLOAD_ROOT` 기본값은 `./uploads`입니다. MOCK 결과는 비공개이며, 게시한 네 장이 모두 유효할 때만 이미지 URL로 조회할 수 있습니다.
 
 ### GMS 사용량 확인
 

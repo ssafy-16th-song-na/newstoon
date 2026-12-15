@@ -12,13 +12,13 @@
 
 | 용도 | GMS 지원과 모델 ID | POST 경로 | 입력 / 출력 단가¹ | 뉴스툰 적용 범위 |
 | --- | --- | --- | --- | --- |
-| 컷 이미지 생성 | 지원 · gpt-image-2 | `/images/generations` | 0.08 / 0.3 | #52는 장수·크기·품질 검사만 지원. 생성과 파일 처리는 #8 |
+| 컷 이미지 생성 | 지원 · gpt-image-2 | `/images/generations` | 0.08 / 0.3 | [본편 4컷](panel-images.md) · 요청당 1장, 인라인 이미지 응답만 처리 |
 
 ¹ 단위는 **Credit/토큰**이다. 각 상세 안내의 입력·출력 표와 토큰 수에 따른 차감 설명을 사용했다. 모델 목록 카드의 단일 숫자는 건당 비용으로 해석하지 않는다.
 
 - **대본**은 GMS 상세 본문에 문맥 128,000·최대 출력 16,384토큰, 같은 페이지 하단에는 약 100만·32,768토큰으로 적혀 있다. [OpenAI 모델 문서](https://developers.openai.com/api/docs/models/gpt-4.1-mini)는 1,047,576·32,768이다. GMS 실효 한도는 미확인이다. 아래 설정은 더 작은 문맥을 기준으로 입력 16,384·출력 2,048만 허용한다. 문맥은 입력과 출력이 공유한다.
 - **질의응답**은 [원 공급자 기준](https://developers.openai.com/api/docs/models/gpt-4o-mini) 문맥 128,000·출력 16,384토큰이다. GMS의 별도 상한은 미확인이다. 시스템 지시문, 검색 문단, 이력, 질문을 모두 입력에 포함한다.
-- **이미지**는 GMS 예시에 `1024x1024`가 나온다. 입력·출력 토큰 상한, 허용 품질과 장수, [뉴스툰 규격](comic-generation/README.md)인 1080×1920 JPEG 직접 출력은 미확인이다. #8에서 실제 지원 크기와 후처리 필요 여부를 확인한다.
+- **이미지**는 GMS 예시에 `1024x1024`가 나온다. 입력·출력 토큰 상한, 허용 품질과 장수, [뉴스툰 규격](comic-generation/README.md)인 1080×1920 JPEG 직접 출력은 미확인이다. 서버는 생성 크기와 별개로 최종 JPEG를 변환·검증한다. 모의 서버에서 확인한 `data[0].b64_json` 응답과 크기·품질 조합은 실호출 전 확인이 필요하다.
 - **임베딩**은 [원 공급자 기준](https://developers.openai.com/api/reference/resources/embeddings/methods/create/) 입력당 최대 8,192토큰이다. 프로젝트 기본값은 문단당 8,191토큰과 요청당 1개다. GMS 배치 상한은 미확인이다. 결과는 벡터이므로 출력 토큰 한도를 적용하지 않는다.
 
 현재 클라이언트는 gpt-6-luna 안내의 `/responses`와 Quickstart의 Gemini 네이티브 호출을 **미지원**한다. 전자는 `input`과 응답 구조, 후자는 경로·본문과 `x-goog-api-key` 인증을 별도 구현해야 한다. 모델명 변경만으로 전환하지 않는다.
@@ -44,7 +44,7 @@ NEWSTOON_STORYBOARD_MAX_INPUT_TOKENS=16384
 NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
 ```
 
-- 이미지 모델과 허용 규격을 확인해 `NEWSTOON_IMAGE_MODEL`, `NEWSTOON_IMAGE_SIZES`, `NEWSTOON_IMAGE_QUALITIES`를 직접 지정한다. 크기와 품질은 각각 쉼표로 구분한다. 실행당 본편 4장, 요청당 1장이다. 이미지 전송은 #8, 실행별 잔여 한도 기록과 재시작 처리는 #55에서 연결한다.
+- 이미지 모델과 허용 규격을 확인해 `NEWSTOON_IMAGE_MODEL`, `NEWSTOON_IMAGE_SIZES`, `NEWSTOON_IMAGE_QUALITIES`를 직접 지정한다. 크기와 품질은 각각 쉼표로 구분한다. 실행당 본편 4장, 요청당 1장이다. 동일 실행에서 각 컷을 한 번만 전송한다. 재시작 시 잔여 한도 관리는 #55에서 연결한다.
 - 승인된 환경의 서버에서만 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_IMAGE_API_KEY`를 주입하고 `NEWSTOON_GMS_ENABLED=true`로 변경한다. 관리자가 `GMS`를 선택한 요청에서만 실행을 열 수 있다. 인증과 관리자 실행 API는 #11·#17에서 연결한다.
 - 위 표의 경로는 모두 이 기본 주소 뒤에 붙인다. [텍스트 클라이언트](../backend/src/main/java/io/newstoon/ai/AiTextClient.java)가 `/chat/completions`와 `Authorization: Bearer <GMS 팀 키>`를 붙인다. 대본·이미지 주소가 하나라도 누락되거나 예시와 다르면 실행을 거부한다. 설정을 바꾼 뒤에는 서버를 다시 시작한다.
 - `MAX_TOKENS`는 GMS의 이 모델 예시를 재현한다. [Chat Completions 명세](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/)에서 권장하는 `max_completion_tokens`는 #52의 기본 옵션이다. 둘을 동시에 보내지 않는다. 인코딩은 요청 전 추정에만 쓰며 공급자의 청구량과 다를 수 있다.

@@ -89,6 +89,7 @@
                     <include>contract.schema.json</include>
                     <include>presets.json</include>
                     <include>storyboard.prompt.md</include>
+                    <include>panel-image.prompt.md</include>
                 </includes>
             </resource>
         </resources>

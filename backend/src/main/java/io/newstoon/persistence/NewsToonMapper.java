@@ -10,6 +10,15 @@ import java.util.Optional;
 
 @Mapper
 interface NewsToonMapper {
+    @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM newstoon_cut
+                 WHERE image_url = CONCAT(#{folder}, '0', cut_order, '.jpg')
+                 GROUP BY toon_id HAVING COUNT(*) = 4
+            )
+            """)
+    boolean hasPublishedImages(String folder);
+
     @Insert("""
             INSERT INTO newstoon (article_id, title, summary, category, adaptation)
             SELECT article_id, #{title}, #{summary}, #{category}, #{adaptation}

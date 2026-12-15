@@ -75,6 +75,10 @@ public final class GenerationPolicy {
         private final AiSettings.Image image;
         private final AiUsage usage;
         private final AiUsage.Generation generation;
+        private record Approved(AiUsage.ArticleRef article, Object storyboard) { }
+
+        private volatile Approved approved;
+        private boolean imagesClaimed;
 
         private Run(AiTextClient.Request storyboard, AiSettings.Image image,
                     AiUsage usage, AiUsage.Generation generation) {
@@ -127,18 +131,35 @@ public final class GenerationPolicy {
 
             var reading = AiUsage.Reading.from(response);
             var outcome = AiUsage.Outcome.INVALID_RESPONSE;
+            T document;
             try {
                 var result = response == null ? null : response.getResult();
                 var output = result == null ? null : result.getOutput();
-                T document = validate.apply(output == null ? null : output.getText());
+                document = Objects.requireNonNull(validate.apply(output == null ? null : output.getText()));
                 outcome = AiUsage.Outcome.SUCCESS;
-                return document;
             } finally {
                 usage.finish(attempt, outcome, reading);
             }
+            approved = new Approved(article, document);
+            return document;
         }
 
-        public AiSettings.Image image() {
+        // 동일 실행의 검증된 대본에 대해서만 한 번 개방한다. 재시작 간 한도 처리는 #55가 담당한다.
+        public synchronized GmsImages claimImages(Object document, String size, String quality) {
+            requireGms();
+            var result = approved;
+            if (result == null || result.storyboard() != document) {
+                throw new AiException(MODE_MISMATCH, "이 실행에서 검증한 기사의 대본이 필요합니다.");
+            }
+            image.checkRequest(1, size, quality);
+            if (imagesClaimed) {
+                throw new AiException(LIMIT_EXCEEDED, "같은 실행에서 본편 생성을 다시 요청할 수 없습니다.");
+            }
+            imagesClaimed = true;
+            return new GmsImages(image.endpoint(), usage, generation, result.article(), size, quality);
+        }
+
+        AiSettings.Image image() {
             requireGms();
             return image;
         }
