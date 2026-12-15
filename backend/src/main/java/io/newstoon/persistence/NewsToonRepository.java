@@ -47,6 +47,10 @@ public class NewsToonRepository {
         }
     }
 
+    public boolean hasPublishedImages(String generationId) {
+        return mapper.hasPublishedImages("/images/toons/" + generationId + "/");
+    }
+
     public Optional<Long> findIdByArticle(long articleId) {
         return mapper.findIdByArticle(articleId);
     }
