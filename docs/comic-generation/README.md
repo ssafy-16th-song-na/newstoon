@@ -68,9 +68,27 @@
 | 화면 구성 | 중앙에 인물과 행동. 위쪽 25%는 말풍선, 아래쪽 15%는 보조 자막 여백 |
 | 로컬 경로 예시 | `uploads/images/toons/<generationId>/01.jpg` |
 
-모델에는 9:16 세로 구도를 요청한다. 공급자가 지원하는 생성 크기는 서비스 저장 규격과 다를 수 있으므로, 구도를 유지하며 서버에서 1080 × 1920 JPEG로 정규화한다. 원본이 세로 비율과 다르면 핵심 부분과 자막 여백이 모두 남는 범위에서 자른다. 구도를 유지할 수 없는 결과는 해당 컷을 다시 만든다. JPEG 인코딩은 품질 0.88을 시작값으로 두고 파일 크기를 확인한다. [Java 21 Image I/O 지원 형식](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/package-summary.html)
+모델에는 9:16 세로 구도를 요청한다. 공급자가 지원하는 생성 크기는 서비스 저장 규격과 다를 수 있으므로, 구도를 유지하며 서버에서 1080 × 1920 JPEG로 정규화한다. 원본이 세로 비율과 다르면 핵심 부분과 자막 여백이 모두 남는 범위에서 자른다. 구도를 유지할 수 없으면 등록을 거부하거나 해당 컷을 실패로 기록한다. GMS에서 자동으로 다시 생성하지 않는다. JPEG 인코딩은 품질 0.88을 시작값으로 두고 파일 크기를 확인한다. [Java 21 Image I/O 지원 형식](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/package-summary.html)
 
 [컷 이미지 프롬프트](panel-image.prompt.md)는 대사 없이 장면만 생성한다. Vue가 `speakerId`, `bubbleType`, `captionText`, `note`를 받아 한글 말풍선과 보조 조건을 그린다. DB에는 컷 정보와 상대 이미지 키를 저장하고 API에서 `imageUrl`을 조립한다. 네 장의 파일과 대본 검증이 모두 끝나면 공개한다. 정정분은 새 생성 ID 아래에 저장한 뒤 공개 참조를 한 번에 바꾼다.
+
+### 사전 제작 자료와 배치 생성본
+
+[로컬 시연 계획](../NEWSTOON_기획서.md)에 따른 #60 등록 입력안이다. 기사 한 건을 한 폴더에 둔다. 예시의 `policy`는 국내용이고 해외 자료는 `global-voices`를 쓴다.
+
+```text
+seed/policy/<key>/
+  article.json
+  storyboard.json
+  01.jpg
+  02.jpg
+  03.jpg
+  04.jpg
+```
+
+- `article.json`에는 원문 본문, 공급원·기사 키·수정 차수, 발행 정보와 이용 조건을 담는다. `storyboard.json`은 [온누리 예시](examples/onnuri.json)처럼 `request`, `storyboard`, `imageSpec`을 포함한 v1 문서다. 기사 메타데이터와 근거를 대조한다.
+- 사전 제작 이미지는 저장 규격으로 준비한다. 기사별 4장만 읽고 Vue가 표지와 마무리·참고문헌을 조립한다. 기사별 검증 실패는 해당 자료만 보류하고 나머지 결과와 함께 보고한다. 등록을 반복해도 같은 기사가 늘어나지 않아야 한다.
+- 전체 묶음과 키는 로컬에 둔다. 저장소에는 허용된 최소 예시와 재현 방법만 남긴다. 자료 등록은 외부 API 호출 없이 진행하며 GMS 사용량과 시청 이벤트를 만들지 않는다.
 
 ## 예시와 검수
 
