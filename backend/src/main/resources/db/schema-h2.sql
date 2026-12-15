@@ -61,3 +61,45 @@ CREATE TABLE IF NOT EXISTS users (
     preferred_style_key VARCHAR(100),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 기사 저장이 롤백되어도 외부 호출 기록은 보존한다. 생성 중에는 article_id가 없을 수 있다.
+CREATE TABLE IF NOT EXISTS ai_usage (
+    attempt_id VARCHAR(36) PRIMARY KEY,
+    operation_id VARCHAR(64) NOT NULL,
+    generation_request_id VARCHAR(36) NOT NULL,
+    batch_execution_id BIGINT,
+    source_provider VARCHAR(32) NOT NULL,
+    source_article_key VARCHAR(2048) NOT NULL,
+    source_revision VARCHAR(100),
+    article_id BIGINT,
+    purpose VARCHAR(16) NOT NULL CHECK (purpose IN ('STORYBOARD', 'IMAGE', 'CHAT', 'EMBEDDING')),
+    cut_no SMALLINT CHECK (cut_no BETWEEN 1 AND 4),
+    provider VARCHAR(32) NOT NULL,
+    requested_model VARCHAR(128) NOT NULL,
+    response_model VARCHAR(128),
+    started_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    finished_at TIMESTAMP WITH TIME ZONE,
+    outcome VARCHAR(24) NOT NULL CHECK (outcome IN ('PENDING', 'SUCCESS', 'INVALID_RESPONSE', 'REQUEST_FAILED')),
+    input_tokens INT CHECK (input_tokens >= 0),
+    output_tokens INT CHECK (output_tokens >= 0),
+    total_tokens INT CHECK (total_tokens >= 0),
+    image_count INT CHECK (image_count >= 0),
+    image_size VARCHAR(32),
+    image_quality VARCHAR(32),
+    price_version VARCHAR(64),
+    price_unit VARCHAR(16) CHECK (price_unit IN ('TOKEN', 'IMAGE')),
+    currency VARCHAR(16),
+    unit_price DECIMAL(24, 12) CHECK (unit_price >= 0),
+    output_price DECIMAL(24, 12) CHECK (output_price >= 0),
+    estimated_cost DECIMAL(36, 12) CHECK (estimated_cost >= 0),
+    cost_status VARCHAR(16) NOT NULL,
+    CONSTRAINT ck_ai_usage_cost CHECK (
+        (cost_status = 'UNKNOWN' AND estimated_cost IS NULL)
+        OR (cost_status = 'ESTIMATED' AND estimated_cost IS NOT NULL AND price_version IS NOT NULL
+            AND price_unit IS NOT NULL AND currency IS NOT NULL AND unit_price IS NOT NULL)
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_source ON ai_usage(source_provider, source_article_key, source_revision);
+CREATE INDEX IF NOT EXISTS idx_usage_generation ON ai_usage(generation_request_id);
+CREATE INDEX IF NOT EXISTS idx_usage_operation ON ai_usage(operation_id);

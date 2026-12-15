@@ -137,7 +137,7 @@ var original = document.evidenceFor(cut);
 - 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`(기본 60초)입니다. GMS 실행에서는 대본과 이미지 모두 [호환표](docs/gms-compatibility.md)의 GMS 기본 주소를 명시해야 합니다. 다른 공급자나 임의의 주소는 거절합니다.
 - 대본·문답은 `MAX_INPUT_TOKENS`, `MAX_OUTPUT_TOKENS`를 지정할 수 있습니다. [출력 옵션](https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html)은 모델에 맞춰 `OUTPUT_PARAMETER`에 `MAX_COMPLETION_TOKENS`(기본) 또는 `MAX_TOKENS` 중 하나를 지정합니다. [SSAFY GMS 호환표와 검증 절차](docs/gms-compatibility.md)에서 모델별 경로, 토큰 단가, 대본 설정 예시와 실호출 전에 확인할 항목을 볼 수 있습니다.
 - [입력량 계산](backend/src/main/java/io/newstoon/ai/TokenBudget.java)은 [텍스트 대화 추정 방식](https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken/)에 따라 역할과 메시지 구분자까지 포함합니다. 대본의 지시문·스키마·기사와 문답의 이전 대화 모두 검사합니다. `CONTEXT_WINDOW` 및 라이브러리가 아는 모델 문맥 한도에서 출력 예약량을 뺀 값과 입력 상한 중 작은 값을 사용합니다. 임베딩은 출력 예약 없이 문단별로 검사합니다.
-- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. 호출별 사용량 기록과 재기동을 포함한 실행별 한도 관리는 #54·#55에서 진행합니다.
+- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. [호출별 사용량과 기사별 예상 비용](docs/ai-usage.md)은 전송 시도의 단가로 계산합니다. 재기동을 포함한 실행별 한도 관리는 #55에서 진행합니다.
 
 기본 개발·CI에는 별도 설정이 필요 없습니다. 시연을 준비할 때 다음 한도와 [대본·이미지 설정](docs/gms-compatibility.md)을 갖추고, 승인된 시연 동안만 서버에서 `NEWSTOON_GMS_ENABLED=true`로 변경하세요.
 
@@ -156,6 +156,12 @@ NEWSTOON_GMS_MAX_IMAGES=4
 ```powershell
 .\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,Storyboard*Test" test
 ```
+
+### GMS 사용량 확인
+
+승인된 대본 요청은 H2의 `ai_usage`에 기록합니다. 대본과 토큰 수를 한 응답에서 읽습니다. 대본 검증에 실패하거나 기사 저장을 롤백해도 해당 호출 기록은 남습니다. `MOCK`, 사전 제작 등록, 로컬 처리와 캐시 적중은 집계에서 제외합니다.
+
+[사용량 매퍼](backend/src/main/java/io/newstoon/ai/AiUsageMapper.java)의 `summarize(provider, key)`로 기사 차수·용도·통화별 금액을, `summarizeGeneration(requestId)`로 배치 실행·통화별 금액을 확인합니다. `unknownCount`가 양수이면 `knownCost`는 확인 가능한 건의 소계입니다. 모든 비용이 미확인이면 금액은 `null`입니다.
 
 ## AI와 협업하는 작업 절차
 
