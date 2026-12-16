@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS newstoon (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- #60 이전에 만들어진 DB의 생성 경로는 추정하지 않는다.
+ALTER TABLE newstoon ADD COLUMN IF NOT EXISTS generation_source VARCHAR(16)
+    CHECK (generation_source IN ('PREGENERATED', 'GMS', 'LOCAL'));
+ALTER TABLE newstoon ADD COLUMN IF NOT EXISTS storyboard_json CLOB;
+
 CREATE TABLE IF NOT EXISTS newstoon_cut (
     cut_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id),

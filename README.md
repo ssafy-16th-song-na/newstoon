@@ -48,9 +48,13 @@ pnpm dev
 
 `backend/`에서 실행하면 기본 `local` 프로필이 `backend/data/newstoon.mv.db`를 만듭니다. 같은 작업 디렉터리에서 재시작하면 기존 데이터를 다시 엽니다. IntelliJ의 작업 디렉터리도 `backend/`로 맞추거나, 두 실행 환경의 `NEWSTOON_DB_PATH`에 같은 절대 경로를 지정하세요. 예를 들어 `C:/dev/newstoon/data/newstoon`처럼 파일 확장자를 생략합니다. 같은 파일은 한 프로세스에서만 여세요.
 
-- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블만 만듭니다. 기존 데이터를 지우거나 샘플을 덮어쓰지 않습니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
+- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블과 뉴스툰의 생성 출처·대본 열을 추가합니다. 기존 행의 출처는 확인되지 않은 채로 유지합니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
 - [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
 - `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [재시작 테스트](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)만 임시 디렉터리의 H2 파일을 닫고 다시 열어 국내외 기사, 뉴스툰, 네 컷, 회원 정보를 대조합니다.
+
+### 사전 제작 뉴스툰 등록
+
+서버를 끄고 `backend/`에서 `.\mvnw.cmd package` 후 `java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-seed=./seed`를 실행합니다. [국내외 예시 만들기와 재등록 안내](docs/seed-import.md)에서 입력 파일, 별도 검증 DB, 정정과 실패 처리를 확인하세요. 이 명령은 로컬 파일만 읽고 GMS와 수집 API를 호출하지 않습니다.
 
 ### 생성 전 기사 판정
 

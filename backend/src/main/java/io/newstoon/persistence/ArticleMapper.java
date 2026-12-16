@@ -4,6 +4,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.Optional;
 
@@ -16,6 +17,16 @@ public interface ArticleMapper {
                     #{title}, #{body}, #{publisher}, #{author}, #{publishedDate}, #{sourceUrl}, #{licenseCode}, #{licenseUrl})
             """)
     int insert(Article article);
+
+    // 판정 이후 다른 실행이 먼저 정정했다면 그 게시본을 덮어쓰지 않는다.
+    @Update("""
+            UPDATE article SET source_revision = #{a.sourceRevision}, title = #{a.title}, body = #{a.body},
+                   publisher = #{a.publisher}, author = #{a.author}, published_date = #{a.publishedDate},
+                   source_url = #{a.sourceUrl}, license_code = #{a.licenseCode}, license_url = #{a.licenseUrl}
+             WHERE article_id = #{id} AND source_provider = #{a.sourceProvider}
+               AND source_article_key = #{a.sourceArticleKey} AND source_revision = #{previous}
+            """)
+    int correct(@Param("id") long id, @Param("previous") String previous, @Param("a") Article article);
 
     @Select("""
             SELECT article_id FROM article
