@@ -26,10 +26,13 @@ record StoryboardPresets(List<Style> styles, List<CharacterPreset> characters) {
         Style style = styles.stream().filter(s -> s.styleKey().equals(styleKey)).findFirst()
                 .orElseThrow(() -> new StoryboardException(INVALID_REQUEST, "등록되지 않은 화풍입니다."));
         List<CharacterPreset> cast = characterIds.stream().map(this::character).toList();
-        var source = new Source(article.sourceProvider(), article.sourceArticleKey(), article.sourceRevision(),
+        return new Request(source(article), style, cast);
+    }
+
+    static Source source(Article article) {
+        return new Source(article.sourceProvider(), article.sourceArticleKey(), article.sourceRevision(),
                 article.title(), article.publisher(), article.author(), article.sourceUrl(), article.publishedDate().toString(),
                 article.sourceLang(), new License(article.licenseCode(), article.licenseUrl()), evidence(article));
-        return new Request(source, style, cast);
     }
 
     private CharacterPreset character(String id) {

@@ -2,6 +2,8 @@ package io.newstoon.image;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,6 +30,18 @@ public final class PanelStore {
     /** MOCK은 별도 디렉터리에 저장하고 공개용 URL을 발급하지 않는다. */
     public record Stored(String generationId, List<String> imageUrls) { }
 
+    public static final int MAX_PANEL_BYTES = PanelCodec.MAX_BYTES;
+
+    /** 중복·이전 차수도 입력 파일 자체는 검사하되 새 폴더를 만들지 않는다. */
+    public static void validatePrepared(List<byte[]> panels) {
+        if (panels.size() != 4) {
+            throw new PanelException(INVALID_IMAGE, 0);
+        }
+        for (int i = 0; i < panels.size(); i++) {
+            PanelCodec.validate(panels.get(i), i + 1);
+        }
+    }
+
     /** 사전 제작물 등록(#60)도 생성 결과와 같은 검증·확정 절차를 사용한다. */
     public Stored storePrepared(List<byte[]> panels) {
         if (panels.size() != 4) {
@@ -51,8 +65,19 @@ public final class PanelStore {
             }
             cut = 0;
             // 같은 파일시스템의 완성된 디렉터리만 옮긴다. 기존 게시본은 변경하지 않는다.
-            Files.move(stage, parent.resolve(id), ATOMIC_MOVE);
+            Path destination = Files.move(stage, parent.resolve(id), ATOMIC_MOVE);
             stage = null;
+            // 이 트랜잭션에서 직접 만든 폴더만 정리한다. 이전 공개본과 입력 폴더는 건드리지 않는다.
+            if (!mock && TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) {
+                            clean(destination);
+                        }
+                    }
+                });
+            }
             return new Stored(id, mock ? List.of()
                     : NAMES.stream().map(name -> "/images/toons/" + id + "/" + name).toList());
         } catch (IOException e) {
@@ -81,7 +106,7 @@ public final class PanelStore {
         } catch (IOException e) {
             // 원래 실패한 컷 정보를 유지한다. 임시 폴더는 조회 경로 밖에 있다.
             System.getLogger(PanelStore.class.getName()).log(System.Logger.Level.WARNING,
-                    "임시 컷 파일을 정리하지 못했습니다.");
+                    "미게시 컷 파일을 정리하지 못했습니다.");
         }
     }
 

@@ -1,9 +1,11 @@
 package io.newstoon.persistence;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,14 +22,24 @@ interface NewsToonMapper {
     boolean hasPublishedImages(String folder);
 
     @Insert("""
-            INSERT INTO newstoon (article_id, title, summary, category, adaptation)
-            SELECT article_id, #{title}, #{summary}, #{category}, #{adaptation}
+            INSERT INTO newstoon (article_id, title, summary, category, adaptation, generation_source, storyboard_json)
+            SELECT article_id, #{title}, #{summary}, #{category}, #{adaptation}, #{generationSource}, #{storyboardJson}
             FROM article
             WHERE article_id = #{articleId}
               AND ((source_provider = 'GLOBAL_VOICES' AND #{category} = 'GLOBAL')
                 OR (source_provider = 'POLICY_BRIEFING' AND #{category} <> 'GLOBAL'))
             """)
     int insert(NewsToon toon);
+
+    @Update("""
+            UPDATE newstoon SET title = #{title}, summary = #{summary}, category = #{category},
+                   adaptation = #{adaptation}, generation_source = #{generationSource}, storyboard_json = #{storyboardJson}
+             WHERE article_id = #{articleId}
+            """)
+    int correct(NewsToon toon);
+
+    @Delete("DELETE FROM newstoon_cut WHERE toon_id = #{toonId}")
+    int deleteCuts(long toonId);
 
     @Select("SELECT toon_id FROM newstoon WHERE article_id = #{articleId}")
     Optional<Long> findIdByArticle(long articleId);
@@ -41,7 +53,7 @@ interface NewsToonMapper {
     int insertCut(@Param("toonId") long toonId, @Param("cut") NewsToonCut cut);
 
     @Select("""
-            SELECT article_id, title, summary, category, adaptation
+            SELECT article_id, title, summary, category, adaptation, generation_source, storyboard_json
             FROM newstoon WHERE toon_id = #{toonId}
             """)
     Optional<NewsToon> findById(long toonId);

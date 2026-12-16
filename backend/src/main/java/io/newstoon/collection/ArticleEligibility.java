@@ -2,6 +2,7 @@ package io.newstoon.collection;
 
 import io.newstoon.persistence.Article;
 import io.newstoon.persistence.ArticleMapper;
+import org.jsoup.Jsoup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ public class ArticleEligibility {
     }
 
     public ArticleDecision evaluate(Article article) {
-        ArticleDecision decision = decide(article);
+        ArticleDecision decision = decide(article, null);
         if (decision instanceof Skipped skipped) {
             log.info("기사 생성 제외 provider={} key={} reason={}", logValue(article.sourceProvider()),
                     logValue(article.sourceArticleKey()), skipped.reason());
@@ -31,7 +32,20 @@ public class ArticleEligibility {
         return decision;
     }
 
-    private ArticleDecision decide(Article a) {
+    /** 등록 명령은 저장된 원문으로만 이용 조건을 대조한다. 누락 시 네트워크로 대체하지 않는다. */
+    public ArticleDecision evaluatePrepared(Article article, String rightsHtml) {
+        if ("GLOBAL_VOICES".equals(article.sourceProvider())) {
+            if (article.sourceRevision() != null) {
+                return new Skipped(INVALID_REVISION);
+            }
+            if (blank(rightsHtml) || blank(article.licenseCode()) || blank(article.licenseUrl())) {
+                return new Skipped(UNVERIFIED_LICENSE);
+            }
+        }
+        return decide(article, new GlobalVoicesRights(ignored -> Jsoup.parse(rightsHtml)));
+    }
+
+    private ArticleDecision decide(Article a, GlobalVoicesRights offline) {
         if (blank(a.sourceArticleKey()) || blank(a.title()) || blank(a.body()) || blank(a.publisher())
                 || blank(a.sourceUrl()) || a.publishedDate() == null) {
             return new Skipped(INVALID_SOURCE);
@@ -40,7 +54,7 @@ public class ArticleEligibility {
             return policy(a);
         }
         if ("GLOBAL_VOICES".equals(a.sourceProvider())) {
-            return globalVoices(a);
+            return globalVoices(a, offline);
         }
         return new Skipped(INVALID_SOURCE);
     }
@@ -73,7 +87,7 @@ public class ArticleEligibility {
         return new Correction(a, previous.articleId(), previous.sourceRevision());
     }
 
-    private ArticleDecision globalVoices(Article a) {
+    private ArticleDecision globalVoices(Article a, GlobalVoicesRights offline) {
         if (!"EN".equals(a.sourceLang()) || !"Global Voices".equals(a.publisher()) || blank(a.author())
                 || !GlobalVoicesRights.isArticleUrl(a.sourceUrl())) {
             return new Skipped(INVALID_SOURCE);
@@ -81,11 +95,14 @@ public class ArticleEligibility {
         if (GlobalVoicesRights.isReprint(a.body())) {
             return new Skipped(REPRINT);
         }
+        if (offline != null && offline.verify(a) instanceof Skipped skipped) {
+            return skipped;
+        }
         // 이미 저장된 RSS 항목은 원문을 다시 요청하지 않는다.
         if (articles.findSource(a.sourceProvider(), a.sourceArticleKey()).isPresent()) {
             return new Skipped(DUPLICATE);
         }
-        return rights.verify(a);
+        return offline == null ? rights.verify(a) : new NewArticle(a);
     }
 
     private static String logValue(String value) {
