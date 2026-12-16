@@ -42,7 +42,9 @@ pnpm dev
 
 기본 개발 서버 주소는 Vue·Express가 `http://127.0.0.1:3000`, Spring Boot가 `http://127.0.0.1:8080`입니다.
 
-피드 연동 작업에는 [목록·상세·출처 API 계약과 예시](docs/api/README.md)를 사용합니다. `frontend/`에서 `pnpm dev:feed`를 실행하면 개발 서버의 `/api/toons`에서 국내외 샘플을 조회할 수 있습니다. Vue 화면은 기존 로컬 데이터를 사용합니다. Spring Boot 조회 API와 배치 실행은 후속 이슈에서 구현합니다.
+[사전 제작 자료를 등록](docs/seed-import.md)한 뒤 Spring Boot를 실행하면 [피드 목록](http://127.0.0.1:8080/api/toons)과 `GET /api/toons/{toonId}`에서 국내외 뉴스툰을 조회할 수 있습니다. 등록한 공개본이 없으면 빈 목록이 반환됩니다. [필터와 상세 응답 확인 방법](docs/api/README.md)을 참고하세요.
+
+Vue 화면은 기존 로컬 데이터를 사용합니다. `frontend/`에서 `pnpm dev:feed`로 실행한 3000번 포트의 `/api/toons`는 프론트엔드 개발용 모의 응답입니다.
 
 ### 로컬 DB와 테스트
 
@@ -252,7 +254,7 @@ MR의 **Pipelines**에서 최신 커밋의 `mr_conventions`, `backend_verify`, `
 - 공공누리 제1유형과 CC BY 적용 여부를 기사별로 확인합니다. 해외 제휴 전재물은 생성 대상에서 제외하고, 원문·작성자·라이선스·재구성 여부를 표시합니다.
 - 두 공급원에서 실제로 받은 기사 한 건씩이 출처와 함께 4컷으로 표시되고, 배치를 다시 돌려도 중복 등록이 없어야 MVP로 봅니다.
 
-기사 수집 Job, 4컷 생성, 인증 및 서비스 피드는 기획 문서에 명세되어 있습니다.
+기사 수집 Job, 4컷 생성, 인증 및 서비스 피드의 전체 흐름은 기획 문서에서 확인할 수 있습니다.
 
 [4컷 생성 규격과 캐릭터 프리셋](docs/comic-generation/README.md)
 

@@ -8,9 +8,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.IntFunction;
+import java.util.regex.Pattern;
 
 import static io.newstoon.image.PanelException.Reason.*;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
@@ -21,7 +28,15 @@ import static java.nio.file.StandardOpenOption.READ;
 @Component
 public final class PanelStore {
     private static final List<String> NAMES = List.of("01.jpg", "02.jpg", "03.jpg", "04.jpg");
+    private static final Pattern THUMBNAIL = Pattern.compile("/images/toons/([A-Za-z0-9_-]+)/01[.]jpg");
     private final Path root;
+    // 시연 자료 20~30건의 목록 및 이미지 조회 시 검증한 파일의 지문만 보관한다.
+    private final Map<Path, byte[]> verified = Collections.synchronizedMap(new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Path, byte[]> eldest) {
+            return size() > 256;
+        }
+    });
 
     public PanelStore(@Value("${NEWSTOON_UPLOAD_ROOT:./uploads}") String directory) {
         root = Path.of(directory).toAbsolutePath().normalize();
@@ -110,6 +125,41 @@ public final class PanelStore {
         }
     }
 
+    /** 컷 순서로 정렬된 DB 경로와 디스크의 공개용 네 장을 함께 확인한다. */
+    public boolean isComplete(List<String> urls) {
+        if (urls.size() != NAMES.size()) {
+            return false;
+        }
+        var first = THUMBNAIL.matcher(urls.getFirst());
+        if (!first.matches()) {
+            return false;
+        }
+        String id = first.group(1);
+        for (int i = 1; i < NAMES.size(); i++) {
+            if (!urls.get(i).equals("/images/toons/" + id + "/" + NAMES.get(i))) {
+                return false;
+            }
+        }
+        try {
+            read(id, NAMES.getFirst());
+            return true;
+        } catch (IOException | PanelException e) {
+            return false;
+        }
+    }
+
+    private void validateFile(Path path, byte[] data, int cut) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+            if (!Arrays.equals(digest, verified.get(path))) {
+                PanelCodec.validate(data, cut);
+                verified.put(path, digest);
+            }
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     byte[] read(String id, String name) throws IOException {
         if (!id.matches("[A-Za-z0-9_-]+") || !NAMES.contains(name)) {
             throw new IOException();
@@ -131,7 +181,7 @@ public final class PanelStore {
             }
             try (var in = Files.newInputStream(path, READ, NOFOLLOW_LINKS)) {
                 byte[] data = in.readNBytes(PanelCodec.MAX_BYTES + 1);
-                PanelCodec.validate(data, i + 1);
+                validateFile(path, data, i + 1);
                 if (file.equals(name)) {
                     requested = data;
                 }

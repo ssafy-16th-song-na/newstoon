@@ -2,7 +2,33 @@
 
 이슈 #2 (GL-ISSUE-002)에서 다루는 응답 규격이다. [JSON Schema](feed.schema.json)와 [응답 예시](examples/)를 프론트 모의 서버와 백엔드 테스트가 함께 읽는다. 두 GET 요청 모두 로그인 없이 사용할 수 있고 응답은 UTF-8 JSON이다.
 
-## 바로 확인하기
+## Spring Boot에서 등록한 기사 조회하기
+
+[사전 제작 자료 등록 안내](../seed-import.md)를 따라 국내외 예시를 먼저 등록한다. 서버를 실행할 때에는 등록 당시의 H2 파일과 업로드 경로를 그대로 사용한다. 별도 검증 DB로 등록했다면 같은 PowerShell 창에서 `backend/`를 작업 폴더로 두고 다음과 같이 실행한다.
+
+```powershell
+java -jar $jar "--NEWSTOON_DB_PATH=$seed-db/newstoon" "--NEWSTOON_UPLOAD_ROOT=$seed-uploads"
+```
+
+기본 DB와 업로드 폴더에 등록했다면 `backend/`에서 `.\mvnw.cmd spring-boot:run`으로 실행한다. 다른 PowerShell 창에서 다음 명령으로 확인한다.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api/toons'
+$feed = Invoke-RestMethod -Uri "${api}?category=ALL&page=0&size=20"
+$feed.items | Select-Object id, category, title, thumbnailUrl
+if ($feed.items.Count -gt 0) {
+    $detail = Invoke-RestMethod -Uri "$api/$($feed.items[0].id)"
+    $detail.source
+    $detail.cuts | Select-Object cutOrder, beat, captionText, imageUrl
+}
+```
+
+- [목록](http://127.0.0.1:8080/api/toons), [국내](http://127.0.0.1:8080/api/toons?category=DOMESTIC), [해외](http://127.0.0.1:8080/api/toons?category=GLOBAL)를 로그인 없이 열 수 있다. 이미지 상대 경로의 기준은 Spring Boot 주소다.
+- 사전 제작본(`PREGENERATED`)과 GMS 게시본(`GMS`)을 함께 조회한다. DB에 대본이 저장돼 있고 본편 네 컷이 한 생성 폴더에 모두 있어야 한다. MOCK은 게시하지 않는다. 생성 출처가 없는 이전 데이터와 현재 지원하지 않는 `LOCAL`은 제외한다. 정정이 실패하면 기존 게시본이 유지된다.
+- [목록과 상세](../../backend/src/main/java/io/newstoon/feed/FeedService.java)는 같은 공개 기준을 사용한다. [조회 쿼리](../../backend/src/main/java/io/newstoon/feed/FeedMapper.java)는 원문 본문과 대본 JSON을 응답에 싣지 않는다. 조회 시 AI·수집 API 호출, 사용량 기록과 조회수 변경이 없다.
+- 로컬 시연 규모(20~30건)에서는 카테고리로 거른 후보의 파일을 확인한 뒤 페이지와 총건수를 계산한다. 누락·손상된 작품은 목록과 전체 건수에서 빠지고 상세는 404가 된다. 매번 네 파일을 읽되 경로별로 검증된 SHA-256 지문을 최대 256개 보관해 내용이 같은 JPEG의 재디코딩을 줄인다.
+
+## 프론트엔드 모의 서버 확인하기
 
 Node.js 24와 pnpm 11로 저장소 루트에서 실행한다.
 
@@ -23,7 +49,7 @@ pnpm dev:feed
 | [GET /api/toons?size=51](http://127.0.0.1:3000/api/toons?size=51) | 400 | [입력 오류](examples/invalid-parameter.json) |
 | [GET /api/toons/999](http://127.0.0.1:3000/api/toons/999) | 404 | [공개 기사 없음](examples/toon-not-found.json) |
 
-`dev:feed`에서만 [모의 라우터](../../frontend/mocks/feed.js)를 켠다. 기존 `pnpm dev`와 Vue 화면은 그대로 유지된다. 이미지 경로는 예시이며 JPEG 파일은 제공하지 않는다. Spring Boot 조회 API는 #10, Vue의 실제 데이터 연동은 #12에서 진행한다.
+`dev:feed`에서만 [모의 라우터](../../frontend/mocks/feed.js)를 켠다. 기존 `pnpm dev`와 Vue 화면은 그대로 유지된다. 이미지 경로는 예시이며 JPEG 파일은 제공하지 않는다. Vue 화면과 Spring Boot의 연결은 별도 프론트엔드 작업이다.
 
 ## 목록 조회
 
@@ -92,3 +118,4 @@ pnpm dev:feed
 | --- | --- | --- |
 | `frontend/` | `pnpm test:feed` | 임시 포트에서 [HTTP 테스트](../../frontend/test/feed.test.js)로 기본값, 필터, 페이지, 상세, 빈 목록, 400과 404를 확인한다. |
 | `backend/` | Windows `.\mvnw.cmd verify`, Linux/macOS `./mvnw verify` | [JUnit 테스트](../../backend/src/test/java/io/newstoon/FeedContractTest.java)에서 예시를 JSON Schema 2020-12로 검증하고 목록·상세 일치 여부와 잘못된 컷·출처의 거부를 확인한다. |
+| `backend/` | `.\mvnw.cmd "-Dtest=FeedApiTest" test` | [HTTP 통합 테스트](../../backend/src/test/java/io/newstoon/seed/FeedApiTest.java)에서 임시 H2, 실제 내장 서버, 합성 대본·JPEG로 등록 및 GMS 게시 경로, 필터와 정렬, 상세·이미지, 장애·정정 실패와 오류 응답을 검증한다. |
