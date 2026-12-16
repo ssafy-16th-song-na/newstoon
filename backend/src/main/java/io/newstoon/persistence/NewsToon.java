@@ -1,3 +1,14 @@
 package io.newstoon.persistence;
 
-public record NewsToon(long articleId, String title, String summary, String category, String adaptation) { }
+import io.newstoon.ai.GenerationPolicy.Source;
+import org.apache.ibatis.annotations.AutomapConstructor;
+
+public record NewsToon(long articleId, String title, String summary, String category, String adaptation,
+                       Source generationSource, String storyboardJson) {
+    @AutomapConstructor
+    public NewsToon { }
+
+    public NewsToon(long articleId, String title, String summary, String category, String adaptation) {
+        this(articleId, title, summary, category, adaptation, null, null);
+    }
+}

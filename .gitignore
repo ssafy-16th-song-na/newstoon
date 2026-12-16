@@ -18,3 +18,5 @@ uploads/
 *.mv.db
 *.trace.db
 *.lock.db
+/seed/
+/backend/seed/

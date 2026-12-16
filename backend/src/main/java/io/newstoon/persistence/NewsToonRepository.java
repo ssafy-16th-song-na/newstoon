@@ -23,6 +23,24 @@ public class NewsToonRepository {
             throw new IllegalArgumentException("원문이 없거나 원문 공급원과 카테고리가 일치하지 않습니다.");
         }
         long toonId = mapper.findIdByArticle(toon.articleId()).orElseThrow();
+        return insertCuts(toonId, cuts);
+    }
+
+    @Transactional
+    long correct(NewsToon toon, List<NewsToonCut> cuts) {
+        validateCuts(cuts);
+        var previous = mapper.findIdByArticle(toon.articleId());
+        if (previous.isEmpty()) {
+            return save(toon, cuts);
+        }
+        if (mapper.correct(toon) != 1) {
+            throw new IllegalStateException("기존 뉴스툰을 갱신하지 못했습니다.");
+        }
+        mapper.deleteCuts(previous.get());
+        return insertCuts(previous.get(), cuts);
+    }
+
+    private long insertCuts(long toonId, List<NewsToonCut> cuts) {
         for (var cut : cuts) {
             mapper.insertCut(toonId, cut);
         }
