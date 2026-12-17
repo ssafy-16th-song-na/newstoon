@@ -63,7 +63,8 @@ class AiUsageMapperTest {
                 var repeat = Attempt.create(retry, ARTICLE, image);
                 assertEquals(attempt.operationId(), repeat.operationId());
                 assertNotEquals(attempt.attemptId(), repeat.attemptId());
-                record(usage, repeat, SUCCESS, tokens);
+                assertFalse(usage.begin(repeat, Mode.GMS, Source.GMS, false));
+                historical(repeat, SUCCESS, tokens, app.getBean(AiPricing.class));
             }
         }
 
@@ -100,11 +101,11 @@ class AiUsageMapperTest {
         var old = Attempt.create(generation, ARTICLE, TEXT);
         assertTrue(usage.begin(old, Mode.GMS, Source.GMS, false));
         var changed = priced("test-v2", "CREDIT", "1.00");
-        changed.finish(old, SUCCESS, TEXT_USAGE);
-        changed.finish(old, INVALID_RESPONSE, Reading.unknown());
-        record(changed, Attempt.create(generation, ARTICLE, TEXT), SUCCESS, TEXT_USAGE);
-        record(priced("test-usd", "USD", "0.10"), Attempt.create(generation, ARTICLE, TEXT),
-                SUCCESS, TEXT_USAGE);
+        var recorder = new AiUsageRecorder(mapper, changed, app.getBean(GmsRunGuard.class));
+        recorder.finish(old, SUCCESS, TEXT_USAGE);
+        recorder.finish(old, INVALID_RESPONSE, Reading.unknown());
+        historical(Attempt.create(generation, ARTICLE, TEXT), SUCCESS, TEXT_USAGE, changed);
+        historical(Attempt.create(generation, ARTICLE, TEXT), SUCCESS, TEXT_USAGE, priced("test-usd", "USD", "0.10"));
         var rows = mapper.summarize(ARTICLE.sourceProvider(), ARTICLE.sourceArticleKey());
         assertEquals(2, rows.size());
         assertEquals("CREDIT", rows.getFirst().currency());
@@ -120,11 +121,14 @@ class AiUsageMapperTest {
     void partialTotalsExposeUnknownAndUnfinishedAttempts() {
         var generation = Generation.create();
         record(usage, Attempt.create(generation, ARTICLE, TEXT), REQUEST_FAILED, Reading.unknown());
-        assertTrue(usage.begin(Attempt.create(generation, ARTICLE, TEXT), Mode.GMS, Source.GMS, false));
+        var pending = Attempt.create(generation, ARTICLE, TEXT);
+        assertFalse(usage.begin(pending, Mode.GMS, Source.GMS, false));
+        var pricing = app.getBean(AiPricing.class);
+        assertEquals(1, mapper.insert(pending, pending.operationId(), pricing.rate(TEXT)));
         var missing = mapper.summarizeGeneration(generation.requestId()).getFirst();
         assertNull(missing.knownCost());
         assertEquals(2, missing.unknownCount());
-        record(usage, Attempt.create(generation, ARTICLE, TEXT), SUCCESS, TEXT_USAGE);
+        historical(Attempt.create(generation, ARTICLE, TEXT), SUCCESS, TEXT_USAGE, pricing);
         var partial = mapper.summarizeGeneration(generation.requestId()).getFirst();
         assertAmount("0.212", partial.knownCost());
         assertEquals(2, partial.unknownCount());
@@ -170,11 +174,16 @@ class AiUsageMapperTest {
         assertEquals(1, mapper.summarizeGeneration(attempt.generation().requestId()).getFirst().attempts());
     }
 
-    private AiUsage priced(String version, String currency, String price) {
+    // 기존 원장에 이미 존재할 수 있는 재시도는 새 외부 전송을 허가하지 않고 복원한다.
+    private void historical(Attempt attempt, Outcome outcome, Reading reading, AiPricing pricing) {
+        assertEquals(1, mapper.insert(attempt, attempt.operationId(), pricing.rate(attempt.call())));
+        usage.finish(attempt, outcome, reading);
+    }
+
+    private AiPricing priced(String version, String currency, String price) {
         var rate = new BigDecimal(price);
-        var prices = new AiPricing(Map.of(STORYBOARD, Map.of(TEXT.requestedModel(),
+        return new AiPricing(Map.of(STORYBOARD, Map.of(TEXT.requestedModel(),
                 new AiPricing.Rate(version, currency, AiPricing.Unit.TOKEN, rate, rate))));
-        return new AiUsageRecorder(mapper, prices);
     }
 
     private static void record(AiUsage recorder, Attempt attempt, Outcome outcome, Reading reading) {

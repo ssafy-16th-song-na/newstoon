@@ -97,6 +97,10 @@ public final class AiSettings {
                 || !"4".equals(read("NEWSTOON_GMS_MAX_IMAGES", ""))) {
             throw new AiException(INVALID_RUN_LIMIT, "시연 실행 한도를 기사 1건, 본편 4장으로 지정하세요.");
         }
+        // GMS 이미지의 최대 차감액과 팀 잔액을 검증할 수 있을 때까지 금액 제한 실행은 허용하지 않는다.
+        if (!read("NEWSTOON_GMS_CREDIT_CAP", "").isEmpty()) {
+            throw new AiException(CREDIT_UNVERIFIED, "팀 잔액과 실행 최대 차감액을 확인할 수 없습니다.");
+        }
     }
 
     private String read(String name, String fallback) {

@@ -108,3 +108,10 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 CREATE INDEX IF NOT EXISTS idx_usage_source ON ai_usage(source_provider, source_article_key, source_revision);
 CREATE INDEX IF NOT EXISTS idx_usage_generation ON ai_usage(generation_request_id);
 CREATE INDEX IF NOT EXISTS idx_usage_operation ON ai_usage(operation_id);
+CREATE INDEX IF NOT EXISTS idx_usage_execution ON ai_usage(batch_execution_id);
+
+-- 로컬 관리자 시연의 한도 검사와 PENDING 기록 사이에 다른 전송이 끼어들지 않도록 한다.
+CREATE TABLE IF NOT EXISTS gms_dispatch_lock (
+    id SMALLINT PRIMARY KEY CHECK (id = 1)
+);
+MERGE INTO gms_dispatch_lock (id) KEY (id) VALUES (1);

@@ -220,6 +220,15 @@ class PanelGenerationTest {
         } else if (status == 503) {
             assertEquals("UNKNOWN", third.get("cost_status"));
         }
+        var guard = app.getBean(GmsRunGuard.class);
+        var article = new AiUsage.ArticleRef("POLICY_BRIEFING", "148977582", "12", 73L);
+        var failed = new AiUsage.Call(AiSettings.Purpose.IMAGE, "gpt-image-2", 3, SIZE, QUALITY);
+        assertEquals(status == 200 ? GmsRunGuard.Decision.INVALID_RESPONSE : GmsRunGuard.Decision.REVIEW_REQUIRED,
+                guard.check(run.generation(), article, failed));
+        var repeat = AiUsage.Attempt.create(run.generation(), article, failed);
+        assertFalse(app.getBean(AiUsage.class)
+                .begin(repeat, GenerationPolicy.Mode.GMS, GenerationPolicy.Source.GMS, false));
+        assertEquals(4, guard.steps(run.generation()).size());
         assertFalse(Files.exists(root.resolve("mock")));
         try (var stage = Files.list(root.resolve(".staging"));
              var finalDir = Files.list(root.resolve("images/toons"))) {

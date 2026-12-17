@@ -95,7 +95,7 @@ public interface AiUsage {
         }
     }
 
-    /** 실제 전송 직전에 실행한다. 중복 이벤트 또는 비과금 경로라면 false를 반환한다. */
+    /** 실제 전송 직전에 실행한다. 실행 한도·순서 위반, 중복 이벤트, 비과금 경로는 false를 반환한다. */
     boolean begin(Attempt attempt, Mode mode, Source source, boolean cacheHit);
 
     void finish(Attempt attempt, Outcome outcome, Reading reading);
