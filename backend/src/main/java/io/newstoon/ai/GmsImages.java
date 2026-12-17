@@ -32,18 +32,15 @@ public final class GmsImages {
     private static final int RESPONSE_LIMIT = 18 * 1024 * 1024;
 
     private final AiSettings.Endpoint endpoint;
-    private final AiUsage usage;
-    private final Generation generation;
+    private final GenerationPolicy.Run run;
     private final ArticleRef article;
     private final String size;
     private final String quality;
     private int nextCut = 1;
 
-    GmsImages(AiSettings.Endpoint endpoint, AiUsage usage, Generation generation, ArticleRef article,
-              String size, String quality) {
-        this.endpoint = endpoint;
-        this.usage = usage;
-        this.generation = generation;
+    GmsImages(GenerationPolicy.Run run, ArticleRef article, String size, String quality) {
+        this.run = run;
+        this.endpoint = run.image().endpoint();
         this.article = article;
         this.size = size;
         this.quality = quality;
@@ -57,10 +54,8 @@ public final class GmsImages {
         nextCut = 0;
         var request = prepare(prompt, cut);
         var call = new Call(AiSettings.Purpose.IMAGE, endpoint.model(), cut, size, quality);
-        var attempt = Attempt.create(generation, article, call);
-        if (!usage.begin(attempt, GenerationPolicy.Mode.GMS, GenerationPolicy.Source.GMS, false)) {
-            throw new AiException(AiException.Reason.LIMIT_EXCEEDED, "중복된 이미지 전송입니다.");
-        }
+        var attempt = Attempt.create(run.generation(), article, call);
+        run.begin(attempt);
 
         var outcome = Outcome.REQUEST_FAILED;
         var reading = Reading.unknown();
@@ -82,7 +77,7 @@ public final class GmsImages {
         } catch (JacksonException | IllegalArgumentException e) {
             throw new PanelException(INVALID_RESPONSE, cut);
         } finally {
-            usage.finish(attempt, outcome, reading);
+            run.finish(attempt, outcome, reading);
         }
         nextCut = cut + 1;
         return panel;

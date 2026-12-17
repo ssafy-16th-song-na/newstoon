@@ -44,7 +44,7 @@ NEWSTOON_STORYBOARD_MAX_INPUT_TOKENS=16384
 NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
 ```
 
-- 이미지 모델과 허용 규격을 확인해 `NEWSTOON_IMAGE_MODEL`, `NEWSTOON_IMAGE_SIZES`, `NEWSTOON_IMAGE_QUALITIES`를 직접 지정한다. 크기와 품질은 각각 쉼표로 구분한다. 실행당 본편 4장, 요청당 1장이다. 동일 실행에서 각 컷을 한 번만 전송한다. 재시작 시 잔여 한도 관리는 #55에서 연결한다.
+- 이미지 모델과 허용 규격을 확인해 `NEWSTOON_IMAGE_MODEL`, `NEWSTOON_IMAGE_SIZES`, `NEWSTOON_IMAGE_QUALITIES`를 직접 지정한다. 크기와 품질은 각각 쉼표로 구분한다. 실행당 본편 4장, 요청당 1장이다. 동일 실행에서 각 컷을 한 번만 전송한다. 재시작할 때도 [이전 전송 기록](ai-usage.md#실행별-한도와-차단-사유)에서 완료·미확정 단계를 확인한다.
 - 승인된 환경의 서버에서만 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_IMAGE_API_KEY`를 주입하고 `NEWSTOON_GMS_ENABLED=true`로 변경한다. 관리자가 `GMS`를 선택한 요청에서만 실행을 열 수 있다. 인증과 관리자 실행 API는 #11·#17에서 연결한다.
 - 위 표의 경로는 모두 이 기본 주소 뒤에 붙인다. [텍스트 클라이언트](../backend/src/main/java/io/newstoon/ai/AiTextClient.java)가 `/chat/completions`와 `Authorization: Bearer <GMS 팀 키>`를 붙인다. 대본·이미지 주소가 하나라도 누락되거나 예시와 다르면 실행을 거부한다. 설정을 바꾼 뒤에는 서버를 다시 시작한다.
 - `MAX_TOKENS`는 GMS의 이 모델 예시를 재현한다. [Chat Completions 명세](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/)에서 권장하는 `max_completion_tokens`는 #52의 기본 옵션이다. 둘을 동시에 보내지 않는다. 인코딩은 요청 전 추정에만 쓰며 공급자의 청구량과 다를 수 있다.
@@ -57,7 +57,7 @@ NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
 `backend/`에서 아래 명령을 실행한다. 네트워크 전송 검증에는 임시 포트의 `127.0.0.1`과 가짜 키를 쓴다. 실제 모델이 답을 생성하거나 크레딧을 차감하지 않는다.
 
 ```powershell
-.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,StoryboardGeneratorTest" test
+.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,GmsRun*Test,Ai*Test,StoryboardGeneratorTest" test
 ```
 
 1. [StoryboardGeneratorTest](../backend/src/test/java/io/newstoon/storyboard/StoryboardGeneratorTest.java)에서 [온누리 정책 예시](comic-generation/examples/onnuri.json)와 [Global Voices 영문 사례의 한국어 대본](../backend/src/test/resources/storyboard/global-voices.json)을 각각 일반 경로와 GMS 경로로 실행한다. 전송 방식, 전체 경로, Bearer, 모델 ID, JSON 옵션, 출력 한도와 4컷을 검사한다. 한국어 할인 한도와 조기 종료 조건, 영어 근거와 한국어 자막, 원저자 연결을 확인했다.

@@ -12,10 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 class AiUsageRecorder implements AiUsage {
     private final AiUsageMapper mapper;
     private final AiPricing pricing;
+    private final GmsRunGuard guard;
 
-    AiUsageRecorder(AiUsageMapper mapper, AiPricing pricing) {
+    AiUsageRecorder(AiUsageMapper mapper, AiPricing pricing, GmsRunGuard guard) {
         this.mapper = mapper;
         this.pricing = pricing;
+        this.guard = guard;
     }
 
     @Override
@@ -23,7 +25,14 @@ class AiUsageRecorder implements AiUsage {
         if (mode != Mode.GMS || source != Source.GMS || cacheHit) {
             return false;
         }
-        var price = pricing.rate(attempt.call());
+        var call = attempt.call();
+        if (call.purpose() == AiSettings.Purpose.STORYBOARD || call.purpose() == AiSettings.Purpose.IMAGE) {
+            guard.lockForDispatch();
+            if (guard.check(attempt.generation(), attempt.article(), call) != GmsRunGuard.Decision.ALLOWED) {
+                return false;
+            }
+        }
+        var price = pricing.rate(call);
         try {
             return mapper.insert(attempt, attempt.operationId(), price) == 1;
         } catch (DuplicateKeyException duplicate) {

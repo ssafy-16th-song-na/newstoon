@@ -40,4 +40,5 @@ spring:
     activate:
       on-profile: local
   datasource:
-    url: jdbc:h2:file:${NEWSTOON_DB_PATH:./data/newstoon}
+    # GMS 전송 전 커밋한 PENDING 기록이 프로세스 종료로 사라지지 않게 한다.
+    url: jdbc:h2:file:${NEWSTOON_DB_PATH:./data/newstoon};WRITE_DELAY=0

@@ -52,7 +52,7 @@ Vue 화면은 기존 로컬 데이터를 사용합니다. `frontend/`에서 `pnp
 
 - [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블과 뉴스툰의 생성 출처·대본 열을 추가합니다. 기존 행의 출처는 확인되지 않은 채로 유지합니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
 - [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
-- `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [재시작 테스트](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)만 임시 디렉터리의 H2 파일을 닫고 다시 열어 국내외 기사, 뉴스툰, 네 컷, 회원 정보를 대조합니다.
+- `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [데이터 복원](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)과 [GMS 중단 복구](backend/src/test/java/io/newstoon/ai/GmsRunRecoveryTest.java) 테스트는 임시 디렉터리에서 파일 DB를 닫고 다시 엽니다.
 
 ### 사전 제작 뉴스툰 등록
 
@@ -127,7 +127,7 @@ var original = document.evidenceFor(cut);
 | `PREGENERATED` | 사전 제작물의 등록 출처입니다. 실행 모드로 받지 않습니다. |
 | `LOCAL` | 로컬 모델이 준비될 때까지 `UNSUPPORTED_MODE`로 거절합니다. |
 
-관리자 실행 API(#17)는 인증(#11)을 마친 요청 스레드에서 `policy.start(requestedMode)`를 호출합니다. GMS는 Spring Security의 `ROLE_ADMIN`을 확인합니다. 권한·주소·키는 요청 본문에서 받지 않습니다. 발급된 `Run`은 배치(#9)의 대본과 이미지(#8) 단계에서 함께 사용하세요. 키를 포함한 설정 객체를 응답, 로그, JobParameters에 넣지 마세요. 일반 피드·문답·색인·스타일 요청에는 GMS 실행을 연결하지 않습니다.
+관리자 실행 API(#17)는 인증(#11)을 마친 요청 스레드에서 `policy.start(requestedMode, new AiUsage.Generation(requestId, executionId))`를 호출합니다. 재시작할 때는 서버에 보관한 원래 생성 요청 UUID를 유지하세요. GMS는 Spring Security의 `ROLE_ADMIN`을 확인합니다. 권한·주소·키는 요청 본문에서 받지 않습니다. 발급된 `Run`은 배치(#9)의 대본과 이미지(#8) 단계에서 함께 사용하세요. 키를 포함한 설정 객체를 응답, 로그, JobParameters에 넣지 마세요. 일반 피드·문답·색인·스타일 요청에는 GMS 실행을 연결하지 않습니다.
 
 ### AI 용도별 설정과 요청 한도
 
@@ -143,7 +143,7 @@ var original = document.evidenceFor(cut);
 - 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`(기본 60초)입니다. GMS 실행에서는 대본과 이미지 모두 [호환표](docs/gms-compatibility.md)의 GMS 기본 주소를 명시해야 합니다. 다른 공급자나 임의의 주소는 거절합니다.
 - 대본·문답은 `MAX_INPUT_TOKENS`, `MAX_OUTPUT_TOKENS`를 지정할 수 있습니다. [출력 옵션](https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html)은 모델에 맞춰 `OUTPUT_PARAMETER`에 `MAX_COMPLETION_TOKENS`(기본) 또는 `MAX_TOKENS` 중 하나를 지정합니다. [SSAFY GMS 호환표와 검증 절차](docs/gms-compatibility.md)에서 모델별 경로, 토큰 단가, 대본 설정 예시와 실호출 전에 확인할 항목을 볼 수 있습니다.
 - [입력량 계산](backend/src/main/java/io/newstoon/ai/TokenBudget.java)은 [텍스트 대화 추정 방식](https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken/)에 따라 역할과 메시지 구분자까지 포함합니다. 대본의 지시문·스키마·기사와 문답의 이전 대화 모두 검사합니다. `CONTEXT_WINDOW` 및 라이브러리가 아는 모델 문맥 한도에서 출력 예약량을 뺀 값과 입력 상한 중 작은 값을 사용합니다. 임베딩은 출력 예약 없이 문단별로 검사합니다.
-- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. [호출별 사용량과 기사별 예상 비용](docs/ai-usage.md)은 전송 시도의 단가로 계산합니다. 재기동을 포함한 실행별 한도 관리는 #55에서 진행합니다.
+- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. [호출별 사용량과 기사별 예상 비용](docs/ai-usage.md)은 전송 시도의 단가로 계산합니다. [실행별 한도와 차단 사유](docs/ai-usage.md#실행별-한도와-차단-사유)는 같은 H2 파일에 저장된 전송 기록을 기준으로 확인합니다.
 
 기본 개발·CI에는 별도 설정이 필요 없습니다. 시연을 준비할 때 다음 한도와 [대본·이미지 설정](docs/gms-compatibility.md)을 갖추고, 승인된 시연 동안만 서버에서 `NEWSTOON_GMS_ENABLED=true`로 변경하세요.
 
@@ -152,6 +152,8 @@ NEWSTOON_GMS_ENABLED=false
 NEWSTOON_GMS_MAX_ARTICLES=1
 NEWSTOON_GMS_MAX_IMAGES=4
 ```
+
+한 실행에서는 기사 한 건의 대본 1회와 본편 1~4번을 각각 한 번씩 전송할 수 있습니다. 호출 횟수만으로 청구액을 보장할 수 없습니다. 별도 금액 상한이 필요한 경우 `NEWSTOON_GMS_CREDIT_CAP`에 값을 설정하세요. 현재는 팀 잔액과 최대 차감액을 검증할 수 없어 상한이 설정된 실행을 첫 호출 전에 `CREDIT_UNVERIFIED`로 차단합니다.
 
 권한 누락은 `ADMIN_REQUIRED`, 서버 비허용은 `GMS_DISABLED`, 실행 한도 누락·오류는 `INVALID_RUN_LIMIT`입니다. 모의 실행의 외부 호출은 `MODE_MISMATCH`, 같은 실행의 대본 재전송은 `LIMIT_EXCEEDED`로 거절합니다.
 

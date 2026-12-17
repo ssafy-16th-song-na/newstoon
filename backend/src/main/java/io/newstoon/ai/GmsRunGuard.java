@@ -1,0 +1,72 @@
+package io.newstoon.ai;
+
+import io.newstoon.ai.AiSettings.Purpose;
+import io.newstoon.ai.AiUsage.*;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
+import java.util.Objects;
+
+import static io.newstoon.ai.AiSettings.Purpose.*;
+import static io.newstoon.ai.GmsRunGuard.Decision.*;
+
+/** 관리자 시연 전용. 조회 결과만으로는 전송할 수 없고 AiUsage.begin의 커밋이 필요하다. */
+@Mapper
+public interface GmsRunGuard {
+    enum Decision {
+        ALLOWED, EXECUTION_CONFLICT, ARTICLE_MISMATCH, REVIEW_REQUIRED, INVALID_RESPONSE,
+        ALREADY_SENT, OUT_OF_ORDER
+    }
+
+    record Step(String generationRequestId, Long batchExecutionId, String sourceProvider, String sourceArticleKey,
+                String sourceRevision, Purpose purpose, Integer cutNo, Outcome outcome) { }
+
+    // 첫 요청은 ai_usage에 잠글 행이 없다. 짧은 조회·삽입 구간만 직렬화하고 HTTP 전에 해제한다.
+    @Select("SELECT id FROM gms_dispatch_lock WHERE id = 1 FOR UPDATE")
+    int lockForDispatch();
+
+    @Select("""
+            SELECT generation_request_id, batch_execution_id, source_provider, source_article_key,
+                   source_revision, purpose, cut_no, outcome
+            FROM ai_usage
+            WHERE provider = 'GMS' AND purpose IN ('STORYBOARD', 'IMAGE')
+              AND (generation_request_id = #{requestId} OR batch_execution_id = #{batchExecutionId})
+            ORDER BY COALESCE(cut_no, 0)
+            """)
+    List<Step> steps(Generation generation);
+
+    default Decision check(Generation generation, ArticleRef article, Call call) {
+        if (call.purpose() != STORYBOARD && call.purpose() != IMAGE) {
+            return OUT_OF_ORDER;
+        }
+        var history = steps(generation);
+        int next = 0; // 대본 0, 본편 1~4
+        for (var step : history) {
+            if (!generation.requestId().equals(step.generationRequestId())) {
+                return EXECUTION_CONFLICT;
+            }
+            if (!step.sourceProvider().equals(article.sourceProvider())
+                    || !step.sourceArticleKey().equals(article.sourceArticleKey())
+                    || !Objects.equals(step.sourceRevision(), article.sourceRevision())) {
+                return ARTICLE_MISMATCH;
+            }
+            if (step.outcome() == Outcome.PENDING || step.outcome() == Outcome.REQUEST_FAILED) {
+                return REVIEW_REQUIRED;
+            }
+            if (step.outcome() == Outcome.INVALID_RESPONSE) {
+                return INVALID_RESPONSE;
+            }
+            if (step.purpose() != (next == 0 ? STORYBOARD : IMAGE)
+                    || !Objects.equals(step.cutNo(), next == 0 ? null : next)) {
+                return OUT_OF_ORDER;
+            }
+            next++;
+        }
+        int requested = call.purpose() == STORYBOARD ? 0 : call.cutNo();
+        if (requested < next) {
+            return ALREADY_SENT;
+        }
+        return requested == next ? ALLOWED : OUT_OF_ORDER;
+    }
+}

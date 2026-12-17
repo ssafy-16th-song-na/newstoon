@@ -176,6 +176,14 @@ class AiUsageTest {
         var error = assertThrows(StoryboardException.class, () -> generator.generate(run,
                 new ArticleDecision.NewArticle(article), "EDITORIAL", CAST));
         assertEquals(StoryboardException.Reason.REQUEST_FAILED, error.reason());
+        release.countDown();
+        var restored = openRun(run.generation(), false);
+        var blocked = assertThrows(AiException.class, () -> generator.generate(restored,
+                new ArticleDecision.NewArticle(article), "EDITORIAL", CAST));
+        assertEquals(AiException.Reason.LIMIT_EXCEEDED, blocked.reason());
+        var ref = new ArticleRef(article.sourceProvider(), article.sourceArticleKey(), article.sourceRevision(), null);
+        assertEquals(GmsRunGuard.Decision.REVIEW_REQUIRED, app.getBean(GmsRunGuard.class)
+                .check(run.generation(), ref, Call.storyboard(MODEL)));
         var row = onlyRow();
         assertEquals(1, calls.get());
         assertEquals("REQUEST_FAILED", row.get("outcome"));
@@ -208,10 +216,14 @@ class AiUsageTest {
             }
         });
         server.start();
+        return openRun(new Generation(Generation.create().requestId(), 27L), delay);
+    }
+
+    private GenerationPolicy.Run openRun(Generation generation, boolean delay) {
         String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
         return GenerationTestSupport.start(url, Map.of("MODEL", MODEL, "BASE_URL", url,
                 "API_KEY", "sample-only", "TIMEOUT_SECONDS", delay ? "1" : "10"),
-                recorder, new Generation(Generation.create().requestId(), 27L));
+                recorder, generation);
     }
 
     private Map<String, Object> onlyRow() {

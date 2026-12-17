@@ -5,11 +5,30 @@
 ## 기록 시점
 
 1. 기사·프리셋·인증·설정·입력 한도를 검증한다. 제외된 기사, 입력 초과, 모의 실행, 로컬 처리, 사전 제작물과 캐시 적중은 GMS 사용량에 넣지 않는다.
-2. 전송 직전 `AiUsage.begin`이 [ai_usage](../backend/src/main/resources/db/schema-h2.sql)에 `PENDING` 한 행과 해당 시점의 단가를 남긴다. 중복된 시도는 거절한다. 기록을 시작할 수 없으면 전송을 중단한다.
+2. 전송 직전 `AiUsage.begin`이 [ai_usage](../backend/src/main/resources/db/schema-h2.sql)에 `PENDING` 한 행과 해당 시점의 단가를 남긴다. 이전 단계가 성공해야 다음 단계를 허용한다. 기록을 시작할 수 없으면 전송을 중단한다.
 3. Spring AI의 `chatResponse()`에서 응답 모델, 입력·출력·합계 토큰 수와 대본을 읽는다. 대본 검증을 통과하면 `SUCCESS`, JSON·규격 검증 실패는 `INVALID_RESPONSE`로 확정한다. 두 경우 모두 응답에서 얻은 사용량을 유지한다.
 4. 통신 실패와 타임아웃은 `REQUEST_FAILED`로 남긴다. 공급자 수신 여부가 불명확할 수 있다. 중단으로 결과가 없는 `PENDING`도 마찬가지다. 두 상태 모두 자동 재전송하지 않는다.
 
 시작과 결과 확정은 각각 `REQUIRES_NEW`로 커밋한다. 기사 저장이 취소돼도 사용량은 남는다. 자격 증명, 프롬프트, 기사 본문, 질의, 응답 원문과 예외 메시지는 테이블에 저장하지 않는다.
+
+## 실행별 한도와 차단 사유
+
+서버가 허용한 관리자 시연에서 적격 기사 한 건의 대본을 한 번, 본편 1~4번을 각각 한 장씩 순서대로 전송한다. 표지와 마무리는 생성하지 않는다. 호출 직전에 서버 허용과 한도를 다시 확인하고, 모의 실행과 사전 등록에서는 이 경로를 사용하지 않는다.
+
+- [실행 한도 검사](../backend/src/main/java/io/newstoon/ai/GmsRunGuard.java)는 생성 요청 UUID 또는 배치 실행 ID가 같은 대본·본편 기록을 조회한다. 공급원, 기사 키, 정정 차수가 모두 일치해야 한다. 기존 DB의 전송 기록도 포함한다.
+- 첫 전송은 잠글 사용량 행이 없어 H2의 `gms_dispatch_lock` 한 행을 사용한다. 로컬 시연에서 한도 검사와 `PENDING` 삽입만 직렬화한다. 커밋 후 잠금을 해제하고 HTTP 요청을 보낸다. [로컬 파일 DB](../backend/src/main/resources/application.yml)는 `WRITE_DELAY=0`으로 커밋 시점에 기록한다.
+- `guard.steps(generation)`에서 단계별 결과를, `guard.check(generation, article, call)`에서 해당 요청의 차단 사유를 읽는다. 조회는 전송권을 부여하지 않는다. 실제 전송은 `AiUsage.begin`의 커밋이 성공한 경우에만 가능하다.
+
+| 판정 | 처리 |
+| --- | --- |
+| `ALLOWED` | 현재 기록상 다음 순서다. 전송 직전에 다시 검사한다. |
+| `EXECUTION_CONFLICT` | 같은 배치에 다른 생성 요청이 있다. 원래 요청 ID를 확인한다. |
+| `ARTICLE_MISMATCH` | 다른 기사 또는 정정 차수다. 같은 실행에서 변경할 수 없다. |
+| `ALREADY_SENT` · `OUT_OF_ORDER` | 이미 전송했거나 순서가 맞지 않는다. |
+| `REVIEW_REQUIRED` | 전송 중이거나 중단된 `PENDING`, 통신 실패인 `REQUEST_FAILED`가 있다. 공급자 수신 여부를 확인할 때까지 자동 전송을 중지한다. |
+| `INVALID_RESPONSE` | 응답 검증이 실패했다. 유료 재시도 없이 중단하고 기존 공개본을 유지한다. |
+
+`NEWSTOON_GMS_CREDIT_CAP`이 비어 있으면 호출 수만 제한한다. 금액 상한에 값이 있으면 단가 누락은 물론 토큰 단가가 있어도 팀 잔액과 최대 차감액을 확인할 수 없어 `CREDIT_UNVERIFIED`로 중단한다. 장수로 비용을 추산하지 않는다.
 
 ## 배치 및 이미지 연동
 
@@ -22,7 +41,7 @@
 | `source_provider`, `source_article_key`, `source_revision` | 기사 저장 전에도 원문과 정정 차수를 구분한다. Global Voices는 차수가 없을 수 있다. |
 
 - #9·#17에서 `policy.start(mode, new AiUsage.Generation(requestId, executionId))`로 연다. 정정은 대본 요청 시 기존 기사 ID를 연결한다. 신규 기사는 게시 트랜잭션에서 `mapper.linkArticle(requestId, articleId)`를 호출한다. 공급원·키·차수가 일치할 때만 연결하며, 게시에 실패하면 연결도 취소된다.
-- #8에서는 [공통 규격](../backend/src/main/java/io/newstoon/ai/AiUsage.java)의 `Call(IMAGE, model, cutNo, size, quality)`와 `Attempt.create(run.generation(), article, call)`을 쓴다. 전송 시점에 `begin`이 참일 때만 한 번 호출한다. `finish`에는 같은 시도와 응답 사용량, 확인된 이미지 장수를 전달한다. 한도 초과와 재시작 중복 전송 차단은 #55에서 처리한다.
+- #8에서는 [공통 규격](../backend/src/main/java/io/newstoon/ai/AiUsage.java)의 `Call(IMAGE, model, cutNo, size, quality)`와 `Attempt.create(run.generation(), article, call)`을 쓴다. 전송 시점에 `begin`이 참일 때만 한 번 호출한다. `finish`에는 같은 시도와 응답 사용량, 확인된 이미지 장수를 전달한다. 관리자 확인과 명시적 재실행, 완료한 결과의 재사용은 #17에서 연결한다.
 - 문답·임베딩은 기록 형식과 단가 계산만 공유한다. 일반 사용자 요청에 GMS 호출을 연결하지 않는다.
 
 ## 금액을 읽는 방법
@@ -35,10 +54,10 @@
 
 ## 로컬 검증
 
-`backend/`에서 실행한다. H2 메모리 DB와 루프백 서버만 사용한다. 이미지와 재시도는 합성 기록으로 검증한다.
+`backend/`에서 실행한다. H2와 루프백 서버만 사용한다. 동시 요청과 타임아웃은 모의 서버에서, 중단 복구는 임시 H2 파일에서 검사한다. 과거 재시도 집계는 합성 기록을 사용한다.
 
 ```powershell
-.\mvnw.cmd -B -ntp "-Dtest=AiUsage*Test,AiPricingTest,AiTextClientTest" test
+.\mvnw.cmd -B -ntp "-Dtest=GmsRun*Test,AiUsage*Test,AiPricingTest,AiTextClientTest,PanelGenerationTest,GenerationPolicyTest" test
 ```
 
-예시 단가에서 대본 입력 17토큰과 출력 9토큰은 0.212 Credit이다. 이미지 한 장당 입력 3토큰과 출력 5토큰을 가정하면 네 장과 대본 한 건의 소계는 7.172 Credit이다. 실패한 네 번째 컷을 한 번 더 요청하면 재실행에 1.74 Credit이 별도로 기록된다. 이 수치는 합성 입력으로 계산한 검증용 예시다.
+예시 단가에서 대본 입력 17토큰과 출력 9토큰은 0.212 Credit이다. 이미지 한 장당 입력 3토큰과 출력 5토큰을 가정하면 네 장과 대본 한 건의 소계는 7.172 Credit이다. 과거 기록에 네 번째 컷의 추가 시도가 있으면 해당 재실행에 1.74 Credit이 별도로 집계된다. 이 수치는 합성 입력으로 계산한 검증용 예시다.

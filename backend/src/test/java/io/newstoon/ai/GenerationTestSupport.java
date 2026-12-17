@@ -29,13 +29,13 @@ public final class GenerationTestSupport {
         public void finish(Attempt attempt, Outcome outcome, Reading reading) { }
     };
 
-    static ConfigurableApplicationContext testApplication() {
+    static ConfigurableApplicationContext testApplication(String... args) {
         var env = new StandardEnvironment();
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         return new SpringApplicationBuilder(NewsToonApplication.class)
                 .environment(env).web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF)
-                .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/").run();
+                .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/").run(args);
     }
 
     static Map<String, Object> options(String url) {

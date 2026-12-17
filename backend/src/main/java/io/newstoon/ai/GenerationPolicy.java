@@ -67,12 +67,13 @@ public final class GenerationPolicy {
         if (image.maxImages() != 1) {
             throw new AiException(INVALID_RUN_LIMIT, "이미지는 요청당 한 장씩 생성해야 합니다.");
         }
-        return new Run(client.prepare(STORYBOARD, text), image, usage, Objects.requireNonNull(generation));
+        return new Run(client.prepare(STORYBOARD, text), image, settings, usage, Objects.requireNonNull(generation));
     }
 
     public static final class Run {
         private final AiTextClient.Request storyboard;
         private final AiSettings.Image image;
+        private final AiSettings settings;
         private final AiUsage usage;
         private final AiUsage.Generation generation;
         private record Approved(AiUsage.ArticleRef article, Object storyboard) { }
@@ -81,15 +82,16 @@ public final class GenerationPolicy {
         private boolean imagesClaimed;
 
         private Run(AiTextClient.Request storyboard, AiSettings.Image image,
-                    AiUsage usage, AiUsage.Generation generation) {
+                    AiSettings settings, AiUsage usage, AiUsage.Generation generation) {
             this.storyboard = storyboard;
             this.image = image;
+            this.settings = settings;
             this.usage = usage;
             this.generation = generation;
         }
 
         public static Run mock() {
-            return new Run(null, null, null, null);
+            return new Run(null, null, null, null, null);
         }
 
         public Mode mode() {
@@ -117,14 +119,10 @@ public final class GenerationPolicy {
             var attempt = AiUsage.Attempt.create(generation, article, AiUsage.Call.storyboard(storyboard.model()));
             ChatResponse response;
             try {
-                response = storyboard.call(messages, () -> {
-                    if (!usage.begin(attempt, mode(), Source.GMS, false)) {
-                        throw new AiException(LIMIT_EXCEEDED, "중복된 대본 전송입니다.");
-                    }
-                });
+                response = storyboard.call(messages, () -> begin(attempt));
             } catch (AiException e) {
                 if (e.reason() == REQUEST_FAILED) {
-                    usage.finish(attempt, AiUsage.Outcome.REQUEST_FAILED, AiUsage.Reading.unknown());
+                    finish(attempt, AiUsage.Outcome.REQUEST_FAILED, AiUsage.Reading.unknown());
                 }
                 throw e;
             }
@@ -138,13 +136,25 @@ public final class GenerationPolicy {
                 document = Objects.requireNonNull(validate.apply(output == null ? null : output.getText()));
                 outcome = AiUsage.Outcome.SUCCESS;
             } finally {
-                usage.finish(attempt, outcome, reading);
+                finish(attempt, outcome, reading);
             }
             approved = new Approved(article, document);
             return document;
         }
 
-        // 동일 실행의 검증된 대본에 대해서만 한 번 개방한다. 재시작 간 한도 처리는 #55가 담당한다.
+        // 실행 개시 후 서버 허용이 철회된 경우도 다음 요청부터 차단한다.
+        void begin(AiUsage.Attempt attempt) {
+            settings.checkGmsAccess();
+            if (!usage.begin(attempt, mode(), Source.GMS, false)) {
+                throw new AiException(LIMIT_EXCEEDED, "이미 전송했거나 이전 단계 확인이 필요한 요청입니다.");
+            }
+        }
+
+        void finish(AiUsage.Attempt attempt, AiUsage.Outcome outcome, AiUsage.Reading reading) {
+            usage.finish(attempt, outcome, reading);
+        }
+
+        // 동일 실행의 검증된 대본에 대해서만 한 번 개방한다.
         public synchronized GmsImages claimImages(Object document, String size, String quality) {
             requireGms();
             var result = approved;
@@ -156,7 +166,7 @@ public final class GenerationPolicy {
                 throw new AiException(LIMIT_EXCEEDED, "같은 실행에서 본편 생성을 다시 요청할 수 없습니다.");
             }
             imagesClaimed = true;
-            return new GmsImages(image.endpoint(), usage, generation, result.article(), size, quality);
+            return new GmsImages(this, result.article(), size, quality);
         }
 
         AiSettings.Image image() {
