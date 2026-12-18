@@ -52,7 +52,7 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 토큰은 30분간 유효합니다. 로컬 서버를 다시 시작하면 새로 로그인하세요. 공개 피드·상세, 이미지와 공지는 비회원도 조회할 수 있습니다. Vue의 기존 Express 로그인 화면을 연결하는 작업은 #15에서 진행합니다.
 
-관리자는 [회원 관리 API](docs/api/admin-members.md)에서 닉네임과 이메일을 검색하고 권한·상태별로 회원을 조회할 수 있습니다. 일반 회원을 정지하면 다음 인증 요청부터 기존 토큰을 거절합니다. 정지 해제 후에는 새로 로그인해야 합니다.
+[관리자 회원 관리](http://127.0.0.1:3000/admin/members)에서 닉네임이나 이메일로 검색하고 권한과 이용 상태를 필터링합니다. 일반 회원을 정지하면 다음 인증 요청부터 기존 토큰을 거절합니다. 정지 해제 후에는 새로 로그인해야 합니다. [API와 화면 확인 절차](docs/api/admin-members.md)를 참고하세요.
 
 ### 공지 관리와 홈 조회
 
@@ -248,7 +248,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기

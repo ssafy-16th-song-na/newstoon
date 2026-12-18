@@ -60,4 +60,5 @@ frontend_build:
     - pnpm install --frozen-lockfile --store-dir "$CI_PROJECT_DIR/.pnpm-store"
     - pnpm test:feed
     - pnpm test:batch
+    - pnpm test:members
     - pnpm build
