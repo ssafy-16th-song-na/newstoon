@@ -18,10 +18,10 @@
 
 | 영역 | 구성 |
 | --- | --- |
-| 백엔드 | Java 21, Spring Boot 4.1.3, Maven Wrapper 3.9.16 |
+| 백엔드 | Java 21, Spring Boot 4.1.3, Spring Security(JWT), Maven Wrapper 3.9.16 |
 | 수집·데이터 기반 | Spring Batch 6.0.6(JDBC), MyBatis 4.1.0, 로컬 H2, Spring AI 2.0.1 |
 | 프론트엔드 | Vue 3.5, Vite 8, JavaScript, Node.js 24, pnpm 11 |
-| 기능 구현에 사용할 구성 | MySQL, Spring Security(JWT), Axios, Vue Router, Pinia |
+| 기능 구현에 사용할 구성 | MySQL, Axios, Vue Router, Pinia |
 
 Spring AI 2.0.x가 지원하는 Spring Boot 4.1 계열을 사용합니다. Spring Batch 버전은 Spring Boot가 관리합니다.
 
@@ -45,6 +45,12 @@ pnpm dev
 [사전 제작 자료를 등록](docs/seed-import.md)한 뒤 Spring Boot를 실행하면 [피드 목록](http://127.0.0.1:8080/api/toons)과 `GET /api/toons/{toonId}`에서 국내외 뉴스툰을 조회할 수 있습니다. 등록한 공개본이 없으면 빈 목록이 반환됩니다. [필터와 상세 응답 확인 방법](docs/api/README.md)을 참고하세요.
 
 Vue 화면은 기존 로컬 데이터를 사용합니다. `frontend/`에서 `pnpm dev:feed`로 실행한 3000번 포트의 `/api/toons`는 프론트엔드 개발용 모의 응답입니다.
+
+### 회원 인증과 관리자 권한
+
+Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/login`으로 JWT를 받습니다. `GET /api/auth/me`로 내 정보를 확인하고 `GET /api/admin/verify`로 관리자 권한을 확인합니다. [요청·응답과 로컬 확인 방법](docs/api/auth.md)에 오류 코드와 프론트엔드 연동 절차를 정리했습니다.
+
+토큰은 30분간 유효합니다. 로컬 서버를 다시 시작하면 새로 로그인하세요. 공개 피드·상세와 이미지는 비회원도 조회할 수 있습니다. Vue의 기존 Express 로그인 화면을 연결하는 작업은 #15에서 진행합니다.
 
 ### 로컬 DB와 테스트
 

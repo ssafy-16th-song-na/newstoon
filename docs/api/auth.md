@@ -1,0 +1,69 @@
+# 회원 인증 API
+
+Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST 본문은 UTF-8 JSON을 사용한다. [인증 컨트롤러](../../backend/src/main/java/io/newstoon/auth/AuthController.java)와 [통합 테스트](../../backend/src/test/java/io/newstoon/auth/AuthApiTest.java)에서 같은 경로를 확인할 수 있다.
+
+| 요청 | 입력 | 성공 응답 |
+| --- | --- | --- |
+| `POST /api/auth/signup` | `email`, `nickname`, `password` | 201, 회원 정보. 가입 후 로그인한다. |
+| `POST /api/auth/login` | `email`, `password` | 200, 아래 로그인 응답 |
+| `GET /api/auth/me` | Bearer 토큰 | 200, 현재 회원 정보 |
+| `GET /api/admin/verify` | 관리자 Bearer 토큰 | 200, `authenticated`가 true이고 `adminEmail`에 관리자 이메일이 담긴다. |
+
+```json
+{
+  "accessToken": "<발급된 JWT>",
+  "tokenType": "Bearer",
+  "expiresIn": 1800,
+  "user": {
+    "userId": "1",
+    "email": "reader@example.org",
+    "nickname": "독자",
+    "role": "USER",
+    "preferredStyleKey": null
+  }
+}
+```
+
+- 가입과 내 정보 조회는 예시의 `user` 객체만 반환한다. `userId`는 문자열이다.
+- 이메일은 앞뒤 공백을 제거하고 소문자로 저장한다. 전체 254자, @ 앞 64자 이내로 입력한다. 닉네임은 앞뒤 공백을 뺀 2~20자다.
+- 비밀번호는 앞뒤 공백을 제외하고 8자 이상이어야 한다. BCrypt에 넘기는 원본은 공백을 포함해 UTF-8 72바이트 이하여야 한다. 로그인도 가입과 같은 원본을 전송한다.
+- 공개 가입의 권한은 `USER`다. 요청에 `role`을 넣으면 거절한다. 별도 관리자 가입 경로나 공통 초기 비밀번호는 없다.
+
+## 로컬에서 확인하기
+
+[실행 방법](../../README.md#로컬-실행)에 따라 서버를 켠 뒤 다른 PowerShell 창에서 실행한다. 임의의 테스트 계정 한 건이 현재 DB에 남는다. 다음 명령은 토큰과 암호를 출력하지 않는다.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api'
+$email = "reader-$([guid]::NewGuid().ToString('N'))@example.org"
+$password = [guid]::NewGuid().ToString('N')
+$body = @{ email = $email; password = $password; nickname = '시연독자' } | ConvertTo-Json
+$login = @{ email = $email; password = $password } | ConvertTo-Json
+$null = Invoke-RestMethod -Method Post -Uri "$api/auth/signup" -Body $body -ContentType 'application/json; charset=utf-8'
+$session = Invoke-RestMethod -Method Post -Uri "$api/auth/login" -Body $login -ContentType 'application/json; charset=utf-8'
+$headers = @{ Authorization = "Bearer $($session.accessToken)" }
+Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
+```
+
+일반 회원의 토큰으로 `GET /api/admin/verify`를 호출하면 403이 반환된다. 관리자 성공 경로와 권한 회수까지 확인하려면 `backend/`에서 `.\mvnw.cmd -B -ntp "-Dtest=AuthApiTest" test`를 실행한다. 테스트는 임시 H2에서만 권한을 바꾼다.
+
+로컬 시연 관리자가 필요한 경우 본인이 가입한 시연 계정의 ID와 이메일을 먼저 확인한다. 서버를 종료하고 같은 H2 파일을 DB 도구로 열어 해당 행의 `users.role`만 `ADMIN`으로 바꾼다. 변경한 행이 한 건인지 확인한 뒤 DB 도구의 연결을 닫고 서버를 다시 시작해 로그인한다.
+
+## 프론트엔드 연동과 만료 처리
+
+1. #15에서 Vue 개발 서버에 위 경로를 Spring Boot로 전달하는 프록시를 연결한다. 기존 Express의 독자·관리자 세션과 구분한다. 회원과 관리자는 동일한 로그인 API를 사용한다.
+2. 보호 요청에만 `Authorization: Bearer <accessToken>`을 보낸다. 가입·로그인, 공개 피드·상세와 본편 이미지는 토큰 없이 요청한다. 로그아웃 시 클라이언트에서 토큰을 지운다.
+3. 인증 오류가 발생하면 `code`를 기준으로 처리한다. 예를 들어 중복 가입은 `{"code":"DUPLICATE_EMAIL","message":"이미 가입된 이메일입니다.","field":"email"}`로 반환된다. 특정 입력 항목과 무관한 경우 `field`는 null이다.
+
+| 상태 | 코드 | 처리 |
+| --- | --- | --- |
+| 400 | `INVALID_PARAMETER` | 입력 항목 또는 JSON 본문을 확인한다. |
+| 409 | `DUPLICATE_EMAIL` | 이메일을 변경하거나 로그인을 안내한다. |
+| 401 | `INVALID_CREDENTIALS` | 로그인 입력을 다시 확인한다. 미가입과 암호 불일치는 같은 응답이다. |
+| 401 | `AUTH_REQUIRED` | 로그인 화면을 연다. |
+| 401 | `TOKEN_EXPIRED`, `INVALID_TOKEN` | 저장한 토큰을 지우고 다시 로그인한다. |
+| 403 | `ACCESS_DENIED` | 현재 권한으로 이용할 수 없다고 안내한다. |
+
+[Spring Security 설정](../../backend/src/main/java/io/newstoon/auth/SecurityConfig.java)은 세션 쿠키를 사용하지 않는다. `/api/admin/**`와 `/api/batch/**`는 관리자에게만 허용한다. 배치 API 구현은 #16·#17에서 진행한다.
+
+[JWT 발급과 검증](../../backend/src/main/java/io/newstoon/auth/AccessTokens.java)은 단일 로컬 서버를 기준으로 한다. 시작할 때마다 서명 키를 새로 만들고 토큰은 30분 후 만료된다. 각 인증 요청에서 계정과 현재 권한을 다시 확인한다. 서버가 재시작됐거나 계정이 삭제됐거나 발급 당시 권한과 달라지면 기존 토큰을 거절한다. 별도 갱신 토큰이나 서버 측 로그아웃 목록은 없다.

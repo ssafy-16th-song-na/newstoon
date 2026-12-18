@@ -1,0 +1,112 @@
+package io.newstoon.auth;
+
+import io.newstoon.persistence.UserMapper.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+@RestController
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+final class AuthController {
+    private static final Pattern EMAIL = Pattern.compile(
+            "[a-z0-9_+%'-]+(?:\\.[a-z0-9_+%'-]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+                    + "(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+");
+    private final AuthService auth;
+
+    AuthController(AuthService auth) {
+        this.auth = auth;
+    }
+
+    @PostMapping("/api/auth/signup")
+    ResponseEntity<?> signup(@RequestBody JsonNode body) {
+        String email = email(body);
+        String password = text(body, "password");
+        String nickname = text(body, "nickname").strip();
+        if (body.has("role")) {
+            return invalid("role", "가입할 때 권한을 지정할 수 없습니다.");
+        }
+        if (!validEmail(email)) {
+            return invalid("email", "이메일 주소를 확인해 주세요.");
+        }
+        String trimmed = password.strip();
+        if (!validPassword(password) || trimmed.codePointCount(0, trimmed.length()) < 8) {
+            return invalid("password", "비밀번호는 8자 이상, UTF-8 기준 72바이트 이하로 입력해 주세요.");
+        }
+        int length = nickname.codePointCount(0, nickname.length());
+        if (length < 2 || length > 20 || !StandardCharsets.UTF_8.newEncoder().canEncode(nickname)
+                || nickname.codePoints().anyMatch(Character::isISOControl)) {
+            return invalid("nickname", "닉네임은 2~20자로 입력해 주세요.");
+        }
+        return ResponseEntity.status(201).body(auth.signup(email, password, nickname));
+    }
+
+    @PostMapping("/api/auth/login")
+    ResponseEntity<?> login(@RequestBody JsonNode body) {
+        String email = email(body);
+        String password = text(body, "password");
+        if (!validEmail(email)) {
+            return invalid("email", "이메일 주소를 확인해 주세요.");
+        }
+        if (!validPassword(password)) {
+            return invalid("password", "비밀번호를 확인해 주세요.");
+        }
+        var login = auth.login(email, password);
+        if (login.isEmpty()) {
+            return ResponseEntity.status(401).body(
+                    new AuthError("INVALID_CREDENTIALS", "이메일 또는 비밀번호를 확인해 주세요.", null));
+        }
+        return ResponseEntity.ok(login.get());
+    }
+
+    @GetMapping("/api/auth/me")
+    Profile me(@AuthenticationPrincipal Profile user) {
+        return user;
+    }
+
+    @GetMapping("/api/admin/verify")
+    Map<String, Object> verify(@AuthenticationPrincipal Profile user) {
+        return Map.of("authenticated", true, "adminEmail", user.email());
+    }
+
+    private static String text(JsonNode body, String name) {
+        var value = body.path(name);
+        return value.isString() ? value.asString() : "";
+    }
+
+    private static String email(JsonNode body) {
+        return text(body, "email").strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean validEmail(String email) {
+        return email.length() <= 254 && email.indexOf('@') <= 64 && EMAIL.matcher(email).matches();
+    }
+
+    private static boolean validPassword(String password) {
+        return password.length() <= 72 && !password.isBlank() && !password.contains("\0")
+                && StandardCharsets.UTF_8.newEncoder().canEncode(password)
+                && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+    }
+
+    private static ResponseEntity<AuthError> invalid(String field, String message) {
+        return ResponseEntity.badRequest().body(new AuthError("INVALID_PARAMETER", message, field));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<AuthError> malformed() {
+        return invalid(null, "JSON 요청 본문을 확인해 주세요.");
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    ResponseEntity<AuthError> duplicate() {
+        return ResponseEntity.status(409).body(new AuthError("DUPLICATE_EMAIL", "이미 가입된 이메일입니다.", "email"));
+    }
+}
