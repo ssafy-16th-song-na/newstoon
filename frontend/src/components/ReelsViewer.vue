@@ -29,7 +29,7 @@ const props = defineProps({
   autoPlaySeconds: { type: Number, required: true },
   isLiked: { type: Boolean, required: true },
   isBookmarked: { type: Boolean, required: true },
-  commentsCount: { type: Number, required: true },
+  commentsCount: { type: [Number, String], required: true },
   userVote: { type: String, default: null },
   stylePreset: { type: Object, required: true },
   customStyleLabel: { type: String, default: "" },
