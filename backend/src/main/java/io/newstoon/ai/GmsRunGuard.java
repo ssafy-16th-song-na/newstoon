@@ -36,6 +36,14 @@ public interface GmsRunGuard {
             """)
     List<Step> steps(Generation generation);
 
+    // 재실행이 같은 요청 ID를 사용하더라도 현재 실행의 전송만 집계한다.
+    default List<Step> executionSteps(Generation generation) {
+        return steps(generation).stream()
+                .filter(step -> generation.requestId().equals(step.generationRequestId())
+                        && Objects.equals(generation.batchExecutionId(), step.batchExecutionId()))
+                .toList();
+    }
+
     default Decision check(Generation generation, ArticleRef article, Call call) {
         if (call.purpose() != STORYBOARD && call.purpose() != IMAGE) {
             return OUT_OF_ORDER;

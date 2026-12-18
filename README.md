@@ -143,7 +143,9 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 | `PREGENERATED` | 사전 제작물의 등록 출처입니다. 실행 모드로 받지 않습니다. |
 | `LOCAL` | 로컬 모델이 준비될 때까지 `UNSUPPORTED_MODE`로 거절합니다. |
 
-[NewsToonCreateJob](backend/src/main/java/io/newstoon/batch/NewsToonCreateJob.java)의 `run(provider, date, mode)`는 Spring Batch 실행 ID가 생긴 뒤 권한과 서버 설정을 확인합니다. GMS는 인증된 `ROLE_ADMIN`의 명시적 요청에만 허용합니다. 관리자 실행 API(#17)는 인증(#11)을 연결한 뒤 사용합니다. 현재 CLI는 MOCK 전용입니다. 키와 원문을 요청 파라미터나 실행 이력에 넣지 마세요.
+관리자는 [배치 이력 API](docs/api/batch-executions.md)에서 `GET /api/admin/batch/executions`로 실행 목록을, `GET /api/admin/batch/executions/{executionId}`로 단계별 진행 상황을 확인할 수 있습니다. 같은 DB로 서버를 다시 켜고 로그인하면 이전 MOCK 이력도 조회할 수 있습니다.
+
+[NewsToonCreateJob](backend/src/main/java/io/newstoon/batch/NewsToonCreateJob.java)의 `run(provider, date, mode)`는 Spring Batch 실행 ID가 생긴 뒤 권한과 서버 설정을 확인합니다. GMS는 인증된 `ROLE_ADMIN`의 명시적 요청에만 허용합니다. CLI는 MOCK 전용이며, 관리자 수동 실행과 재실행은 #17에서 연결합니다. 키와 원문을 요청 파라미터나 실행 이력에 넣지 마세요.
 
 ### AI 용도별 설정과 요청 한도
 

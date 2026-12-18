@@ -148,8 +148,13 @@ public class NewsToonCreateJob {
 
         void images(StepContribution contribution, ExecutionContext result) {
             try {
-                stored = panels.generate(run, document, size, quality);
-                result.putInt("completedCuts", 4);
+                stored = panels.generate(run, document, size, quality, completed -> {
+                    result.putInt("completedCuts", completed);
+                    // GMS는 컷마다 커밋되는 사용량을 조회한다. 별도 사용량이 없는 MOCK만 중간 진행률을 저장한다.
+                    if (run.mode() == Mode.MOCK) {
+                        repository.updateExecutionContext(contribution.getStepExecution().getJobExecution());
+                    }
+                });
             } finally {
                 recordAttempts(result);
             }
@@ -162,10 +167,7 @@ public class NewsToonCreateJob {
                 return;
             }
             var id = run.generation();
-            var steps = guard.steps(id).stream()
-                    .filter(s -> id.requestId().equals(s.generationRequestId())
-                            && id.batchExecutionId().equals(s.batchExecutionId()))
-                    .toList();
+            var steps = guard.executionSteps(id);
             result.putInt("attempts", steps.size());
             result.putInt("completedCuts", (int) steps.stream()
                     .filter(s -> s.purpose() == Purpose.IMAGE && s.outcome() == Outcome.SUCCESS).count());

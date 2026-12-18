@@ -65,6 +65,7 @@ class NewsToonCreateJobTest {
     private int reads;
     private int pages;
     private volatile int failCut;
+    private volatile BatchExecutionView duringThirdCut;
     private volatile String script;
     private volatile boolean stale;
     private volatile boolean revoke;
@@ -145,6 +146,9 @@ class NewsToonCreateJobTest {
             try (exchange) {
                 int cut = images.incrementAndGet();
                 if (cut == failCut) {
+                    // 공급자가 응답하기 전 별도 스레드에서 관리자가 보는 커밋된 상태를 읽는다.
+                    duringThirdCut = app.getBean(BatchExecutionQuery.class)
+                            .page(0, 1, NewsToonCreateJob.NAME, "STARTED").items().getFirst();
                     exchange.sendResponseHeaders(503, -1);
                     return;
                 }
@@ -177,6 +181,7 @@ class NewsToonCreateJobTest {
         images.set(0);
         reads = pages = failCut = 0;
         stale = revoke = false;
+        duringThirdCut = null;
         settings.put("NEWSTOON_GMS_ENABLED", "true");
         script = sample.get("storyboard").toString();
         policyFeed = List.of(policy("12"));
@@ -319,6 +324,23 @@ class NewsToonCreateJobTest {
         assertResult(failed, "FAILED", 3);
         assertEquals(2, failed.getExecutionContext().getInt("completedCuts"));
         assertEquals(4, failed.getExecutionContext().getInt("attempts"));
+        assertNotNull(duringThirdCut);
+        assertEquals(Long.toString(failed.getId()), duringThirdCut.executionId());
+        assertEquals(BatchStatus.STARTED, duringThirdCut.status());
+        assertNull(duringThirdCut.endedAt());
+        var active = duringThirdCut.generation();
+        assertEquals(2, active.completedCuts());
+        assertEquals("IN_PROGRESS", active.validationStatus());
+        assertEquals(BatchStatus.COMPLETED, active.storyboardStatus());
+        assertEquals("NEW", active.selection());
+        assertFalse(active.published());
+        assertEquals(AiUsage.Outcome.PENDING, active.calls().getLast().outcome());
+        var stopped = app.getBean(BatchExecutionQuery.class).detail(failed.getId()).orElseThrow();
+        assertEquals(3, stopped.failure().cut());
+        assertEquals("images", stopped.failure().step());
+        assertEquals("REQUEST_FAILED", stopped.failure().reason());
+        assertEquals(AiUsage.Outcome.REQUEST_FAILED, stopped.generation().calls().getLast().outcome());
+        assertEquals("INCOMPLETE", stopped.generation().validationStatus());
         assertEquals(1, scripts.get());
         assertEquals(3, images.get());
         assertEquals(0, count("article") + count("newstoon") + count("newstoon_cut"));
@@ -408,6 +430,31 @@ class NewsToonCreateJobTest {
         assertEquals(expected, actual.getExecutionContext().getString("result"));
         assertFalse(saved.getExecutionContext().toString().contains("sample-only"));
         assertFalse(saved.getExecutionContext().toString().contains(global.title()));
+
+        var view = app.getBean(BatchExecutionQuery.class).detail(actual.getId()).orElseThrow();
+        assertEquals(expected, view.result());
+        assertEquals(status, view.status());
+        assertEquals(steps, view.steps().size());
+        var generation = view.generation();
+        assertEquals(attempts, generation.attempts());
+        assertEquals(saved.getExecutionContext().getInt("completedCuts"), generation.completedCuts());
+        assertEquals("PUBLISHED".equals(expected), generation.published());
+        if (generation.published()) {
+            assertEquals(Long.toString(saved.getExecutionContext().getLong("toonId")), generation.toonId());
+            assertEquals("PASSED", generation.validationStatus());
+        } else {
+            assertNull(generation.toonId());
+        }
+        if (status == BatchStatus.FAILED) {
+            assertEquals(saved.getExecutionContext().getString("reason"), view.failure().reason());
+        }
+        if ("NO_CANDIDATE".equals(expected)) {
+            assertFalse(generation.skipped().isEmpty());
+            assertEquals(0, generation.attempts());
+        }
+        String body = JSON.writeValueAsString(view);
+        assertFalse(body.contains("sample-only") || body.contains("sample-image") || body.contains(global.title())
+                || body.contains("private-invalid-response") || body.contains("mockDirectory"));
     }
 
     private int count(String table) {

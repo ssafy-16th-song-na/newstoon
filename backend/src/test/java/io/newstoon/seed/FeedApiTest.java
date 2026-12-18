@@ -146,6 +146,8 @@ class FeedApiTest {
         }
         assertEquals(0, db.queryForObject("SELECT SUM(view_count) FROM newstoon", Integer.class));
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM ai_usage", Integer.class));
+        // 사전 등록과 개별 게시 호출은 배치 실행 이력을 만들지 않는다.
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM BATCH_JOB_EXECUTION", Integer.class));
     }
 
     @Test
