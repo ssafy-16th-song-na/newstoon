@@ -1,12 +1,12 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import CutOverview from "./CutOverview.vue";
 import ComicImageWithFallback from "./ComicImageWithFallback.vue";
 
 const props = defineProps({
   cuts: { type: Array, required: true },
   activeCutIndex: { type: Number, required: true },
   viewMode: { type: String, required: true },
-  isPlaying: { type: Boolean, required: true },
   stylePreset: { type: Object, required: true },
   customStyleLabel: { type: String, default: "" },
 });
@@ -14,69 +14,21 @@ const props = defineProps({
 const emit = defineEmits(["selectCut"]);
 
 const currentCut = computed(() => props.cuts[props.activeCutIndex] || props.cuts[0]);
+const single = ref(null);
+watch(() => props.viewMode, mode => {
+  if (mode === "reels") single.value?.focus({ preventScroll: true });
+}, { flush: "post" });
 </script>
 
 <template>
-  <!-- 4-Cut Grid View -->
-  <div
-    v-if="viewMode === 'grid'"
-    class="w-full h-full bg-[#F6F5F0] dark:bg-[#191816] p-3 flex flex-col"
-  >
-    <div
-      class="flex items-center justify-between px-0.5 pb-2 text-[11.5px] text-[#575650] dark:text-[#A4A29A]"
-    >
-      <span class="font-bold text-[#171717] dark:text-[#EDEDEA]">
-        4컷 만화판 (기 · 승 · 전 · 결)
-      </span>
-      <span>{{ customStyleLabel || stylePreset.displayName }}</span>
-    </div>
-    <div class="grid grid-cols-2 gap-2 flex-1 min-h-0">
-      <button
-        v-for="(cut, idx) in cuts"
-        :key="cut.cutOrder"
-        type="button"
-        :class="[
-          'relative rounded-md overflow-hidden border-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9381E]',
-          idx === activeCutIndex
-            ? 'border-[#D9381E]'
-            : 'border-[#171717]/80 dark:border-[#3A3934] hover:border-[#171717]',
-        ]"
-        @click="emit('selectCut', idx)"
-      >
-        <ComicImageWithFallback
-          :src="cut.imageUrl"
-          :alt="cut.sceneBanner"
-          :filter-style="stylePreset.imageFilter"
-          :img-class="`w-full h-full object-cover ${cut.imagePosition || 'object-center'}`"
-        />
-        <div class="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
-          <span
-            class="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#171717] text-[#F6F5F0] rounded"
-          >
-            0{{ cut.cutOrder }}
-          </span>
-          <span
-            class="px-1.5 py-0.5 text-[9.5px] font-bold bg-[#FFFFFF] text-[#171717] border border-[#171717] rounded truncate max-w-[78%]"
-          >
-            {{ cut.sceneBanner }}
-          </span>
-        </div>
-        <div
-          class="absolute inset-x-1.5 bottom-1.5 bg-[#FFFFFF] text-[#171717] border border-[#171717] rounded px-2 py-1.5"
-        >
-          <p class="text-[10.5px] font-bold leading-snug line-clamp-2">
-            <span class="text-[#D9381E] mr-1">{{ cut.speakerName }}</span>
-            {{ cut.primaryDialogue }}
-          </p>
-        </div>
-      </button>
-    </div>
-  </div>
+  <CutOverview v-if="viewMode === 'grid'" :cuts="cuts" :active-cut-index="activeCutIndex"
+    :style-label="customStyleLabel || stylePreset.displayName" @select="emit('selectCut', $event)" />
 
   <!-- Single Cut Reels Stage -->
   <div
-    v-else
-    class="relative w-full h-full overflow-hidden bg-[#EFECE4] dark:bg-[#1E1D1A] select-none"
+    v-else ref="single" tabindex="-1" role="group"
+    :aria-label="currentCut.cutOrder + '컷, ' + currentCut.primaryDialogue"
+    class="relative w-full h-full overflow-hidden bg-[#EFECE4] dark:bg-[#1E1D1A] select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#D9381E]"
   >
     <!-- Main Artwork -->
     <div
@@ -116,13 +68,13 @@ const currentCut = computed(() => props.cuts[props.activeCutIndex] || props.cuts
           stylePreset.bubbleClass,
         ]"
       >
-        <p class="text-[10px] font-bold text-[#6E6C64] mb-0.5 leading-none">
+        <p v-if="currentCut.speakerName" class="text-[10px] font-bold text-[#6E6C64] mb-0.5 leading-none">
           {{ currentCut.speakerName }}
         </p>
         <p class="text-[13px] font-bold leading-[1.38] tracking-tight break-keep">
           {{ currentCut.primaryDialogue }}
         </p>
-        <svg
+        <svg v-if="currentCut.bubbleType !== 'NARRATION'"
           class="absolute -bottom-2.5 left-6 w-4 h-3 text-white"
           viewBox="0 0 18 12"
           fill="currentColor"

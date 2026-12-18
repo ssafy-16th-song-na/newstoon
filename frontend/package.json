@@ -19,6 +19,7 @@
     "test:reactions": "node --test test/reactions.test.js",
     "test:comments": "node --test test/comments.test.js",
     "test:variants": "node --test test/variants.test.js",
+    "test:reels": "node --test test/reelNavigation.test.js",
     "test:feed": "node --test test/feed.test.js",
     "start": "node server.js",
     "build": "vite build",
