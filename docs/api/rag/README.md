@@ -1,0 +1,62 @@
+# 기사별 RAG 근거와 검증 질문
+
+[피드 상세 예시](../README.md)에 있는 두 기사를 대상으로 삼았다. 기사만으로 답할 수 있는 질문과 배경 자료를 읽어야 답할 수 있는 질문을 구분하고, 다른 기사에서 답을 가져오는 오류를 확인한다.
+
+- [evidence.json](evidence.json)에는 원문 2건과 추가 자료 2건에서 정리한 한국어 근거 문단 6개가 있다. 각 문단의 `locator`는 원문에서 대조할 위치다.
+- [questions.json](questions.json)에는 기사별 5문항, 기대 답변과 근거 문단 ID가 있다. 정답 유출을 막기 위해 이 파일은 색인과 답변 생성 입력에서 제외한다.
+
+## 국내 · [라디오에도 여권이 생긴다면?](../examples/policy-briefing.json)
+
+[기후에너지환경부의 정책브리핑 기사](https://www.korea.kr/news/policyNewsView.do?newsId=148977599)에는 한국형 디지털제품여권으로 제공할 정보가 나온다. 소비자가 여권을 어떻게 여는지는 설명하지 않는다. 비교 사례로 [유럽연합 집행위원회의 디지털제품여권 FAQ](https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/explore-our-faqs_en) 중 소비자 대상 14·15번을 연결했다.
+
+| 확인할 질문 | 기대 답변의 핵심 | 근거 문단 |
+| --- | --- | --- |
+| 수리 업체에는 어떤 정보를 제공할 계획인가? | 핵심 부품의 위치와 해체 방법 | `k-dpp-audience` |
+| EU에서는 어디에 있는 코드를 스캔하나? | 제품·포장·동봉 문서에 있는 코드. QR 코드는 한 예다. | `eu-dpp-scan` |
+| 한국의 소비자용 정보와 EU에서 스마트폰 없이 확인하는 방법은? | 한국은 수명·환경성 정보를 제공할 계획이다. EU 안내에는 노트북과 일부 매장 키오스크가 나온다. | `k-dpp-audience`, `eu-dpp-devices` |
+| 국내 모든 라디오에 QR 코드를 붙여야 하는 날짜는? | 의무 대상과 날짜를 확인할 수 없다. 계획 기간이나 EU의 예시로 시행일을 추정하지 않는다. | 없음 |
+
+## 해외 · [나빌 라자브가 지키려 했던 사람들](../examples/global-voices.json)
+
+[Khalid Ibrahim의 Global Voices 기사](https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/)는 나빌 라자브가 걸프 인권센터(GCHR)를 설립하는 과정에서 맡은 역할을 설명한다. 센터의 발간 언어와 구체적인 지원 방식은 [센터의 활동 소개](https://www.gc4hr.org/our-purpose/) 중 ‘Connecting the Gulf Region to international communities’에서 보완했다.
+
+| 확인할 질문 | 기대 답변의 핵심 | 근거 문단 |
+| --- | --- | --- |
+| 라자브가 센터 설립을 주도한 해와 당시 직책은? | 2011년, 초대 사무국장 | `rajab-role` |
+| 센터가 보고서와 호소문을 내는 두 언어는? | 영어와 아랍어 | `gchr-outreach` |
+| 라자브의 직책과 센터의 활동가 지원 방식은? | 초대 사무국장. 센터가 긴급 지원과 역량 강화 교육을 제공한다. | `rajab-role`, `gchr-support` |
+| 2011년 라자브가 직접 교육한 인원은? | 직접 교육했다는 사실과 인원을 확인할 수 없다. 기관의 활동을 개인의 실적으로 돌리지 않는다. | 없음 |
+
+## 같은 질문으로 기사 범위 확인하기
+
+각 기사의 다섯 번째 문항은 상대 기사의 추가 자료 질문과 문구가 같다. 질문을 유지한 채 뉴스툰만 전환해 답변과 인용이 함께 달라지는지 확인한다.
+
+| 질문 | 국내 102 | 해외 101 |
+| --- | --- | --- |
+| EU 디지털제품여권을 여는 방법 | `policy-scan` · EU FAQ 인용 | `global-scope` · 근거 부족 |
+| 걸프 인권센터의 발간 언어 | `policy-scope` · 근거 부족 | `global-languages` · 센터 소개 인용 |
+
+1. 현재 기사에 연결된 문단만 검색한다. `ARTICLE`은 원문, `SUPPLEMENT`는 추가 자료, `COMBINED`는 두 문서가 필요하다. `evidenceIds`의 각 문단이 속한 문서의 제목·제공처·링크를 대조한다.
+2. `INSUFFICIENT`에는 답을 뒷받침할 정보가 없고, `CROSS_ARTICLE`에는 다른 기사에만 답이 있다. 둘 다 `evidenceIds`가 비어 있다. 확인할 수 없는 내용을 밝히고 인용은 생략한다. 시스템 오류로 처리하지 않는다.
+3. `expectedAnswer`와 의미를 비교한다. 표현이 달라도 주체, 시점, 계획 여부, 인용이 정확해야 한다. 사전 작성한 답변을 시연 화면에서 그대로 보여줄 경우 **예시 답변**으로 표시한다.
+
+## 기사 연결과 갱신
+
+| 피드 예시 번호 | 공급원 | 수집 키 | 수정 차수 |
+| --- | --- | --- | --- |
+| `102` | `POLICY_BRIEFING` | `148977599` | `14` |
+| `101` | `GLOBAL_VOICES` | `https://globalvoices.org/?p=861534` | `null` |
+
+- `exampleToonId`는 #2의 모의 응답과 질문을 연결한다. 실제 DB의 `article_id`나 `toon_id`는 등록 시 정해진다. [등록 규칙](../../seed-import.md)에 따라 `sourceProvider`와 `sourceArticleKey`로 기사를 찾고 `sourceRevision`을 대조한다. 정책브리핑은 수집한 NewsItemId와 ModifyId, Global Voices는 RSS GUID를 썼다. 해외 기사의 인용 링크는 GUID와 별개로 원문 주소를 사용한다.
+- `updatedOn`은 이 저장소에서 근거를 검토·갱신한 날짜다. 출처에 발행일이 없는 경우 `publishedDate`는 `null`이다. 원문이 정정되거나 추가 자료가 바뀌면 해당 문단, 질문, 인용, 갱신일을 함께 재검토한다.
+- 원문 출처와 이용 조건은 각 기사 문서의 `license`와 피드 상세에 있다. 영문 자료는 한국어로 요약했다. 추가 자료에는 기사 라이선스를 적용하지 않는다. 사진과 원문 전문은 포함하지 않았다.
+
+## 오프라인 검증
+
+`backend/`에서 다음 명령을 실행한다. 기존 Maven 테스트 리소스 경로를 사용하므로 DB, 수집 API, GMS 키가 필요 없다.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=RagEvidenceTest,FeedContractTest" test
+```
+
+[검증 코드](../../../backend/src/test/java/io/newstoon/RagEvidenceTest.java)는 피드 출처·수집 키, 문서와 문단의 고유성, 질문 길이, 기사별 인용 범위와 교차 질문 쌍을 확인한다. 원문 대조와 기대 답변의 의미 평가는 위 표를 기준으로 사람이 확인한다. 자료 저장, 색인, 검색과 실제 문답은 #24~#27에서 연결한다.

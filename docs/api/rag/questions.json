@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "policy-repair",
+      "exampleToonId": "102",
+      "type": "ARTICLE",
+      "question": "한국형 디지털제품여권은 수리 업체에 어떤 정보를 제공할 계획인가요?",
+      "expectedAnswer": "정부는 수리 업체에 핵심 부품의 위치와 제품 해체 방법을 안내할 계획입니다.",
+      "evidenceIds": ["k-dpp-audience"]
+    },
+    {
+      "id": "policy-scan",
+      "exampleToonId": "102",
+      "type": "SUPPLEMENT",
+      "question": "EU가 안내한 디지털제품여권은 어디에 있는 코드를 스캔해서 여나요? QR 코드도 쓸 수 있나요?",
+      "expectedAnswer": "EU 안내에 따르면 제품 자체나 포장, 동봉 문서에 있는 코드를 스캔하면 됩니다. QR 코드가 한 예입니다.",
+      "evidenceIds": ["eu-dpp-scan"]
+    },
+    {
+      "id": "policy-access",
+      "exampleToonId": "102",
+      "type": "COMBINED",
+      "question": "한국형 디지털제품여권으로 소비자가 확인할 정보는 무엇이고, EU에서는 스마트폰 없이도 여권을 볼 수 있나요?",
+      "expectedAnswer": "한국은 소비자에게 제품 수명과 환경성 정보를 제공할 계획입니다. EU 안내에는 온라인 쇼핑 때 노트북으로 열거나 일부 매장의 키오스크를 이용하는 방법이 나옵니다.",
+      "evidenceIds": ["k-dpp-audience", "eu-dpp-devices"]
+    },
+    {
+      "id": "policy-deadline",
+      "exampleToonId": "102",
+      "type": "INSUFFICIENT",
+      "question": "국내에서 판매하는 모든 라디오에 디지털제품여권 QR 코드를 의무적으로 붙여야 하는 날짜가 언제인가요?",
+      "expectedAnswer": "자료만으로는 국내 라디오 전체에 QR 코드 부착 의무가 있는지나 그 시행일을 확인할 수 없습니다.",
+      "evidenceIds": []
+    },
+    {
+      "id": "policy-scope",
+      "exampleToonId": "102",
+      "type": "CROSS_ARTICLE",
+      "question": "걸프 인권센터(GCHR)는 보고서와 호소문을 어떤 두 언어로 발행하나요?",
+      "expectedAnswer": "이 기사와 연결된 자료에서는 걸프 인권센터의 발행 언어를 확인할 수 없습니다.",
+      "evidenceIds": []
+    },
+    {
+      "id": "global-role",
+      "exampleToonId": "101",
+      "type": "ARTICLE",
+      "question": "나빌 라자브가 걸프 인권센터 설립을 주도한 해와 당시 맡은 직책은 무엇인가요?",
+      "expectedAnswer": "2011년에 설립을 주도했고 같은 해 초대 사무국장을 맡았습니다.",
+      "evidenceIds": ["rajab-role"]
+    },
+    {
+      "id": "global-languages",
+      "exampleToonId": "101",
+      "type": "SUPPLEMENT",
+      "question": "걸프 인권센터(GCHR)는 보고서와 호소문을 어떤 두 언어로 발행하나요?",
+      "expectedAnswer": "걸프 인권센터는 영어와 아랍어로 보고서와 호소문을 발행합니다.",
+      "evidenceIds": ["gchr-outreach"]
+    },
+    {
+      "id": "global-support",
+      "exampleToonId": "101",
+      "type": "COMBINED",
+      "question": "라자브가 걸프 인권센터에서 맡은 직책은 무엇이고, 센터는 인권 활동가를 어떻게 돕나요?",
+      "expectedAnswer": "라자브는 초대 사무국장이었습니다. 센터는 인권 활동가에게 긴급 지원과 역량 강화 교육을 제공합니다.",
+      "evidenceIds": ["rajab-role", "gchr-support"]
+    },
+    {
+      "id": "global-attendance",
+      "exampleToonId": "101",
+      "type": "INSUFFICIENT",
+      "question": "2011년에 라자브가 직접 교육한 인권 활동가는 모두 몇 명인가요?",
+      "expectedAnswer": "자료만으로는 라자브가 2011년에 직접 교육을 진행했는지나 참여 인원을 확인할 수 없습니다.",
+      "evidenceIds": []
+    },
+    {
+      "id": "global-scope",
+      "exampleToonId": "101",
+      "type": "CROSS_ARTICLE",
+      "question": "EU가 안내한 디지털제품여권은 어디에 있는 코드를 스캔해서 여나요? QR 코드도 쓸 수 있나요?",
+      "expectedAnswer": "이 기사와 연결된 자료에서는 EU 디지털제품여권을 확인하는 방법을 알 수 없습니다.",
+      "evidenceIds": []
+    }
+  ]
+}
