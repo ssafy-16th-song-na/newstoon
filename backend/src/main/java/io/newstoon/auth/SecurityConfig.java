@@ -17,7 +17,8 @@ import java.security.NoSuchAlgorithmException;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class SecurityConfig {
     private static final String[] PUBLIC_READS = {
-            "/api/toons", "/api/toons/", "/api/toons/{toonId}", "/images/toons/*/*"
+            "/api/toons", "/api/toons/", "/api/toons/{toonId}", "/images/toons/*/*",
+            "/api/notices", "/api/notices/", "/api/notices/{noticeId}"
     };
 
     @Bean

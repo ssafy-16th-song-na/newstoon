@@ -52,7 +52,7 @@ Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
 ## 프론트엔드 연동과 만료 처리
 
 1. #15에서 Vue 개발 서버에 위 경로를 Spring Boot로 전달하는 프록시를 연결한다. 기존 Express의 독자·관리자 세션과 구분한다. 회원과 관리자는 동일한 로그인 API를 사용한다.
-2. 보호 요청에만 `Authorization: Bearer <accessToken>`을 보낸다. 가입·로그인, 공개 피드·상세와 본편 이미지는 토큰 없이 요청한다. 로그아웃 시 클라이언트에서 토큰을 지운다.
+2. 보호 요청에만 `Authorization: Bearer <accessToken>`을 보낸다. 가입·로그인, 공개 피드·상세와 본편 이미지, [공개 공지](notices.md)는 토큰 없이 요청한다. 로그아웃 시 클라이언트에서 토큰을 지운다.
 3. 인증 오류가 발생하면 `code`를 기준으로 처리한다. 예를 들어 중복 가입은 `{"code":"DUPLICATE_EMAIL","message":"이미 가입된 이메일입니다.","field":"email"}`로 반환된다. 특정 입력 항목과 무관한 경우 `field`는 null이다.
 
 | 상태 | 코드 | 처리 |
@@ -65,6 +65,6 @@ Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
 | 403 | `ACCOUNT_SUSPENDED` | 로그인 시 비밀번호가 일치하지만 이용이 정지된 계정이다. 관리자 문의를 안내한다. |
 | 403 | `ACCESS_DENIED` | 현재 권한으로 이용할 수 없다고 안내한다. |
 
-[Spring Security 설정](../../backend/src/main/java/io/newstoon/auth/SecurityConfig.java)은 세션 쿠키를 사용하지 않는다. `/api/admin/**`와 `/api/batch/**`는 관리자에게만 허용한다. [배치 이력 조회](batch-executions.md)와 [수동 실행·재실행](batch-run.md)에는 관리자 토큰을 보낸다.
+[Spring Security 설정](../../backend/src/main/java/io/newstoon/auth/SecurityConfig.java)은 세션 쿠키를 사용하지 않는다. `/api/admin/**`와 `/api/batch/**`는 관리자에게만 허용한다. [배치 이력 조회](batch-executions.md), [수동 실행·재실행](batch-run.md), [공지 관리](notices.md)에는 관리자 토큰을 보낸다.
 
 [JWT 발급과 검증](../../backend/src/main/java/io/newstoon/auth/AccessTokens.java)은 단일 로컬 서버를 기준으로 한다. 시작할 때마다 서명 키를 새로 만들고 토큰은 30분 후 만료된다. 각 인증 요청에서 계정의 이용 상태, 토큰 버전과 현재 권한을 다시 확인한다. [회원 이용 정지](admin-members.md) 시 다음 요청부터 기존 토큰은 401 `INVALID_TOKEN`으로 거절한다. 정지 해제 후에도 새로 로그인해야 한다. 서버가 재시작됐거나 계정이 삭제됐거나 발급 당시 권한과 달라지면 기존 토큰을 거절한다. 별도 갱신 토큰이나 서버 측 로그아웃 목록은 없다.
