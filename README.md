@@ -56,7 +56,7 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 ### 공지 관리와 홈 조회
 
-관리자는 `/api/admin/notices`에서 공지를 작성·수정·삭제하고 공개 여부와 상단 고정을 변경합니다. 홈은 [공지 API](docs/api/notices.md)의 `GET /api/notices?size=1` 응답에서 첫 항목이 고정된 경우에만 배너를 표시할 수 있습니다. 임시저장하거나 숨긴 공지는 공개 목록과 상세에서 제외합니다.
+[공지 관리](http://127.0.0.1:3000/admin/notices)에서 새 공지를 작성하면 기본으로 임시저장됩니다. **게시**를 누르면 독자의 **오늘의 지면**과 공지 목록에 나타납니다. 홈과 릴스에는 공개된 고정 공지 중 가장 최근에 작성한 한 건을 배너로 표시합니다. 숨김 처리하면 [공개 목록과 상세](docs/api/notices.md)에서 제외됩니다.
 
 ### 로컬 DB와 테스트
 
@@ -248,7 +248,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기

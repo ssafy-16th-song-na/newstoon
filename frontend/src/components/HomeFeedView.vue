@@ -10,12 +10,14 @@ import {
 } from "lucide-vue-next";
 
 const props = defineProps({
+  notices: { type: Array, default: () => [] },
   toons: { type: Array, required: true },
   likedIds: { type: Array, required: true },
   bookmarkedIds: { type: Array, required: true },
 });
 
 const emit = defineEmits([
+  "openNotice",
   "openToonInReels",
   "toggleBookmark",
   "resetFilters",
@@ -33,40 +35,7 @@ const domesticList = computed(() =>
 </script>
 
 <template>
-  <!-- Empty Search Result State -->
-  <div v-if="toons.length === 0" class="max-w-xl mx-auto px-5 py-20 text-center space-y-4">
-    <div class="space-y-1.5">
-      <p class="font-editorial text-lg font-bold text-[#171717] dark:text-[#EDEDEA]">
-        찾으시는 조건의 기사가 아직 없습니다
-      </p>
-      <p class="text-sm text-[#6E6C64] dark:text-[#8E8C84]">
-        다른 검색어로 찾아보거나 오늘 발행된 주요 키워드를 눌러보세요.
-      </p>
-    </div>
-    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-      <button
-        v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
-        :key="kw"
-        type="button"
-        class="px-3 py-1.5 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#171717] dark:text-[#EDEDEA] hover:border-[#D9381E] transition-colors"
-        @click="emit('quickSearch', kw)"
-      >
-        #{{ kw }}
-      </button>
-    </div>
-    <div>
-      <button
-        type="button"
-        class="px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
-        @click="emit('resetFilters')"
-      >
-        전체 지면으로 돌아가기
-      </button>
-    </div>
-  </div>
-
-  <!-- Broadsheet Home View -->
-  <div v-else class="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-12 space-y-8">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-12 space-y-8">
     <!-- Masthead Date Line -->
     <div class="flex items-baseline justify-between border-b-2 border-[#171717] dark:border-[#EDEDEA] pb-2.5">
       <div class="flex items-baseline gap-2.5">
@@ -80,6 +49,53 @@ const domesticList = computed(() =>
       <span class="font-mono-num text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
         2026.12.10
       </span>
+    </div>
+
+    <section v-if="notices.length" aria-label="홈 공지" class="border-b border-[#DDD9CE] dark:border-[#32312C] pb-2 -mt-4">
+      <div class="flex justify-between items-center">
+        <h2 class="text-sm font-bold">공지사항</h2>
+        <button type="button" class="text-xs py-1 underline" @click="emit('openNotice', null)">전체 공지</button>
+      </div>
+      <button
+        v-for="notice in notices" :key="notice.id" type="button"
+        class="flex items-center gap-3 w-full py-2 text-left text-sm hover:text-[#D9381E]"
+        @click="emit('openNotice', notice.id)"
+      >
+        <span class="shrink-0 text-xs text-[#D9381E] font-bold">{{ notice.categoryLabel }}</span>
+        <span class="truncate flex-1">{{ notice.title }}</span>
+        <time class="shrink-0 text-xs font-mono-num" :datetime="notice.createdAt">{{ notice.createdAt.slice(0, 10) }}</time>
+      </button>
+    </section>
+    <!-- Empty Search Result State -->
+    <div v-if="toons.length === 0" class="max-w-xl mx-auto px-5 py-20 text-center space-y-4">
+      <div class="space-y-1.5">
+        <p class="font-editorial text-lg font-bold text-[#171717] dark:text-[#EDEDEA]">
+          찾으시는 조건의 기사가 아직 없습니다
+        </p>
+        <p class="text-sm text-[#6E6C64] dark:text-[#8E8C84]">
+          다른 검색어로 찾아보거나 오늘 발행된 주요 키워드를 눌러보세요.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <button
+          v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
+          :key="kw"
+          type="button"
+          class="px-3 py-1.5 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#171717] dark:text-[#EDEDEA] hover:border-[#D9381E] transition-colors"
+          @click="emit('quickSearch', kw)"
+        >
+          #{{ kw }}
+        </button>
+      </div>
+      <div>
+        <button
+          type="button"
+          class="px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
+          @click="emit('resetFilters')"
+        >
+          전체 지면으로 돌아가기
+        </button>
+      </div>
     </div>
 
     <!-- ASYMMETRIC LEAD ISSUE -->
@@ -171,7 +187,7 @@ const domesticList = computed(() =>
     </section>
 
     <!-- ASYMMETRIC LOWER SECTION -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <section v-if="featured" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <!-- Left 8 Columns: Hairline-divided Newspaper List -->
       <div class="lg:col-span-8 space-y-2">
         <div
