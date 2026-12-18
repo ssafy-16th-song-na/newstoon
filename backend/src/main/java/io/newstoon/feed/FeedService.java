@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
-final class FeedService {
+public final class FeedService {
     record Page(List<Toon> items, int page, int size, long totalElements, boolean hasNext) { }
 
     record Toon(String id, String category, String title, String summary, String thumbnailUrl, Source source,
@@ -41,6 +41,10 @@ final class FeedService {
         long offset = (long) page * size;
         var items = visible.stream().skip(offset).limit(size).map(rows -> response(rows, false)).toList();
         return new Page(items, page, size, visible.size(), offset + size < visible.size());
+    }
+
+    public boolean isPublished(long id) {
+        return published("ALL", id).findAny().isPresent();
     }
 
     Optional<Toon> detail(long id) {

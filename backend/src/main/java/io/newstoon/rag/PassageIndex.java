@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,8 +24,11 @@ public class PassageIndex {
         this.mapper = mapper;
     }
 
+    public record Source(String documentKey, ArticleEvidence.Kind kind, String title, String publisher,
+                         String url, LocalDate updatedOn) {}
+
     public record Hit(long documentId, long documentVersion, String passageId, int partNo,
-                      String locator, String text, double score) {}
+                      String locator, String text, double score, Source source) {}
 
     // EvidenceStore가 기사 행 잠금을 잡은 상태에서 이번에 제출한 문서만 교체한다.
     @Transactional(propagation = Propagation.MANDATORY)
@@ -77,7 +81,8 @@ public class PassageIndex {
         if (query.isEmpty()) return List.of();
         return mapper.current(toonId, LocalEmbedding.ENCODER).stream()
                 .map(p -> new Hit(p.documentId(), p.documentVersion(), p.passageId(), p.partNo(),
-                        p.locator(), p.passageText(), LocalEmbedding.cosine(query, p.features())))
+                        p.locator(), p.passageText(), LocalEmbedding.cosine(query, p.features()),
+                        new Source(p.documentKey(), p.kind(), p.title(), p.publisher(), p.sourceUrl(), p.updatedOn())))
                 .filter(hit -> hit.score() > 0)
                 .sorted(Comparator.comparingDouble(Hit::score).reversed())
                 .limit(limit)
