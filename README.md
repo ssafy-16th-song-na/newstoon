@@ -64,7 +64,7 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 ### 캐릭터와 화풍 변형
 
-`GET /api/styles`에서 프리셋을 확인하고 `GET /api/toons/{toonId}/variants?styleKey=RETRO_COMIC`으로 완성된 네 컷을 읽습니다. 로그인 후 같은 경로에 `POST`하면 사전 제작본과 캐시를 먼저 찾습니다. 새 변형은 별도로 설정한 로컬 처리기에서만 만듭니다. [사전 제작 변형 등록과 API 연동](docs/api/variants.md)을 참고하세요. 릴스 패널 연결은 #34에서 진행합니다.
+`GET /api/styles`에서 프리셋을 확인하고 `GET /api/toons/{toonId}/variants?styleKey=RETRO_COMIC`으로 완성된 네 컷을 읽습니다. 로그인 후 같은 경로에 `POST`하면 사전 제작본과 캐시를 먼저 찾습니다. 새 변형은 별도로 설정한 로컬 처리기에서만 만듭니다. [사전 제작 변형 등록과 API 연동](docs/api/variants.md)을 참고하세요. 릴스의 [화풍 변경](docs/api/variants.md#화면-확인)에서 등장인물을 고르고 준비된 버전으로 전환할 수 있습니다.
 
 ### 공지 관리와 홈 조회
 
@@ -270,7 +270,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm test:variants`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기

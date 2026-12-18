@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { createVariants } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
 import { loadReels, loadReel } from "./readerReels.js";
@@ -33,7 +34,6 @@ const STORAGE_KEYS = {
   theme: "newstoon_editorial_theme_v2",
   votes: "newstoon_votes_v1",
   settings: "newstoon_settings_v1",
-  variants: "newstoon_variants_v1",
 };
 
 function readStorage(key, fallback) {
@@ -51,7 +51,6 @@ const DEFAULT_SETTINGS = {
   preferredStyle: "EDITORIAL",
   autoPlaySeconds: 3.5,
   defaultViewMode: "reels",
-  dailyCustomCount: 0,
 };
 
 // Default to crisp Editorial Light Paper Mode
@@ -109,24 +108,6 @@ const { route, adminEmail, isAdminAuthenticated, enterAdmin, navigateAdmin, requ
 const userToken = ref(null);
 const currentUser = ref(null);
 
-// Cached Style Variants
-function initVariantCache() {
-  const stored = readStorage(STORAGE_KEYS.variants, {});
-  const seeded = {};
-  for (const toon of INITIAL_TOONS) {
-    if (toon.presetVariants) {
-      for (const [sKey, variant] of Object.entries(toon.presetVariants)) {
-        if (variant) {
-          seeded[`${toon.id}:${sKey}`] = variant;
-        }
-      }
-    }
-  }
-  return { ...seeded, ...stored };
-}
-
-const variantCache = ref(initVariantCache());
-
 watch(
   settings,
   (val) => {
@@ -141,13 +122,6 @@ watch(
   },
   { deep: true }
 );
-watch(
-  variantCache,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.variants, JSON.stringify(val));
-  },
-  { deep: true }
-);
 
 // Active Toon & Playback State
 const activeToonId = ref(INITIAL_TOONS[0].id);
@@ -158,12 +132,6 @@ const isPlaying = ref(true);
 // Right Panel & Mobile Sheet
 const rightTab = ref("chat");
 const mobileSheetOpen = ref(false);
-
-// Style & Remix State with Retry Memory
-const styleByToon = ref({});
-const isRemixing = ref(false);
-const remixError = ref(null);
-const lastFailedRemixArgs = ref(null);
 
 const readerToons = ref(INITIAL_TOONS);
 const feedStatus = ref("idle");
@@ -297,39 +265,25 @@ watch(rightTab, tab => {
   if (tab === "comments") loadCurrentComments();
 });
 
-const activeStyleKey = computed(
-  () =>
-    styleByToon.value[activeToon.value.id] ||
-    settings.value.preferredStyle ||
-    "EDITORIAL"
-);
-
-const activeStylePreset = computed(
-  () =>
-    CHARACTER_STYLES.find((s) => s.key === activeStyleKey.value) ||
-    CHARACTER_STYLES[0]
-);
-
-const activeVariant = computed(
-  () => variantCache.value[`${activeToon.value.id}:${activeStyleKey.value}`]
-);
-
-const activeCuts = computed(() => {
-  if (activeStyleKey.value === "EDITORIAL" || !activeVariant.value) {
-    return activeToon.value.cuts;
-  }
-  return activeVariant.value.cuts;
+const variants = createVariants({
+  login: () => openAuthModal("reader"), expired: expireReader,
 });
-
-const cachedStyleKeysForActiveToon = computed(() => {
-  const keys = [];
-  for (const s of CHARACTER_STYLES) {
-    if (variantCache.value[`${activeToon.value.id}:${s.key}`]) {
-      keys.push(s.key);
-    }
+watch([currentArticleId, userToken, activeSection, rightTab, feedStatus], ([id, token, section, tab, status]) => {
+  const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
+  variants.context(reading ? id : null, token);
+  if (reading && tab === "custom") {
+    isPlaying.value = false;
+    variants.open();
   }
-  return keys;
-});
+}, { immediate: true });
+
+const activeVariant = computed(() => variants.state.active);
+const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value.cuts);
+const isRemixing = computed(() => Boolean(variants.state.pending));
+const activeStylePreset = computed(() => ({
+  ...(CHARACTER_STYLES.find(s => s.key === activeVariant.value?.styleKey) ?? CHARACTER_STYLES[0]),
+  imageFilter: "none",
+}));
 
 // Stepper Handlers
 function goToToonByIndex(nextIdx) {
@@ -338,8 +292,6 @@ function goToToonByIndex(nextIdx) {
     (nextIdx + filteredToons.value.length) % filteredToons.value.length;
   activeToonId.value = filteredToons.value[wrapped].id;
   activeCutIndex.value = 0;
-  remixError.value = null;
-  lastFailedRemixArgs.value = null;
 }
 
 function handlePrevToon() {
@@ -358,6 +310,7 @@ function onKeyDown(e) {
     target &&
     (target.tagName === "INPUT" ||
       target.tagName === "TEXTAREA" ||
+      (target.tagName === "BUTTON" && e.key === " ") ||
       target.isContentEditable)
   ) {
     return;
@@ -392,6 +345,7 @@ onUnmounted(() => {
   openVersion++;
   reactions.reset(null);
   comments.reset(null);
+  variants.dispose();
   window.removeEventListener("keydown", onKeyDown);
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer);
@@ -444,145 +398,6 @@ function handleShare() {
   showToast("기사 주소를 복사했습니다.");
 }
 
-// Style Remix API Call
-async function generateStyleRemix(styleKey, styleName, toneGuide, customPrompt) {
-  if (!userToken.value) {
-    remixError.value = "화풍 각색은 회원 전용 기능입니다. 로그인 후 이용해 주세요.";
-    lastFailedRemixArgs.value = { styleKey, styleName, toneGuide, customPrompt };
-    openAuthModal("reader");
-    return;
-  }
-
-  const toon = activeToon.value;
-  isRemixing.value = true;
-  remixError.value = null;
-  lastFailedRemixArgs.value = null;
-
-  try {
-    const res = await fetch("/api/remix", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${userToken.value}`,
-      },
-      body: JSON.stringify({
-        toon: {
-          title: toon.title,
-          subtitle: toon.subtitle,
-          categoryLabel: toon.categoryLabel,
-          sourceName: toon.sourceName,
-          licenseType: toon.licenseType,
-          aiSummaryPoints: toon.aiSummaryPoints,
-          fullArticleContext: toon.fullArticleContext,
-          cuts: toon.cuts,
-        },
-        styleKey,
-        styleName,
-        toneGuide,
-        customPrompt,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      if (res.status === 401) {
-        userToken.value = null;
-        currentUser.value = null;
-        openAuthModal("reader");
-      }
-      throw new Error(data.error || "대본 각색에 실패했습니다.");
-    }
-
-    const remixedCuts = toon.cuts.map((orig, idx) => {
-      const gen = data.cuts[idx] || {};
-      return {
-        ...orig,
-        sceneBanner: gen.sceneBanner || orig.sceneBanner,
-        speakerName: gen.speakerName || orig.speakerName,
-        primaryDialogue: gen.primaryDialogue || orig.primaryDialogue,
-        secondarySpeaker: gen.secondarySpeaker || orig.secondarySpeaker,
-        secondaryDialogue: gen.secondaryDialogue || orig.secondaryDialogue,
-        bubbleType:
-          gen.bubbleType === "THOUGHT" || gen.bubbleType === "NARRATION"
-            ? gen.bubbleType
-            : "SPEECH",
-      };
-    });
-
-    const newVariant = {
-      styleKey,
-      styleLabel: customPrompt ? customPrompt : styleName,
-      customPrompt,
-      styleDnaNote: data.styleDnaNote || styleName,
-      cuts: remixedCuts,
-      createdAt: "방금 생성",
-    };
-
-    variantCache.value = {
-      ...variantCache.value,
-      [`${toon.id}:${styleKey}`]: newVariant,
-    };
-    styleByToon.value = { ...styleByToon.value, [toon.id]: styleKey };
-
-    if (styleKey === "CUSTOM") {
-      settings.value = {
-        ...settings.value,
-        dailyCustomCount: Math.min(3, settings.value.dailyCustomCount + 1),
-      };
-    }
-    showToast(`'${newVariant.styleLabel}' 대본으로 바꿨습니다.`);
-  } catch (err) {
-    const msg =
-      err instanceof Error ? err.message : "화풍 각색 중 문제가 생겼습니다.";
-    remixError.value = msg;
-    lastFailedRemixArgs.value = { styleKey, styleName, toneGuide, customPrompt };
-  } finally {
-    isRemixing.value = false;
-  }
-}
-
-function handleRetryRemix() {
-  if (!lastFailedRemixArgs.value) return;
-  const { styleKey, styleName, toneGuide, customPrompt } = lastFailedRemixArgs.value;
-  generateStyleRemix(styleKey, styleName, toneGuide, customPrompt);
-}
-
-function handleSelectPresetStyle(key) {
-  remixError.value = null;
-  lastFailedRemixArgs.value = null;
-
-  if (key === "EDITORIAL") {
-    styleByToon.value = { ...styleByToon.value, [activeToon.value.id]: "EDITORIAL" };
-    showToast("기본 뉴스툰 오리지널 화풍으로 돌아왔습니다.");
-    return;
-  }
-
-  const cacheKey = `${activeToon.value.id}:${key}`;
-  if (variantCache.value[cacheKey]) {
-    styleByToon.value = { ...styleByToon.value, [activeToon.value.id]: key };
-    showToast(`'${variantCache.value[cacheKey].styleLabel}' 버전으로 전환했습니다.`);
-    return;
-  }
-
-  const preset = CHARACTER_STYLES.find((s) => s.key === key);
-  if (preset) {
-    generateStyleRemix(preset.key, preset.displayName, preset.toneGuide);
-  }
-}
-
-function handleRunCustomRemix(prompt) {
-  if (settings.value.dailyCustomCount >= 3) {
-    remixError.value = "오늘 직접 입력 횟수(3회)를 모두 사용했습니다.";
-    return;
-  }
-  generateStyleRemix(
-    "CUSTOM",
-    prompt,
-    "사용자 지정 캐릭터의 개성 있는 대화체",
-    prompt
-  );
-}
-
 function handleUserAuthenticated({ token, user, isNewAccount }) {
   userToken.value = token;
   currentUser.value = user;
@@ -591,7 +406,7 @@ function handleUserAuthenticated({ token, user, isNewAccount }) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
   if (demo) activeSection.value = "profile";
-  if (demo || rightTab.value !== "comments") mobileSheetOpen.value = false;
+  if (demo || !["comments", "custom"].includes(rightTab.value)) mobileSheetOpen.value = false;
   showToast(
     isNewAccount
       ? `${user.nickname}님, 회원가입을 환영합니다.`
@@ -1114,18 +929,9 @@ const showRightPanelOnDesktop = computed(
               :active-tab="rightTab"
               :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
               :comments="comments"
-              :active-style-key="activeStyleKey"
-              :active-variant="activeVariant"
-              :cached-style-keys="cachedStyleKeysForActiveToon"
-              :is-remixing="isRemixing"
-              :remix-error="remixError"
-              :can-retry-remix="Boolean(lastFailedRemixArgs)"
-              :daily-custom-count="settings.dailyCustomCount"
+              :variants="variants" :preferred-style="settings.preferredStyle"
               @select-cut="(idx) => (activeCutIndex = idx)"
               @change-tab="(tab) => (rightTab = tab)"
-              @retry-remix="handleRetryRemix"
-              @select-preset-style="handleSelectPresetStyle"
-              @run-custom-remix="handleRunCustomRemix"
             />
           </div>
         </template>
@@ -1229,18 +1035,9 @@ const showRightPanelOnDesktop = computed(
         :active-tab="rightTab"
         :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
         :comments="comments"
-        :active-style-key="activeStyleKey"
-        :active-variant="activeVariant"
-        :cached-style-keys="cachedStyleKeysForActiveToon"
-        :is-remixing="isRemixing"
-        :remix-error="remixError"
-        :can-retry-remix="Boolean(lastFailedRemixArgs)"
-        :daily-custom-count="settings.dailyCustomCount"
+        :variants="variants" :preferred-style="settings.preferredStyle"
         @select-cut="(idx) => (activeCutIndex = idx)"
         @change-tab="(tab) => (rightTab = tab)"
-        @retry-remix="handleRetryRemix"
-        @select-preset-style="handleSelectPresetStyle"
-        @run-custom-remix="handleRunCustomRemix"
       />
     </aside>
 
@@ -1263,13 +1060,7 @@ const showRightPanelOnDesktop = computed(
           :active-tab="rightTab"
           :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
           :comments="comments"
-          :active-style-key="activeStyleKey"
-          :active-variant="activeVariant"
-          :cached-style-keys="cachedStyleKeysForActiveToon"
-          :is-remixing="isRemixing"
-          :remix-error="remixError"
-          :can-retry-remix="Boolean(lastFailedRemixArgs)"
-          :daily-custom-count="settings.dailyCustomCount"
+          :variants="variants" :preferred-style="settings.preferredStyle"
           is-mobile-sheet
           @select-cut="
             (idx) => {
@@ -1278,9 +1069,6 @@ const showRightPanelOnDesktop = computed(
             }
           "
           @change-tab="(tab) => (rightTab = tab)"
-          @retry-remix="handleRetryRemix"
-          @select-preset-style="handleSelectPresetStyle"
-          @run-custom-remix="handleRunCustomRemix"
           @close-mobile-sheet="mobileSheetOpen = false"
         />
       </div>

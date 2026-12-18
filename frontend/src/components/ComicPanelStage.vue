@@ -7,7 +7,6 @@ const props = defineProps({
   activeCutIndex: { type: Number, required: true },
   viewMode: { type: String, required: true },
   isPlaying: { type: Boolean, required: true },
-  isRemixing: { type: Boolean, default: false },
   stylePreset: { type: Object, required: true },
   customStyleLabel: { type: String, default: "" },
 });
@@ -18,31 +17,9 @@ const currentCut = computed(() => props.cuts[props.activeCutIndex] || props.cuts
 </script>
 
 <template>
-  <!-- Remixing Loading Skeleton -->
-  <div
-    v-if="isRemixing"
-    class="w-full h-full bg-[#EFECE4] dark:bg-[#201F1C] p-5 flex flex-col justify-between animate-pulse"
-  >
-    <div class="flex items-center justify-between">
-      <div class="h-5 w-28 rounded bg-[#DDD9CE] dark:bg-[#2E2D29]" />
-      <div class="h-6 w-36 rounded bg-[#DDD9CE] dark:bg-[#2E2D29]" />
-    </div>
-    <div class="space-y-3 my-auto">
-      <div
-        class="w-3/4 h-16 rounded-lg bg-[#FFFFFF]/80 dark:bg-[#2A2926] border border-[#DDD9CE] dark:border-[#363530]"
-      />
-      <div
-        class="w-2/3 ml-auto h-14 rounded-lg bg-[#FFFFFF]/80 dark:bg-[#2A2926] border border-[#DDD9CE] dark:border-[#363530]"
-      />
-    </div>
-    <p class="text-center text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-      선택한 캐릭터 말투로 4컷 대본을 새로 쓰는 중입니다...
-    </p>
-  </div>
-
   <!-- 4-Cut Grid View -->
   <div
-    v-else-if="viewMode === 'grid'"
+    v-if="viewMode === 'grid'"
     class="w-full h-full bg-[#F6F5F0] dark:bg-[#191816] p-3 flex flex-col"
   >
     <div

@@ -18,6 +18,7 @@
     "test:chat": "node --test test/chat.test.js",
     "test:reactions": "node --test test/reactions.test.js",
     "test:comments": "node --test test/comments.test.js",
+    "test:variants": "node --test test/variants.test.js",
     "test:feed": "node --test test/feed.test.js",
     "start": "node server.js",
     "build": "vite build",
@@ -26,7 +27,6 @@
     "lint": "node --check server.js && node --check vite.config.js && node --check src/main.js && node --check src/data/mockToons.js && node --check src/data/adminData.js"
   },
   "dependencies": {
-    "@google/genai": "^3.9.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-vue": "^6.1.1",
     "dotenv": "^17.2.3",
