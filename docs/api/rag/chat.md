@@ -1,0 +1,94 @@
+# 기사별 질문 API
+
+`POST /api/toons/{toonId}/chat`은 현재 공개된 뉴스툰에 연결된 근거에서 답을 발췌한다. 회원과 비회원 모두 사용할 수 있다. 질문은 저장하지 않고 조회수도 올리지 않는다. GMS 시연 배치가 활성화돼도 모델 호출이나 사용량 기록은 없다.
+
+## 요청
+
+`Content-Type: application/json`으로 문자열 필드 `question` 하나만 보낸다. 입력 길이는 앞뒤 공백을 포함해 유니코드 코드 포인트 기준 1~300자다. 공백뿐인 입력, 중복 필드, 추가 필드, 숫자와 배열은 거절한다. 경로에는 [피드](../README.md)에서 받은 문자열 ID를 쓴다. 예시 번호를 고정하거나 숫자로 변환하지 않는다.
+
+```json
+{"question":"키오스크"}
+```
+
+## 성공 응답
+
+아래 예시는 정책브리핑 디지털제품여권 뉴스툰이 `1`로 등록된 경우다. 인용은 `[1]`부터 시작하며 각 번호가 `citations[].number`에 대응한다. 원문은 `ARTICLE`, 추가 자료는 `SUPPLEMENT`다. 링크는 해당 문서의 원문 주소이고 `updatedOn`은 근거 갱신일이다.
+
+```json
+{
+  "toonId": "1",
+  "status": "ANSWERED",
+  "answerType": "LOCAL",
+  "answer": "EU의 디지털제품여권 안내에 따르면 스마트폰이 없어도 온라인 쇼핑 중 노트북으로 여권을 열 수 있다. 일부 매장에서는 전용 기기나 키오스크로 확인할 수도 있다. [1]",
+  "citations": [
+    {
+      "number": 1,
+      "passageId": "eu-dpp-devices",
+      "partNo": 1,
+      "locator": "Consumers · 15. What if a consumer does not own a smartphone?",
+      "kind": "SUPPLEMENT",
+      "title": "Frequently Asked Questions on the Digital Product Passport (DPP)",
+      "publisher": "European Commission",
+      "url": "https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/explore-our-faqs_en",
+      "updatedOn": "2026-12-18"
+    }
+  ]
+}
+```
+
+같은 질문을 근거가 없는 다른 기사에서 하면 HTTP 200과 함께 다음과 같이 응답한다.
+
+```json
+{
+  "toonId": "2",
+  "status": "INSUFFICIENT_EVIDENCE",
+  "answerType": "LOCAL",
+  "answer": "현재 기사와 연결된 자료만으로는 질문에 답하기 어렵습니다.",
+  "citations": []
+}
+```
+
+[검색](README.md#기사별-근거-검색) 결과가 비거나 [로컬 답변기](../../../backend/src/main/java/io/newstoon/rag/LocalAnswer.java)가 근거 부족으로 판단하면 출처를 표시하지 않는다. 질문의 글자 조합 중 30% 이상이 근거에 있어야 한다. 인원, 비용, 날짜, 시기나 특정 연도를 물으면 관련 수치와 표현이 있는지도 확인한다. 이 규칙은 질문의 의미를 완전히 판별할 수 없다. 동의어를 놓치거나 질문과 무관한 수치를 구별하지 못할 수 있다.
+
+## 오류 응답
+
+오류 본문은 `{"code":"INVALID_PARAMETER","message":"question에 공백이 아닌 1~300자의 질문을 입력하세요.","field":"question"}` 형식이다. 필드와 무관한 오류에는 `field`가 `null`이다.
+
+| HTTP | code | 처리 |
+| --- | --- | --- |
+| 400 | `INVALID_PARAMETER` | `toonId` 또는 `question`을 수정한다. |
+| 401 | `INVALID_TOKEN` 등 | 선택적으로 보낸 인증 토큰이 유효한지 확인한다. |
+| 404 | `TOON_NOT_FOUND` | 비공개 또는 미등록 작품이다. 피드를 갱신한다. |
+| 502 | `AI_UNAVAILABLE` | AI 응답기 실패를 표시한다. 현재 로컬 구성에서는 테스트 대역으로만 재현한다. |
+| 500 | `INTERNAL_ERROR` | 조회 등 서버 처리에 실패했다. 잠시 후 다시 시도한다. |
+
+## 화면 연동
+
+- #28에서 기존 Express `POST /api/chat` 호출을 Spring Boot의 기사별 경로로 바꾼다. 기사 본문, 이전 대화, 스타일이나 모델 설정을 보내지 않는다.
+- `answerType: LOCAL`은 화면에서 ‘로컬 발췌’로 표시한다. 미리 저장한 예시 답변은 사용하지 않는다. `answer`를 일반 텍스트로 렌더링하고 출처 링크는 `citations`에서만 만든다.
+- 요청을 시작할 때의 ID와 현재 뉴스툰 ID를 대조하고, 작품이 바뀌면 이전 요청의 성공·오류를 현재 대화에 추가하지 않는다. `INSUFFICIENT_EVIDENCE`는 정상 결과로 처리한다.
+
+## 로컬 검증
+
+`backend/`에서 [자료 등록 안내](storage.md)의 임시 DB에 예시 기사와 근거를 등록한 뒤 같은 PowerShell 창에서 서버를 실행한다.
+
+```powershell
+java -jar $jar @paths
+```
+
+다른 PowerShell 창에서 다음 명령으로 기사별 답변을 비교한다.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api/toons'
+$body = [Text.Encoding]::UTF8.GetBytes('{"question":"키오스크"}')
+foreach ($toon in (Invoke-RestMethod -Uri $api).items) {
+    Invoke-RestMethod -Method Post -Uri "$api/$($toon.id)/chat" -ContentType 'application/json' -Body $body |
+        ConvertTo-Json -Depth 5
+}
+```
+
+[통합 테스트](../../../backend/src/test/java/io/newstoon/seed/ChatApiTest.java)는 합성 이미지와 대본으로 GMS 게시 경로와 사전 제작본 등록 경로를 검증한다. 별도의 임시 H2와 로컬 HTTP 서버로 실행하므로 실제 키가 필요 없다. 외부 오류는 [테스트 응답기](../../../backend/src/test/java/io/newstoon/ai/UnavailableChat.java)를 주입해 재현한다.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=ChatApiTest" test
+```
