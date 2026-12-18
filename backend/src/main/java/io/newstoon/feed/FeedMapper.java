@@ -6,9 +6,13 @@ import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Mapper
 interface FeedMapper {
+    @Select("SELECT toon_id FROM newstoon WHERE toon_id = #{toonId} FOR UPDATE")
+    Optional<Long> lockToon(@Param("toonId") long toonId);
+
     // 정정 도중에도 한 쿼리에서 같은 버전의 출처와 컷을 읽는다. 본문·대본 원본은 가져오지 않는다.
     @Select("""
             <script>

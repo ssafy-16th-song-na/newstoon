@@ -49,7 +49,7 @@
 | **1.1.1** | 1.0 기획·설계 | 1.1 요구사항 정의 | 서비스 컨셉·타겟·문제 정의 및 기능 범위(MoSCoW) 확정 | PM/전원 | M | - | 12/11 | 12/11 | 프로젝트 기획서 (`NEWSTOON_기획서.md`) |
 | **1.1.2** | 1.0 기획·설계 | 1.1 요구사항 정의 | 유스케이스 다이어그램 및 유스케이스 명세서 작성 | PM/전원 | M | 1.1.1 | 12/11 | 12/11 | 유스케이스 명세서 (`USE_CASE.md`) |
 | **1.2.1** | 1.0 기획·설계 | 1.2 외부 API 준비 | 정책브리핑 API 인증, Global Voices 공개 RSS 본문·CC BY 이용 조건 확인, AI API 연동 준비 | BE | M | 1.1.1 | 12/11 | 12/11 | 국내 API 및 Global Voices RSS 응답 샘플 |
-| **1.3.1** | 1.0 기획·설계 | 1.3 아키텍처·설계 | ERD 설계 (`users`, `article`, `newstoon`, `newstoon_cut`, `user_like`, `user_bookmark`, `comment`) | BE | M | 1.1.2 | 12/14 | 12/14 | ERD 및 [로컬 DDL](../backend/src/main/resources/db/schema-h2.sql) |
+| **1.3.1** | 1.0 기획·설계 | 1.3 아키텍처·설계 | ERD 설계 (`users`, `article`, `newstoon`, `newstoon_cut`, `user_like`, `user_bookmark`, `toon_comment`) | BE | M | 1.1.2 | 12/14 | 12/14 | ERD 및 [로컬 DDL](../backend/src/main/resources/db/schema-h2.sql) |
 | **1.3.2** | 1.0 기획·설계 | 1.3 아키텍처·설계 | REST API 명세서 작성 (Auth, Toon, Interaction, Chat, Batch) | BE/FE | M | 1.3.1 | 12/14 | 12/14 | API 명세서 |
 | **1.4.1** | 1.0 기획·설계 | 1.4 UI/환경 세팅 | 화면 설계(홈·릴스·저장함·인증) 및 디자인 토큰 정의 | FE | M | 1.1.2 | 12/14 | 12/14 | 화면 설계서, `tokens.css` |
 | **1.4.2** | 1.0 기획·설계 | 1.4 UI/환경 세팅 | Git 저장소, STS Maven(Java 21) 백엔드 및 Vite Vue 3 프론트 초기 세팅 | BE/FE | M | 1.3.1 | 12/14 | 12/14 | `pom.xml`, `package.json`, 초기 구조 |
@@ -58,7 +58,7 @@
 | **2.2.1** | 2.0 백엔드 개발 | 2.2 회원 인증·인가 | Spring Security Stateless 설정, `JwtProvider` 및 `JwtAuthenticationFilter` 구현 | BE | M | 2.1.1 | 12/15 | 12/15 | `SecurityConfig`, JWT 필터 |
 | **2.2.2** | 2.0 백엔드 개발 | 2.2 회원 인증·인가 | 회원가입(중복 검증·BCrypt), 로그인(JWT 발급), 내 정보 조회(`/api/auth/me`) API | BE | M | 2.2.1 | 12/15 | 12/16 | `AuthController`, `UserService`, `UserMapper.xml` |
 | **2.3.1** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | [피드 목록(대표 이미지·카테고리·페이징) 및 단건 상세(네 컷·자막·출처) API](api/README.md). 시청 집계는 2차 통계의 별도 이벤트로 처리 | BE | M | 2.1.2 | 12/16 | 12/16 | `NewsToonController`, `NewsToonMapper.xml` |
-| **2.3.2** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | 좋아요 토글, 북마크 토글·내 저장함 조회, 한 줄 댓글 조회/등록/본인 삭제 API | BE | S | 2.3.1 | 12/16 | 12/16 | 인터랙션·댓글 API 및 검증 로직 |
+| **2.3.2** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | 좋아요 토글, 북마크 토글·내 저장함 조회, 한 줄 댓글 조회/등록/본인 삭제 API | BE | S | 2.3.1 | 12/16 | 12/16 | [인터랙션](api/reactions.md)·[댓글 API](api/comments.md) 및 검증 로직 |
 | **2.4.1** | 2.0 백엔드 개발 | 2.4 AI 챗봇 | #25 #27 기사별 문단 검색, 출처와 로컬·예시 응답 구분 | BE/AI | S | 2.3.1 | 12/17 | 12/17 | `ChatService`, `ChatController` |
 | **2.5.1** | 2.0 백엔드 개발 | 2.5 뉴스툰 배치 | **국내 정책브리핑 API·해외 Global Voices RSS 필수 수집 Reader**, 본문·작성자·라이선스 매핑, 기사 키와 수정 차수 처리 | BE | M | 2.3.1 | 12/17 | 12/17 | `PublicNewsClient`, `GlobalVoicesFeedClient` |
 | **2.5.2** | 2.0 백엔드 개발 | 2.5 뉴스툰 배치 | #8 #60 이용 조건·4컷 검증과 사전 제작 자료 등록. #54 #55 실행별 전송 기록·한도 | BE/AI | M | 2.1.2, 2.5.1 | 12/17 | 12/18 | 등록 명령·검증기·호출 내역 |

@@ -211,13 +211,13 @@ erDiagram
     article ||--o| newstoon : "원문 재구성"
     users ||--o{ user_like : "좋아요"
     users ||--o{ user_bookmark : "북마크"
-    users ||--o{ comment : "작성"
+    users ||--o{ toon_comment : "작성"
     users ||--o{ newstoon_variant : "커스텀 생성"
     newstoon ||--o{ newstoon_cut : "기본 4컷 보유"
     newstoon ||--o{ newstoon_variant : "캐릭터 버전 보유"
     newstoon ||--o{ user_like : "대상"
     newstoon ||--o{ user_bookmark : "대상"
-    newstoon ||--o{ comment : "대상"
+    newstoon ||--o{ toon_comment : "대상"
     character_style ||--o{ newstoon_variant : "화풍 적용"
     newstoon_variant ||--o{ newstoon_cut : "커스텀 4컷 보유"
 
@@ -297,7 +297,7 @@ erDiagram
         BIGINT toon_id FK
         TIMESTAMP created_at
     }
-    comment {
+    toon_comment {
         BIGINT comment_id PK
         BIGINT user_id FK
         BIGINT toon_id FK
@@ -315,7 +315,7 @@ erDiagram
 | **`character_style`** | 기본 제공 캐릭터·화풍 프리셋 목록 및 저작권 안전 변환용 `style_dna_prompt`, 말투 가이드 |
 | **`newstoon_variant`** | 특정 뉴스툰에 사용자 지정 캐릭터·화풍을 적용해 생성·캐싱된 버전 정보 (정정 차수·캐릭터·화풍·프롬프트 버전 포함) |
 | **`newstoon_cut`** | 컷 순서(1~4), 로컬 이미지 키과 대체 텍스트, 화자와 말풍선 타입, 대사·자막과 주석을 저장한다. 첫 컷이 대표 이미지이며 기승전결은 컷 순서로 정한다. |
-| **`user_like` / `user_bookmark` / `comment`** | 사용자 인터랙션(복합 유니크 키로 중복 좋아요·북마크 방지) 및 300자 한 줄 댓글 |
+| **`user_like` / `user_bookmark` / `toon_comment`** | 사용자 인터랙션(복합 유니크 키로 중복 좋아요·북마크 방지) 및 300자 한 줄 댓글 |
 
 ---
 
@@ -332,7 +332,7 @@ erDiagram
 | **캐릭터 커스텀** | `POST /api/toons/{toonId}/variants` | 필요 | `{ styleKey, customPrompt }`로 대화형 말풍선 4컷 만화 생성(준비된 버전 또는 허용된 로컬 생성) |
 | 인터랙션 | `POST /api/toons/{toonId}/like`, `POST /api/toons/{toonId}/bookmark` | 필요 | [좋아요·북마크 토글과 최신 좋아요 수](api/reactions.md) |
 | 인터랙션 | `GET /api/toons/{toonId}/reactions`, `GET /api/users/me/bookmarks` | 필요 | 내 좋아요·북마크 상태 조회와 최근 저장 순 목록 |
-| 댓글 | `GET/POST /api/toons/{toonId}/comments`, `DELETE /api/comments/{commentId}` | 조회 불필요 / 작성·삭제 필요 | 댓글 조회, 등록(1~300자), 본인 댓글 삭제 |
+| 댓글 | `GET/POST /api/toons/{toonId}/comments`, `DELETE /api/comments/{commentId}` | 조회 불필요 / 작성·삭제 필요 | [댓글 조회, 등록(1~300자), 본인 댓글 삭제](api/comments.md) |
 | AI 챗봇 | `POST /api/toons/{toonId}/chat` | 선택 | 기사별 근거 검색과 인용, 예시 응답 구분 |
 | 배치 | `POST /api/batch/run` | 필요 (`ADMIN`) | 공급원과 모드 선택 후 `202 Accepted`와 실행 ID 반환. 동일 작업의 동시 시작은 차단한다. |
 | 배치 관리 | 실행 목록·상세 및 재실행 (#16·#17) | 필요 (`ADMIN`) | 모드, 수집 결과, 단계별 상태와 완료 컷 수, 차단·실패 사유, 게시 여부를 실행 ID로 확인한다. |
