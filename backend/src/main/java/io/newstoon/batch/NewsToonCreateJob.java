@@ -77,6 +77,16 @@ public class NewsToonCreateJob {
         this.quality = quality;
     }
 
+    // 시연 화면에는 실행 가능 여부만 반환한다. 실행 시 권한과 설정을 다시 검사한다.
+    boolean gmsEnabled() {
+        try {
+            policy.start(Mode.GMS).checkImageOptions(size, quality);
+            return true;
+        } catch (AiException unavailable) {
+            return false;
+        }
+    }
+
     public JobExecution run(Provider provider, LocalDate date, Mode mode) throws JobExecutionException {
         return launch(operator, provider, date, mode, null, null);
     }

@@ -4,6 +4,7 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
+import { adminProxy } from "./adminProxy.js";
 
 dotenv.config();
 
@@ -13,64 +14,15 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = (process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
-const IS_EXTERNAL_BIND = !LOOPBACK_HOSTS.has(HOST.toLowerCase());
-
 app.use(express.json({ limit: "256kb" }));
 
-// ============================================================
-// Server-Side Admin Authentication (Bearer Session + scrypt)
-// ============================================================
+// Reader prototype sessions
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const SESSION_SIGNING_KEY =
   process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 
-// In-memory active admin sessions: sessionId -> { adminEmail, expiresAt }
-const activeAdminSessions = new Map();
-
-// One-time first-run claimed admin hash (used only when ADMIN_PASSCODE env var is unset)
-let claimedAdminCredential = null;
-
-// Basic per-IP failed login rate limiter (10 attempts per 10 minutes)
-const loginAttemptsByIp = new Map();
 const MAX_LOGIN_FAILURES = 10;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
-
-function getEnvAdminPasscode() {
-  const raw = process.env.ADMIN_PASSCODE;
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
-}
-
-function getEnvAdminSetupToken() {
-  const raw = process.env.ADMIN_SETUP_TOKEN;
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
-}
-
-function isLoopbackAddress(addr) {
-  if (typeof addr !== "string") return false;
-  const normalized = addr.trim().toLowerCase();
-  return (
-    normalized === "127.0.0.1" ||
-    normalized === "::1" ||
-    normalized === "::ffff:127.0.0.1"
-  );
-}
-
-function canAllowAdminSetup(req) {
-  const envConfigured = Boolean(getEnvAdminPasscode());
-  if (envConfigured || claimedAdminCredential !== null) {
-    return { allowed: false, requiresSetupToken: false };
-  }
-  const setupToken = getEnvAdminSetupToken();
-  const isLocalClient = isLoopbackAddress(req.socket?.remoteAddress);
-  if (!IS_EXTERNAL_BIND && isLocalClient && !setupToken) {
-    return { allowed: true, requiresSetupToken: false };
-  }
-  if (setupToken) {
-    return { allowed: true, requiresSetupToken: true };
-  }
-  return { allowed: false, requiresSetupToken: true };
-}
 
 function constantTimeStringEqual(a, b) {
   const digestA = crypto.createHash("sha256").update(String(a)).digest();
@@ -98,14 +50,6 @@ function signSessionId(sessionId) {
     .digest("hex");
 }
 
-function createAdminSession(adminEmail) {
-  const sessionId = crypto.randomBytes(24).toString("hex");
-  const expiresAt = Date.now() + SESSION_TTL_MS;
-  activeAdminSessions.set(sessionId, { adminEmail, expiresAt });
-  const token = `${sessionId}.${signSessionId(sessionId)}`;
-  return { token, adminEmail, expiresAt };
-}
-
 function extractBearerToken(req) {
   const header = req.headers.authorization;
   if (typeof header !== "string" || !header.startsWith("Bearer ")) {
@@ -114,240 +58,6 @@ function extractBearerToken(req) {
   const token = header.slice(7).trim();
   return token.length > 0 ? token : null;
 }
-
-function verifyAdminToken(token) {
-  if (!token || typeof token !== "string") return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [sessionId, sigHex] = parts;
-  if (!sessionId || !sigHex) return null;
-
-  const expectedSigHex = signSessionId(sessionId);
-  if (!constantTimeStringEqual(sigHex, expectedSigHex)) {
-    return null;
-  }
-
-  const session = activeAdminSessions.get(sessionId);
-  if (!session) return null;
-  if (Date.now() > session.expiresAt) {
-    activeAdminSessions.delete(sessionId);
-    return null;
-  }
-  return { sessionId, ...session };
-}
-
-function requireAdminAuth(req, res, next) {
-  res.setHeader("Cache-Control", "no-store");
-  const token = extractBearerToken(req);
-  const session = verifyAdminToken(token);
-  if (!session) {
-    res.status(401).json({ error: "관리자 인증이 필요합니다." });
-    return;
-  }
-  req.adminSession = session;
-  next();
-}
-
-function checkLoginRateLimit(ipKey) {
-  const now = Date.now();
-  const record = loginAttemptsByIp.get(ipKey);
-  if (!record || now > record.resetAt) {
-    return { allowed: true };
-  }
-  if (record.count >= MAX_LOGIN_FAILURES) {
-    return { allowed: false, retryAfterSec: Math.ceil((record.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
-}
-
-function recordLoginFailure(ipKey) {
-  const now = Date.now();
-  const record = loginAttemptsByIp.get(ipKey);
-  if (!record || now > record.resetAt) {
-    loginAttemptsByIp.set(ipKey, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
-  } else {
-    record.count += 1;
-  }
-}
-
-app.get("/api/admin/auth/status", (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  const envConfigured = Boolean(getEnvAdminPasscode());
-  const setupPolicy = canAllowAdminSetup(req);
-  const needsSetup = !envConfigured && claimedAdminCredential === null && setupPolicy.allowed;
-  const session = verifyAdminToken(extractBearerToken(req));
-  res.json({
-    authenticated: Boolean(session),
-    adminEmail: session ? session.adminEmail : null,
-    needsSetup,
-    envConfigured,
-    setupAllowed: setupPolicy.allowed,
-    requiresSetupToken: setupPolicy.requiresSetupToken,
-  });
-});
-
-app.post("/api/admin/auth/setup", (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  const envConfigured = Boolean(getEnvAdminPasscode());
-  if (envConfigured || claimedAdminCredential !== null) {
-    res.status(403).json({
-      error: "관리자 비밀번호가 이미 설정되어 있습니다. 로그인 화면을 이용해 주세요.",
-    });
-    return;
-  }
-
-  const setupPolicy = canAllowAdminSetup(req);
-  if (!setupPolicy.allowed) {
-    res.status(403).json({
-      error:
-        "외부 바인딩 환경에서는 최초 관리자 설정이 비활성화됩니다. ADMIN_PASSCODE 또는 ADMIN_SETUP_TOKEN을 설정해 주세요.",
-    });
-    return;
-  }
-
-  if (setupPolicy.requiresSetupToken) {
-    const ipKey = `setup:${req.ip || "local"}`;
-    const rate = checkLoginRateLimit(ipKey);
-    if (!rate.allowed) {
-      res.setHeader("Retry-After", String(rate.retryAfterSec));
-      res.status(429).json({
-        error: `초기 설정 시도가 너무 많습니다. ${Math.max(1, Math.ceil(rate.retryAfterSec / 60))}분 후 다시 시도해 주세요.`,
-      });
-      return;
-    }
-
-    const headerToken = req.headers["x-admin-setup-token"];
-    const bodyToken = req.body?.setupToken;
-    const providedToken =
-      typeof headerToken === "string" && headerToken.trim().length > 0
-        ? headerToken.trim()
-        : typeof bodyToken === "string" && bodyToken.trim().length > 0
-          ? bodyToken.trim()
-          : null;
-
-    const expectedToken = getEnvAdminSetupToken();
-    if (!providedToken || !expectedToken || !constantTimeStringEqual(providedToken, expectedToken)) {
-      recordLoginFailure(ipKey);
-      res.status(401).json({
-        error: "관리자 초기 설정 사전 인증 토큰(X-Admin-Setup-Token)이 필요합니다.",
-      });
-      return;
-    }
-    loginAttemptsByIp.delete(ipKey);
-  }
-
-  const { password, adminEmail } = req.body ?? {};
-  if (typeof password !== "string" || password.trim().length < 8 || password.length > 128) {
-    res.status(400).json({
-      error: "관리자 비밀번호는 8자 이상 128자 이하로 입력해 주세요.",
-    });
-    return;
-  }
-
-  const normalizedEmail =
-    typeof adminEmail === "string" &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) &&
-    adminEmail.trim().length <= 120
-      ? adminEmail.trim()
-      : "admin@newstoon.kr";
-
-  const { salt, hash } = hashPasswordScrypt(password.trim());
-  claimedAdminCredential = {
-    salt,
-    hash,
-    adminEmail: normalizedEmail,
-  };
-
-  const session = createAdminSession(normalizedEmail);
-  res.status(201).json(session);
-});
-
-app.post("/api/admin/auth/login", (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  const ipKey = req.ip || "local";
-  const rate = checkLoginRateLimit(ipKey);
-  if (!rate.allowed) {
-    res.status(429).json({
-      error: `로그인 시도가 너무 많습니다. ${Math.max(1, Math.ceil(rate.retryAfterSec / 60))}분 후 다시 시도해 주세요.`,
-    });
-    return;
-  }
-
-  const { password, adminEmail } = req.body ?? {};
-  if (typeof password !== "string" || password.trim().length === 0 || password.length > 128) {
-    res.status(400).json({ error: "비밀번호를 입력해 주세요." });
-    return;
-  }
-
-  const candidate = password.trim();
-  const envPasscode = getEnvAdminPasscode();
-
-  if (envPasscode) {
-    // Configured environment secret always overrides any claimed fallback hash
-    if (!constantTimeStringEqual(candidate, envPasscode)) {
-      recordLoginFailure(ipKey);
-      res.status(401).json({ error: "관리자 비밀번호가 올바르지 않습니다." });
-      return;
-    }
-    loginAttemptsByIp.delete(ipKey);
-    const resolvedEmail =
-      typeof adminEmail === "string" &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) &&
-      adminEmail.trim().length <= 120
-        ? adminEmail.trim()
-        : "admin@newstoon.kr";
-    res.json(createAdminSession(resolvedEmail));
-    return;
-  }
-
-  if (!claimedAdminCredential) {
-    const setupPolicy = canAllowAdminSetup(req);
-    if (!setupPolicy.allowed) {
-      res.status(403).json({
-        error:
-          "외부 바인딩 환경에서는 서버 환경변수 ADMIN_PASSCODE를 설정한 뒤 로그인해 주세요.",
-      });
-      return;
-    }
-    res.status(409).json({
-      error: "먼저 최초 관리자 비밀번호를 설정해 주세요.",
-      needsSetup: true,
-      requiresSetupToken: setupPolicy.requiresSetupToken,
-    });
-    return;
-  }
-
-  const valid = verifyPasswordScrypt(
-    candidate,
-    claimedAdminCredential.salt,
-    claimedAdminCredential.hash
-  );
-  if (!valid) {
-    recordLoginFailure(ipKey);
-    res.status(401).json({ error: "관리자 비밀번호가 올바르지 않습니다." });
-    return;
-  }
-
-  loginAttemptsByIp.delete(ipKey);
-  res.json(createAdminSession(claimedAdminCredential.adminEmail));
-});
-
-app.post("/api/admin/auth/logout", (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  const session = verifyAdminToken(extractBearerToken(req));
-  if (session) {
-    activeAdminSessions.delete(session.sessionId);
-  }
-  res.json({ ok: true });
-});
-
-app.get("/api/admin/verify", requireAdminAuth, (req, res) => {
-  res.json({
-    authenticated: true,
-    adminEmail: req.adminSession.adminEmail,
-    expiresAt: req.adminSession.expiresAt,
-  });
-});
 
 // ============================================================
 // Server-Side User Authentication & Profile Management
@@ -1230,11 +940,14 @@ ${targetPersona}
 });
 
 async function startServer() {
+  if (process.env.NODE_ENV !== "production" && process.argv.includes("--mock-feed")) {
+    const { feedMock } = await import("./mocks/feed.js");
+    app.use("/api/toons", feedMock);
+    app.use(["/api/admin", "/api/batch"], (_req, res) => res.status(503).json({ code: "FEED_ONLY" }));
+  } else {
+    app.use(adminProxy());
+  }
   if (process.env.NODE_ENV !== "production") {
-    if (process.argv.includes("--mock-feed")) {
-      const { feedMock } = await import("./mocks/feed.js");
-      app.use("/api/toons", feedMock);
-    }
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -1251,11 +964,6 @@ async function startServer() {
 
   app.listen(PORT, HOST, () => {
     console.log(`NewsToon server listening on http://${HOST}:${PORT}`);
-    if (IS_EXTERNAL_BIND && !getEnvAdminPasscode() && !getEnvAdminSetupToken()) {
-      console.warn(
-        "External bind detected without ADMIN_PASSCODE or ADMIN_SETUP_TOKEN: /api/admin/auth/setup is disabled."
-      );
-    }
   });
 }
 

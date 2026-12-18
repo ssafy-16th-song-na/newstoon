@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref, watch } from "vue";
+import { ref } from "vue";
+import { adminApi } from "../admin/api.js";
 import { KeyRound, Loader2, Lock, Mail, Shield, User, UserPlus, X } from "lucide-vue-next";
 
 const props = defineProps({
@@ -23,49 +24,12 @@ const readerAgeGroup = ref("20s");
 const readerGender = ref("UNSPECIFIED");
 
 // Admin auth state
-const isCheckingAdmin = ref(false);
-const adminStatusLoaded = ref(false);
-const adminNeedsSetup = ref(false);
-const adminRequiresSetupToken = ref(false);
-const adminEmail = ref("admin@newstoon.kr");
+const adminEmail = ref("");
 const adminPassword = ref("");
-const adminConfirmPassword = ref("");
-const adminSetupToken = ref("");
 
 // Shared submission & error state
 const isSubmitting = ref(false);
 const errorMessage = ref("");
-
-async function fetchAdminAuthStatus() {
-  isCheckingAdmin.value = true;
-  errorMessage.value = "";
-  try {
-    const res = await fetch("/api/admin/auth/status");
-    const data = await res.json();
-    if (res.ok) {
-      adminNeedsSetup.value = Boolean(data.needsSetup);
-      adminRequiresSetupToken.value = Boolean(data.requiresSetupToken);
-      adminStatusLoaded.value = true;
-    }
-  } catch {
-    errorMessage.value = "관리자 인증 상태를 확인하지 못했습니다.";
-  } finally {
-    isCheckingAdmin.value = false;
-  }
-}
-
-watch(authRole, (nextRole) => {
-  errorMessage.value = "";
-  if (nextRole === "admin" && !adminStatusLoaded.value) {
-    fetchAdminAuthStatus();
-  }
-});
-
-onMounted(() => {
-  if (props.open && authRole.value === "admin") {
-    fetchAdminAuthStatus();
-  }
-});
 
 function switchRole(role) {
   authRole.value = role;
@@ -153,69 +117,18 @@ async function handleReaderSubmit() {
 }
 
 async function handleAdminSubmit() {
-  errorMessage.value = "";
-  const trimmedPw = adminPassword.value.trim();
-  const trimmedSetupToken = adminSetupToken.value.trim();
-
-  if (adminNeedsSetup.value) {
-    if (adminRequiresSetupToken.value && !trimmedSetupToken) {
-      errorMessage.value = "관리자 초기 설정 사전 인증 토큰을 입력해 주세요.";
-      return;
-    }
-    if (trimmedPw.length < 8) {
-      errorMessage.value = "최초 관리자 비밀번호는 8자 이상으로 설정해 주세요.";
-      return;
-    }
-    if (trimmedPw !== adminConfirmPassword.value.trim()) {
-      errorMessage.value = "비밀번호 확인이 일치하지 않습니다.";
-      return;
-    }
-  } else if (!trimmedPw) {
-    errorMessage.value = "관리자 비밀번호를 입력해 주세요.";
-    return;
-  }
-
+  if (isSubmitting.value) return;
   isSubmitting.value = true;
+  errorMessage.value = "";
   try {
-    const endpoint = adminNeedsSetup.value
-      ? "/api/admin/auth/setup"
-      : "/api/admin/auth/login";
-    const headers = { "Content-Type": "application/json" };
-    if (adminNeedsSetup.value && adminRequiresSetupToken.value) {
-      headers["X-Admin-Setup-Token"] = trimmedSetupToken;
-    }
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        adminEmail: adminEmail.value.trim(),
-        password: trimmedPw,
-      }),
+    const data = await adminApi("/api/admin/auth/login", {
+      email: adminEmail.value.trim(), password: adminPassword.value,
     });
-    const data = await res.json();
-
-    if (!res.ok) {
-      if (data.needsSetup) {
-        adminNeedsSetup.value = true;
-      }
-      if (typeof data.requiresSetupToken === "boolean") {
-        adminRequiresSetupToken.value = data.requiresSetupToken;
-      }
-      errorMessage.value = data.error || "관리자 인증에 실패했습니다.";
-      return;
-    }
-
-    adminPassword.value = "";
-    adminConfirmPassword.value = "";
-    adminSetupToken.value = "";
-    emit("adminAuthenticated", {
-      token: data.token,
-      adminEmail: data.adminEmail,
-      wasInitialSetup: adminNeedsSetup.value,
-    });
-  } catch {
-    errorMessage.value = "서버와 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.";
+    emit("adminAuthenticated", data);
+  } catch (error) {
+    errorMessage.value = error.message;
   } finally {
+    adminPassword.value = "";
     isSubmitting.value = false;
   }
 }
@@ -260,7 +173,7 @@ async function handleAdminSubmit() {
             class="font-editorial text-base font-extrabold text-[#171717] dark:text-[#EDEDEA]"
           >
             <template v-if="authRole === 'admin'">
-              {{ adminNeedsSetup ? "관리자 최초 비밀번호 설정" : "관리자 로그인" }}
+              관리자 로그인
             </template>
             <template v-else>
               {{ readerMode === "register" ? "독자 회원가입" : "뉴스툰 로그인" }}
@@ -525,26 +438,12 @@ async function handleAdminSubmit() {
       </template>
 
       <!-- ========================================= -->
-      <!-- ADMIN FORM (LOGIN / FIRST-RUN SETUP)      -->
+      <!-- ADMIN LOGIN -->
       <!-- ========================================= -->
       <template v-else>
-        <div
-          v-if="isCheckingAdmin"
-          class="p-8 flex flex-col items-center gap-2.5 text-xs text-[#6E6C64] dark:text-[#8E8C84]"
-        >
-          <Loader2 :stroke-width="1.75" class="w-5 h-5 animate-spin text-[#D9381E]" />
-          <span>관리자 인증 상태를 확인하고 있습니다...</span>
-        </div>
-
-        <form v-else class="p-5 space-y-4" @submit.prevent="handleAdminSubmit">
+        <form class="p-5 space-y-4" @submit.prevent="handleAdminSubmit">
           <p class="text-xs text-[#575650] dark:text-[#A4A29A] leading-relaxed">
-            <template v-if="adminNeedsSetup">
-              아직 관리자 비밀번호가 등록되지 않았습니다. 지금 사용할 비밀번호를 설정하면
-              서버에 암호화되어 저장되며, 로그인 후 <strong>관리자 콘솔</strong> 메뉴가 표시됩니다.
-            </template>
-            <template v-else>
-              관리자 인증을 완료한 세션에서만 <strong>관리자 콘솔</strong>(배치 현황 · 신문별 통계 · 공지 · 회원 관리)이 표시됩니다.
-            </template>
+            관리자 권한이 있는 뉴스툰 계정으로 로그인해 주세요.
           </p>
 
           <div class="space-y-1">
@@ -557,7 +456,7 @@ async function handleAdminSubmit() {
             <input
               id="a-email-input"
               v-model="adminEmail"
-              type="email"
+              type="email" required
               autocomplete="username"
               placeholder="admin@newstoon.kr"
               class="w-full px-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
@@ -569,7 +468,7 @@ async function handleAdminSubmit() {
               for="a-pw-input"
               class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]"
             >
-              {{ adminNeedsSetup ? "새 관리자 비밀번호 (8자 이상)" : "관리자 비밀번호" }}
+              관리자 비밀번호
             </label>
             <div class="relative flex items-center">
               <KeyRound
@@ -580,54 +479,7 @@ async function handleAdminSubmit() {
                 id="a-pw-input"
                 v-model="adminPassword"
                 type="password"
-                :autocomplete="adminNeedsSetup ? 'new-password' : 'current-password'"
-                :placeholder="adminNeedsSetup ? '8자 이상 비밀번호 입력' : '관리자 비밀번호 입력'"
-                class="w-full pl-9 pr-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-              />
-            </div>
-          </div>
-
-          <div v-if="adminNeedsSetup" class="space-y-1">
-            <label
-              for="a-pw-confirm"
-              class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]"
-            >
-              비밀번호 확인
-            </label>
-            <div class="relative flex items-center">
-              <Lock
-                :stroke-width="1.75"
-                class="w-4 h-4 text-[#8E8C84] absolute left-3 pointer-events-none"
-              />
-              <input
-                id="a-pw-confirm"
-                v-model="adminConfirmPassword"
-                type="password"
-                autocomplete="new-password"
-                placeholder="비밀번호를 한 번 더 입력"
-                class="w-full pl-9 pr-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-              />
-            </div>
-          </div>
-
-          <div v-if="adminNeedsSetup && adminRequiresSetupToken" class="space-y-1">
-            <label
-              for="a-setup-token"
-              class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]"
-            >
-              초기 설정 사전 인증 토큰
-            </label>
-            <div class="relative flex items-center">
-              <Shield
-                :stroke-width="1.75"
-                class="w-4 h-4 text-[#8E8C84] absolute left-3 pointer-events-none"
-              />
-              <input
-                id="a-setup-token"
-                v-model="adminSetupToken"
-                type="password"
-                autocomplete="off"
-                placeholder="서버 ADMIN_SETUP_TOKEN 입력"
+                autocomplete="current-password" required placeholder="관리자 비밀번호 입력"
                 class="w-full pl-9 pr-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
               />
             </div>
@@ -651,7 +503,7 @@ async function handleAdminSubmit() {
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#D9381E] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
             >
               <Loader2 v-if="isSubmitting" :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
-              <span>{{ adminNeedsSetup ? "비밀번호 설정 후 로그인" : "관리자 로그인" }}</span>
+              <span>관리자 로그인</span>
             </button>
           </div>
         </form>

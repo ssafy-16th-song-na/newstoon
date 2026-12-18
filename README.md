@@ -44,7 +44,7 @@ pnpm dev
 
 [사전 제작 자료를 등록](docs/seed-import.md)한 뒤 Spring Boot를 실행하면 [피드 목록](http://127.0.0.1:8080/api/toons)과 `GET /api/toons/{toonId}`에서 국내외 뉴스툰을 조회할 수 있습니다. 등록한 공개본이 없으면 빈 목록이 반환됩니다. [필터와 상세 응답 확인 방법](docs/api/README.md)을 참고하세요.
 
-Vue 화면은 기존 로컬 데이터를 사용합니다. `frontend/`에서 `pnpm dev:feed`로 실행한 3000번 포트의 `/api/toons`는 프론트엔드 개발용 모의 응답입니다.
+[관리자 콘솔](http://127.0.0.1:3000/admin/batch)에서 정책브리핑과 Global Voices 배치를 실행하고 진행 상태를 확인합니다. 기본값은 MOCK입니다. [계정 준비 및 비용 없는 시연 절차](docs/api/admin-console.md)를 참고하세요. 홈과 릴스 목록은 기존 로컬 데이터를 사용합니다. `frontend/`에서 `pnpm dev:feed`로 실행한 3000번 포트의 `/api/toons`는 프론트엔드 개발용 모의 응답입니다.
 
 ### 회원 인증과 관리자 권한
 
@@ -248,7 +248,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기
