@@ -169,6 +169,10 @@ public final class GenerationPolicy {
             return new GmsImages(this, result.article(), size, quality);
         }
 
+        public void checkImageOptions(String size, String quality) {
+            image().checkRequest(1, size, quality);
+        }
+
         AiSettings.Image image() {
             requireGms();
             return image;
