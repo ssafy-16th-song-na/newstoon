@@ -10,6 +10,9 @@ const adminGet = /^\/api\/(?:admin\/(?:verify|batch\/executions(?:\/[1-9]\d{0,18
 const adminPost = /^\/api\/batch\/(?:run|executions\/[1-9]\d{0,18}\/retry)$/;
 const memberGet = /^\/api\/admin\/members(?:\/[1-9]\d{0,18})?$/;
 const memberStatus = /^\/api\/admin\/members\/[1-9]\d{0,18}\/status$/;
+const publicNotices = /^\/api\/notices(?:\/[1-9]\d{0,18})?$/;
+const noticeItem = /^\/api\/admin\/notices\/[1-9]\d{0,18}$/;
+const noticeFlag = /^\/api\/admin\/notices\/[1-9]\d{0,18}\/(?:pin|status)$/;
 const detail = /^\/api\/toons\/[1-9]\d{0,18}$/;
 const panel = /^\/images\/toons\/[a-zA-Z0-9_-]+\/0[1-4]\.jpg$/;
 
@@ -91,7 +94,7 @@ export function adminProxy(request = fetch) {
     }
     const headers = { Authorization: "Bearer " + session.token };
     const init = { method: req.method, headers };
-    if (req.method === "POST" || req.method === "PATCH") {
+    if (["POST", "PUT", "PATCH"].includes(req.method)) {
       headers["Content-Type"] = "application/json";
       if (req.method === "POST" && req.get("Idempotency-Key")) {
         headers["Idempotency-Key"] = req.get("Idempotency-Key");
@@ -100,6 +103,7 @@ export function adminProxy(request = fetch) {
     }
     const response = await upstream(req.originalUrl, init);
     if ([401, 403].includes(response.status)) forget(req, res);
+    if (response.status === 204) return res.status(204).end();
     res.status(response.status).json(await response.json());
   });
   router.get(adminGet, forward);
@@ -107,6 +111,18 @@ export function adminProxy(request = fetch) {
   router.get(memberGet, forward);
   router.patch(memberStatus, forward);
 
+  router.get(["/api/admin/notices", noticeItem], forward);
+  router.post("/api/admin/notices", forward);
+  router.put(noticeItem, forward);
+  router.patch(noticeFlag, forward);
+  router.delete(noticeItem, forward);
+
+  // Public detail GET counts a view. Preserve HEAD for visibility checks.
+  router.get(publicNotices, handle(async (req, res) => {
+    const response = await upstream(req.originalUrl, { method: req.method });
+    if (req.method === "HEAD") return res.status(response.status).end();
+    res.status(response.status).json(await response.json());
+  }));
   router.get(detail, handle(async (req, res) => {
     const response = await upstream(req.path);
     res.status(response.status).json(await response.json());
