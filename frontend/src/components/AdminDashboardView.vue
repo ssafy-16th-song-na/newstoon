@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-vue-next";
 import BatchConsole from "./BatchConsole.vue";
+import MemberConsole from "./MemberConsole.vue";
 import { AGE_GROUP_META, NOTICE_CATEGORIES } from "../data/adminData.js";
 
 const props = defineProps({
@@ -24,7 +25,6 @@ const props = defineProps({
   route: { type: Object, required: true },
   failedBatchCount: { type: Number, default: 0 },
   publisherStats: { type: Array, required: true },
-  members: { type: Array, required: true },
   toonsCount: { type: Number, required: true },
   adminEmail: { type: String, default: "" },
 });
@@ -38,8 +38,6 @@ const emit = defineEmits([
   "deleteNotice",
   "togglePinNotice",
   "togglePublishNotice",
-  "updateMemberRole",
-  "toggleMemberStatus",
   "openUserNotices",
   "adminLogout",
 ]);
@@ -371,57 +369,6 @@ function confirmDeleteNotice(id) {
   emit("deleteNotice", id);
   confirmDeleteNoticeId.value = null;
 }
-
-// ==========================================
-// 4. MEMBERS MANAGEMENT STATE & COMPUTEDS
-// ==========================================
-const memberSearchQuery = ref("");
-const memberRoleFilter = ref("ALL");
-const memberStatusFilter = ref("ALL");
-const expandedMemberId = ref(null);
-
-const memberSummary = computed(() => {
-  const total = props.members.length;
-  const active = props.members.filter((m) => m.status === "ACTIVE").length;
-  const admins = props.members.filter((m) => m.role === "ADMIN").length;
-  const suspended = props.members.filter((m) => m.status === "SUSPENDED").length;
-  return { total, active, admins, suspended };
-});
-
-const filteredMembers = computed(() => {
-  const q = memberSearchQuery.value.trim().toLowerCase();
-  return props.members.filter((m) => {
-    if (memberRoleFilter.value !== "ALL" && m.role !== memberRoleFilter.value) {
-      return false;
-    }
-    if (
-      memberStatusFilter.value !== "ALL" &&
-      m.status !== memberStatusFilter.value
-    ) {
-      return false;
-    }
-    if (!q) return true;
-    return (
-      m.name.toLowerCase().includes(q) ||
-      m.nickname.toLowerCase().includes(q) ||
-      m.email.toLowerCase().includes(q)
-    );
-  });
-});
-
-function memberStatusLabel(status) {
-  if (status === "ACTIVE") return "정상";
-  if (status === "DORMANT") return "휴면";
-  return "정지";
-}
-
-function toggleMemberDetail(id) {
-  expandedMemberId.value = expandedMemberId.value === id ? null : id;
-}
-
-function handleRoleChange(memberId, event) {
-  emit("updateMemberRole", memberId, event.target.value);
-}
 </script>
 
 <template>
@@ -438,7 +385,7 @@ function handleRoleChange(memberId, event) {
           <span>관리자 콘솔</span>
         </h1>
         <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84] mt-1">
-          배치 파이프라인 현황, 신문·매체별 통계, 공지사항 발행 및 회원 권한을 관리합니다.
+          배치 파이프라인 현황, 신문·매체별 통계, 공지사항 발행 및 회원 이용 상태를 관리합니다.
         </p>
       </div>
 
@@ -510,12 +457,6 @@ function handleRoleChange(memberId, event) {
           class="font-mono-num text-[11px] text-[#7A7870] dark:text-[#8E8C84]"
         >
           {{ notices.length }}
-        </span>
-        <span
-          v-else-if="tab.id === 'members'"
-          class="font-mono-num text-[11px] text-[#7A7870] dark:text-[#8E8C84]"
-        >
-          {{ members.length }}
         </span>
         <span
           v-if="activeTab === tab.id"
@@ -1301,237 +1242,9 @@ function handleRoleChange(memberId, event) {
     <!-- ================================================= -->
     <!-- TAB 4: 회원 관리 (MEMBERS MANAGEMENT)              -->
     <!-- ================================================= -->
-    <section v-else-if="activeTab === 'members'" class="space-y-5">
-      <!-- 4-Column Member KPI Strip -->
-      <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E8E5DC] dark:divide-[#2A2926]"
-      >
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            전체 등록 회원
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#171717] dark:text-[#EDEDEA]">
-            {{ memberSummary.total }}명
-          </p>
-        </div>
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            정상 활성 회원
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#1F6E43] dark:text-[#5AB37D]">
-            {{ memberSummary.active }}명
-          </p>
-        </div>
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            관리자 계정
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#171717] dark:text-[#EDEDEA]">
-            {{ memberSummary.admins }}명
-          </p>
-        </div>
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            이용 정지 계정
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#D9381E]">
-            {{ memberSummary.suspended }}명
-          </p>
-        </div>
-      </div>
-
-      <!-- Member Filters & Search -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <select
-            v-model="memberRoleFilter"
-            aria-label="회원 권한 필터"
-            class="px-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-          >
-            <option value="ALL">전체 권한</option>
-            <option value="ADMIN">관리자</option>
-            <option value="USER">일반 독자</option>
-          </select>
-
-          <select
-            v-model="memberStatusFilter"
-            aria-label="회원 상태 필터"
-            class="px-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-          >
-            <option value="ALL">전체 상태</option>
-            <option value="ACTIVE">정상</option>
-            <option value="DORMANT">휴면</option>
-            <option value="SUSPENDED">정지</option>
-          </select>
-        </div>
-
-        <div class="relative flex items-center md:w-72">
-          <Search
-            :stroke-width="1.75"
-            class="w-3.5 h-3.5 text-[#8E8C84] absolute left-3 pointer-events-none"
-          />
-          <input
-            v-model="memberSearchQuery"
-            type="text"
-            placeholder="이름, 닉네임, 이메일 검색"
-            class="w-full pl-8 pr-7 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-          />
-          <button
-            v-if="memberSearchQuery"
-            type="button"
-            class="absolute right-2 text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]"
-            aria-label="검색어 지우기"
-            @click="memberSearchQuery = ''"
-          >
-            <X :stroke-width="1.75" class="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
-      <!-- Members Table -->
-      <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
-      >
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr
-                class="border-b border-[#E8E5DC] dark:border-[#2A2926] bg-[#FAF9F6] dark:bg-[#171614] text-[11.5px] font-semibold text-[#6E6C64] dark:text-[#8E8C84]"
-              >
-                <th class="py-3 px-4">회원 정보</th>
-                <th class="py-3 px-3 whitespace-nowrap">권한</th>
-                <th class="py-3 px-3 whitespace-nowrap">가입일 · 최근 접속</th>
-                <th class="py-3 px-3 text-right whitespace-nowrap">활동 (댓글 · 저장)</th>
-                <th class="py-3 px-3 whitespace-nowrap">상태</th>
-                <th class="py-3 px-4 text-right whitespace-nowrap">관리</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926] text-[13px]">
-              <template v-for="member in filteredMembers" :key="member.id">
-                <tr class="hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors">
-                  <td class="py-3.5 px-4 min-w-[220px]">
-                    <p class="font-bold text-[#171717] dark:text-[#EDEDEA]">
-                      {{ member.name }}
-                      <span class="font-normal text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-                        ({{ member.nickname }})
-                      </span>
-                    </p>
-                    <p class="font-mono-num text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84] mt-0.5">
-                      {{ member.email }}
-                    </p>
-                  </td>
-
-                  <td class="py-3.5 px-3 whitespace-nowrap">
-                    <select
-                      :value="member.role"
-                      :aria-label="`${member.name} 권한 변경`"
-                      class="px-2 py-1 rounded border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-xs font-semibold text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-                      @change="handleRoleChange(member.id, $event)"
-                    >
-                      <option value="ADMIN">관리자</option>
-                      <option value="USER">일반 독자</option>
-                    </select>
-                  </td>
-
-                  <td class="py-3.5 px-3 whitespace-nowrap">
-                    <p class="font-mono-num text-xs text-[#171717] dark:text-[#EDEDEA]">
-                      {{ member.joinedAt }}
-                    </p>
-                    <p class="text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]">
-                      최근 {{ member.lastActiveAt }}
-                    </p>
-                  </td>
-
-                  <td class="py-3.5 px-3 text-right font-mono-num text-xs text-[#575650] dark:text-[#A4A29A] whitespace-nowrap">
-                    댓글 {{ member.commentsCount }} · 저장 {{ member.bookmarksCount }}
-                  </td>
-
-                  <td class="py-3.5 px-3 whitespace-nowrap">
-                    <span
-                      :class="[
-                        'text-xs font-bold',
-                        member.status === 'ACTIVE'
-                          ? 'text-[#1F6E43] dark:text-[#5AB37D]'
-                          : member.status === 'DORMANT'
-                            ? 'text-[#B45309] dark:text-[#F59E0B]'
-                            : 'text-[#D9381E]',
-                      ]"
-                    >
-                      {{ memberStatusLabel(member.status) }}
-                    </span>
-                  </td>
-
-                  <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        class="px-2 py-1 rounded text-xs font-semibold text-[#575650] dark:text-[#A4A29A] hover:text-[#171717] dark:hover:text-[#EDEDEA] hover:bg-[#EFECE4] dark:hover:bg-[#2A2926]"
-                        @click="toggleMemberDetail(member.id)"
-                      >
-                        {{ expandedMemberId === member.id ? "접기" : "상세" }}
-                      </button>
-                      <button
-                        v-if="member.role !== 'ADMIN'"
-                        type="button"
-                        :class="[
-                          'px-2.5 py-1 rounded border text-xs font-bold transition-colors whitespace-nowrap',
-                          member.status === 'SUSPENDED'
-                            ? 'border-[#1F6E43] dark:border-[#5AB37D] text-[#1F6E43] dark:text-[#5AB37D] hover:bg-[#1F6E43] hover:text-white'
-                            : 'border-[#D9381E] text-[#D9381E] hover:bg-[#D9381E] hover:text-white',
-                        ]"
-                        @click="emit('toggleMemberStatus', member.id)"
-                      >
-                        {{ member.status === "SUSPENDED" ? "정지 해제" : "이용 정지" }}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-
-                <!-- Inline Member Detail Row -->
-                <tr
-                  v-if="expandedMemberId === member.id"
-                  class="bg-[#FAF9F6] dark:bg-[#171614]"
-                >
-                  <td colspan="6" class="px-5 py-3.5 text-xs text-[#575650] dark:text-[#A4A29A]">
-                    <div class="flex flex-wrap items-center gap-x-6 gap-y-1.5">
-                      <span>
-                        회원 ID:
-                        <strong class="font-mono-num text-[#171717] dark:text-[#EDEDEA]">
-                          {{ member.id }}
-                        </strong>
-                      </span>
-                      <span>
-                        선호 화풍:
-                        <strong class="text-[#171717] dark:text-[#EDEDEA]">
-                          {{ member.preferredStyle }}
-                        </strong>
-                      </span>
-                      <span>
-                        누적 댓글:
-                        <strong class="font-mono-num text-[#171717] dark:text-[#EDEDEA]">
-                          {{ member.commentsCount }}건
-                        </strong>
-                      </span>
-                      <span>
-                        저장 기사:
-                        <strong class="font-mono-num text-[#171717] dark:text-[#EDEDEA]">
-                          {{ member.bookmarksCount }}편
-                        </strong>
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              </template>
-
-              <tr v-if="filteredMembers.length === 0">
-                <td colspan="6" class="py-10 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-                  검색 조건에 일치하는 회원이 없습니다.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <MemberConsole
+      v-else-if="activeTab === 'members'"
+      @unauthorized="emit('unauthorized')"
+    />
   </div>
 </template>

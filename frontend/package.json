@@ -13,6 +13,7 @@
     "dev:feed": "node server.js --mock-feed",
     "demo:batch": "pnpm build && node test/console-demo.js",
     "test:batch": "node --test test/batch.test.js",
+    "test:members": "node --test test/members.test.js",
     "test:feed": "node --test test/feed.test.js",
     "start": "node server.js",
     "build": "vite build",
