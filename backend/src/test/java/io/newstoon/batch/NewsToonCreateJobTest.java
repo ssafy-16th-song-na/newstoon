@@ -1,0 +1,435 @@
+package io.newstoon.batch;
+
+import com.sun.net.httpserver.HttpServer;
+import io.newstoon.ai.AiUsage;
+import io.newstoon.ai.GenerationPolicy.Mode;
+import io.newstoon.ai.GenerationTestSupport;
+import io.newstoon.ai.GmsRunGuard;
+import io.newstoon.batch.NewsToonCreateJob.Provider;
+import io.newstoon.collection.BatchTestSources;
+import io.newstoon.collection.globalvoices.GlobalVoicesFeedClient;
+import io.newstoon.collection.policy.PolicyBriefingClient;
+import io.newstoon.image.PanelImages;
+import io.newstoon.image.PanelStore;
+import io.newstoon.persistence.*;
+import io.newstoon.storyboard.StoryboardGenerator;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+import static io.newstoon.batch.NewsToonCreateJob.Provider.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class NewsToonCreateJobTest {
+    private static final LocalDate DATE = LocalDate.of(2026, 12, 9);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private final Map<String, Object> settings = new ConcurrentHashMap<>();
+    private final AtomicInteger scripts = new AtomicInteger();
+    private final AtomicInteger images = new AtomicInteger();
+    private HttpServer server;
+    private ConfigurableApplicationContext app;
+    private NewsToonCreateJob job;
+    private JdbcTemplate db;
+    @TempDir static Path uploads;
+    private JsonNode sample;
+    private Article global;
+    private List<Article> policyFeed;
+    private List<Article> globalFeed;
+    private int reads;
+    private int pages;
+    private volatile int failCut;
+    private volatile String script;
+    private volatile boolean stale;
+    private volatile boolean revoke;
+
+    @BeforeAll
+    void open() throws IOException {
+        app = GenerationTestSupport.testApplication("--NEWSTOON_UPLOAD_ROOT=" + uploads,
+                "--logging.level.org.springframework.batch.core.step.AbstractStep=OFF");
+        db = app.getBean(JdbcTemplate.class);
+        assertEquals(0, count("BATCH_JOB_EXECUTION"));
+        sample = json("/comic-generation/examples/onnuri.json");
+        var source = json("/contracts/examples/global-voices.json").get("source");
+        global = new Article("GLOBAL_VOICES", "urn:sample:1", null, "EN", source.get("title").asString(),
+                "Rajab began human rights work in Bahrain in the late 1980s. "
+                        + "In 2002 he co-founded the Bahrain Center for Human Rights. "
+                        + "The following year he founded an organization to protect migrant workers. "
+                        + "In 2011 he took a leading role in establishing the Gulf Centre for Human Rights.",
+                "Global Voices", source.get("author").asString(), DATE.minusDays(1), source.get("url").asString(),
+                null, null);
+        startServer();
+        job = createJob("low");
+    }
+
+    private NewsToonCreateJob createJob(String quality) {
+        var policy = new PolicyBriefingClient("") {
+            @Override public List<Article> fetch(LocalDate date) {
+                assertEquals(DATE, date);
+                reads++;
+                return policyFeed;
+            }
+        };
+        var voices = new GlobalVoicesFeedClient() {
+            @Override public List<Article> fetch() {
+                reads++;
+                return globalFeed;
+            }
+        };
+        var rights = BatchTestSources.offline(app.getBean(ArticleMapper.class), url -> {
+            pages++;
+            assertEquals(global.sourceUrl(), url);
+            return """
+                    <head><link rel="canonical" href="%s"><meta property="og:title" content="%s"></head>
+                    <div class="full-article"><div class="entry-container"><div class="entry">%s</div></div></div>
+                    <div class="postfooter-credits">
+                      <div class="contributor-name"><span class="credit-label">Written by</span>
+                        <a class="user-link">%s</a></div>
+                      <div class="license"><a rel="license" href="https://creativecommons.org/licenses/by/3.0/">CC</a></div>
+                    </div>
+                    """.formatted(url, global.title(), global.body(), global.author());
+        });
+        return new NewsToonCreateJob(app.getBean(JobOperator.class), app.getBean(JobRepository.class),
+                GenerationTestSupport.loopbackPolicy(server.getAddress().getPort(), app.getBean(AiUsage.class), settings),
+                app.getBean(GmsRunGuard.class),
+                new BatchArticles(policy, voices, rights), app.getBean(StoryboardGenerator.class),
+                app.getBean(PanelImages.class), app.getBean(NewsToonPublisher.class), "1024x1536", quality);
+    }
+
+    private void startServer() throws IOException {
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(512, 768, BufferedImage.TYPE_INT_RGB), "png", png);
+        var panel = JSON.writeValueAsBytes(Map.of("data", List.of(Map.of("b64_json",
+                Base64.getEncoder().encodeToString(png.toByteArray())))));
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            try (exchange) {
+                scripts.incrementAndGet();
+                var reply = JSON.createObjectNode().put("id", "test").put("model", "mock-news")
+                        .put("object", "chat.completion").put("created", 1);
+                reply.putArray("choices").addObject().put("index", 0).put("finish_reason", "stop")
+                        .putObject("message").put("role", "assistant").put("content", script);
+                var body = JSON.writeValueAsBytes(reply);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.createContext("/v1/images/generations", exchange -> {
+            try (exchange) {
+                int cut = images.incrementAndGet();
+                if (cut == failCut) {
+                    exchange.sendResponseHeaders(503, -1);
+                    return;
+                }
+                if (revoke && cut == 2) {
+                    settings.put("NEWSTOON_GMS_ENABLED", "false");
+                }
+                if (stale && cut == 4) {
+                    db.update("UPDATE article SET source_revision = '15' WHERE source_article_key = '148977582'");
+                }
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, panel.length);
+                exchange.getResponseBody().write(panel);
+            }
+        });
+        server.start();
+    }
+
+    @AfterAll
+    void close() {
+        if (server != null) server.stop(0);
+        if (app != null) app.close();
+    }
+
+    @BeforeEach
+    void reset() {
+        for (String table : List.of("newstoon_cut", "newstoon", "article", "ai_usage")) {
+            db.update("DELETE FROM " + table);
+        }
+        scripts.set(0);
+        images.set(0);
+        reads = pages = failCut = 0;
+        stale = revoke = false;
+        settings.put("NEWSTOON_GMS_ENABLED", "true");
+        script = sample.get("storyboard").toString();
+        policyFeed = List.of(policy("12"));
+        globalFeed = List.of(global);
+        GenerationTestSupport.authenticate("ROLE_ADMIN");
+    }
+
+    @AfterEach
+    void logout() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Provider.class)
+    void defaultMockUsesOnlyLocalSamples(Provider provider) throws Exception {
+        logout();
+        var execution = app.getBean(NewsToonCreateJob.class).run(provider, DATE, null);
+        assertResult(execution, "MOCK_COMPLETED", 4);
+        assertEquals("MOCK", execution.getJobParameters().getString("mode"));
+        var directory = uploads.resolve("mock").resolve(execution.getExecutionContext().getString("mockDirectory"));
+        try (var files = Files.list(directory)) {
+            assertEquals(4, files.count());
+        }
+        assertEquals(0, count("article") + count("newstoon") + count("newstoon_cut") + count("ai_usage"));
+    }
+
+    @Test
+    void adminAndServerOptionsCheckedBeforePaidRequests() throws Exception {
+        logout();
+        var denied = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(denied, "BLOCKED", 1);
+        assertEquals("ADMIN_REQUIRED", denied.getExecutionContext().getString("reason"));
+        assertEquals(0, reads);
+        GenerationTestSupport.authenticate("ROLE_ADMIN");
+        var invalid = createJob("unsupported").run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(invalid, "BLOCKED", 2);
+        assertEquals("UNSUPPORTED_OPTION", invalid.getExecutionContext().getString("reason"));
+        assertEquals(0, scripts.get() + images.get() + count("ai_usage"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Provider.class)
+    void emptySourceSkipsGeneration(Provider provider) throws Exception {
+        policyFeed = globalFeed = List.of();
+        var empty = job.run(provider, DATE, Mode.GMS);
+        assertResult(empty, "NO_CANDIDATE", 1);
+        assertEquals(1, empty.getExecutionContext().getInt("skip.EMPTY_SOURCE"));
+        assertEquals(0, scripts.get() + images.get() + count("ai_usage"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Provider.class)
+    void publishOnlyOneAndSkipDuplicateOnNextRun(Provider provider) throws Exception {
+        if (provider == GLOBAL_VOICES) {
+            script = json("/storyboard/global-voices.json").toString();
+            globalFeed = List.of(new Article("GLOBAL_VOICES", "other", null, "EN", global.title(),
+                    "Republished from another site", global.publisher(), global.author(), global.publishedDate(),
+                    global.sourceUrl(), null, null), global,
+                    new Article("GLOBAL_VOICES", "urn:sample:2", null, "EN", "Next article",
+                            "Another article about a library.", global.publisher(), global.author(),
+                            global.publishedDate(), "https://globalvoices.org/2026/12/08/second/", null, null));
+        } else {
+            policyFeed = List.of(policy("12"), policy("13", "148977584"));
+        }
+        var published = job.run(provider, DATE, Mode.GMS);
+        assertResult(published, "PUBLISHED", 4);
+        assertEquals(4, published.getExecutionContext().getInt("completedCuts"));
+        assertEquals(1, count("article"));
+        assertEquals(4, count("newstoon_cut"));
+        assertEquals(1, db.queryForObject("""
+                SELECT COUNT(*) FROM newstoon WHERE batch_execution_id = ?
+                  AND generation_source = 'GMS' AND category = ?
+                """, Integer.class, published.getId(), provider == GLOBAL_VOICES ? "GLOBAL" : "POLICY"));
+        assertEquals(5, db.queryForObject("""
+                SELECT COUNT(*) FROM ai_usage u JOIN article a ON u.article_id = a.article_id
+                WHERE u.batch_execution_id = ? AND u.generation_request_id = ?
+                  AND u.outcome = 'SUCCESS' AND a.source_provider = ?
+                """, Integer.class, published.getId(), published.getJobParameters().getString("requestId"), provider.name()));
+        assertEquals(provider == GLOBAL_VOICES ? 3 : 2, published.getExecutionContext().getInt("collected"));
+        assertEquals(provider == GLOBAL_VOICES ? "urn:sample:1" : "148977582",
+                db.queryForObject("SELECT source_article_key FROM article", String.class));
+        policyFeed = List.of(policy("12"), policy("12"));
+        globalFeed = List.of(globalFeed.getFirst(), global, global);
+        var again = job.run(provider, DATE, Mode.GMS);
+        assertResult(again, "NO_CANDIDATE", 1);
+        assertEquals(2, again.getExecutionContext().getInt("skip.DUPLICATE"));
+        if (provider == GLOBAL_VOICES) {
+            assertEquals(1, again.getExecutionContext().getInt("skip.REPRINT"));
+            assertEquals(1, pages);
+        }
+        assertEquals(2, reads);
+        assertEquals(1, scripts.get());
+        assertEquals(4, images.get());
+        assertEquals(5, count("ai_usage"));
+        assertEquals(1, count("newstoon"));
+    }
+
+    @Test
+    void excessiveInputBlocksGenerationBeforeDispatch() throws Exception {
+        settings.put("NEWSTOON_STORYBOARD_MAX_INPUT_TOKENS", "1");
+        try {
+            var blocked = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+            assertResult(blocked, "BLOCKED", 2);
+            assertEquals("INPUT_LIMIT_EXCEEDED", blocked.getExecutionContext().getString("reason"));
+            assertEquals(0, scripts.get() + images.get() + count("ai_usage"));
+        } finally {
+            settings.remove("NEWSTOON_STORYBOARD_MAX_INPUT_TOKENS");
+        }
+    }
+
+    @Test
+    void serverRevocationDuringImagesStopsBeforeNextCall() throws Exception {
+        revoke = true;
+        var denied = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(denied, "BLOCKED", 3);
+        assertEquals("GMS_DISABLED", denied.getExecutionContext().getString("reason"));
+        assertEquals(2, denied.getExecutionContext().getInt("completedCuts"));
+        assertEquals(1, scripts.get());
+        assertEquals(2, images.get());
+        assertEquals(0, count("newstoon") + count("article"));
+    }
+
+    @Test
+    void invalidScriptDoesNotTriggerImagesOrPublishFallback() throws Exception {
+        script = "private-invalid-response";
+        var failed = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(failed, "FAILED", 2);
+        assertEquals("INVALID_RESPONSE", failed.getExecutionContext().getString("reason"));
+        assertEquals(1, scripts.get());
+        assertEquals(0, images.get());
+        assertEquals(0, count("newstoon") + count("article"));
+        assertFalse(failed.getExitStatus().getExitDescription().contains(script));
+    }
+
+    @Test
+    void thirdGlobalPanelFailureLeavesNoPartialFeed() throws Exception {
+        script = json("/storyboard/global-voices.json").toString();
+        failCut = 3;
+        var failed = job.run(GLOBAL_VOICES, DATE, Mode.GMS);
+        assertResult(failed, "FAILED", 3);
+        assertEquals(2, failed.getExecutionContext().getInt("completedCuts"));
+        assertEquals(4, failed.getExecutionContext().getInt("attempts"));
+        assertEquals(1, scripts.get());
+        assertEquals(3, images.get());
+        assertEquals(0, count("article") + count("newstoon") + count("newstoon_cut"));
+    }
+
+    @Test
+    void failedCorrectionRetainsPublishedVersionAndRecordsPartialUsage() throws Exception {
+        var original = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(original, "PUBLISHED", 4);
+        var before = visible();
+        policyFeed = List.of(policy("13"));
+        images.set(0);
+        failCut = 3;
+        var failed = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(failed, "FAILED", 3);
+        assertEquals(2, failed.getExecutionContext().getInt("completedCuts"));
+        assertEquals(3, failed.getExecutionContext().getInt("failedCut"));
+        assertEquals("images", failed.getExecutionContext().getString("failedStep"));
+        assertEquals(3, images.get());
+        assertEquals(2, scripts.get());
+        assertEquals(9, count("ai_usage"));
+        assertEquals(before, visible());
+        assertEquals("12", db.queryForObject("SELECT source_revision FROM article", String.class));
+    }
+
+    @Test
+    void newerCorrectionReplacesOneToonAndRejectsOlderRevisions() throws Exception {
+        var first = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        var before = visible();
+        policyFeed = List.of(policy("13"));
+        var corrected = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(corrected, "PUBLISHED", 4);
+        assertEquals("CORRECTION", corrected.getExecutionContext().getString("selection"));
+        assertEquals(first.getExecutionContext().getLong("toonId"), corrected.getExecutionContext().getLong("toonId"));
+        assertNotEquals(before, visible());
+        assertEquals("13", db.queryForObject("SELECT source_revision FROM article", String.class));
+        assertEquals(1, count("newstoon"));
+        assertEquals(4, count("newstoon_cut"));
+        policyFeed = List.of(policy("12"));
+        var outdated = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(outdated, "NO_CANDIDATE", 1);
+        assertEquals(1, outdated.getExecutionContext().getInt("skip.OUTDATED_REVISION"));
+        assertEquals(2, scripts.get());
+        assertEquals(8, images.get());
+        assertEquals(10, count("ai_usage"));
+    }
+
+    @Test
+    void staleCorrectionCannotReplaceTheLatestPublication() throws Exception {
+        assertResult(job.run(POLICY_BRIEFING, DATE, Mode.GMS), "PUBLISHED", 4);
+        var before = visible();
+        images.set(0);
+        long previousFolders = storedFolders();
+        stale = true;
+        policyFeed = List.of(policy("13"));
+        var failed = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(failed, "FAILED", 4);
+        assertEquals("publish", failed.getExecutionContext().getString("failedStep"));
+        assertEquals("15", db.queryForObject("SELECT source_revision FROM article", String.class));
+        assertEquals(before, visible());
+        assertEquals(previousFolders, storedFolders());
+    }
+
+    private long storedFolders() throws IOException {
+        try (var directories = Files.list(uploads.resolve("images/toons"))) {
+            return directories.count();
+        }
+    }
+
+    private List<Map<String, Object>> visible() {
+        return db.queryForList("""
+                SELECT n.toon_id, n.batch_execution_id, c.cut_order, c.image_url, c.caption_text
+                FROM newstoon n JOIN newstoon_cut c ON n.toon_id = c.toon_id ORDER BY c.cut_order
+                """);
+    }
+
+    private void assertResult(JobExecution actual, String expected, int steps) {
+        var status = expected.equals("FAILED") || expected.equals("BLOCKED") ? BatchStatus.FAILED : BatchStatus.COMPLETED;
+        assertEquals(status, actual.getStatus(), () -> actual.getExecutionContext().toString());
+        var saved = app.getBean(JobRepository.class).getJobExecution(actual.getId());
+        assertNotNull(saved);
+        assertEquals(expected, saved.getExecutionContext().getString("result"));
+        assertEquals(steps, saved.getStepExecutions().size());
+        var attempts = db.queryForObject("SELECT COUNT(*) FROM ai_usage WHERE batch_execution_id = ?",
+                Integer.class, actual.getId());
+        assertEquals(attempts, saved.getExecutionContext().getInt("attempts"));
+        assertEquals(expected, actual.getExecutionContext().getString("result"));
+        assertFalse(saved.getExecutionContext().toString().contains("sample-only"));
+        assertFalse(saved.getExecutionContext().toString().contains(global.title()));
+    }
+
+    private int count(String table) {
+        return db.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+    }
+
+    private Article policy(String revision) {
+        return policy(revision, "148977582");
+    }
+
+    private Article policy(String revision, String key) {
+        var source = sample.at("/request/article");
+        var body = source.get("evidence").valueStream().map(e -> e.get("text").asString())
+                .collect(Collectors.joining("\n"));
+        return new Article("POLICY_BRIEFING", key, revision, "KO", source.get("title").asString(),
+                body, source.get("publisher").asString(), null, DATE, source.get("url").asString().replace("148977582", key),
+                "KOGL_1", source.at("/license/url").asString());
+    }
+
+    private JsonNode json(String path) throws IOException {
+        try (var input = getClass().getResourceAsStream(path)) {
+            return JSON.readTree(Objects.requireNonNull(input));
+        }
+    }
+}

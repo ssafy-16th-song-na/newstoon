@@ -1,5 +1,7 @@
 package io.newstoon.persistence;
 
+import io.newstoon.ai.AiUsage;
+import io.newstoon.ai.AiUsageMapper;
 import io.newstoon.ai.GenerationPolicy.Source;
 import io.newstoon.collection.ArticleDecision;
 import io.newstoon.image.PanelStore;
@@ -23,8 +25,10 @@ public class NewsToonPublisher {
     private final ArticleMapper articles;
     private final NewsToonRepository toons;
     private final PanelStore store;
+    private final AiUsageMapper usage;
 
-    NewsToonPublisher(ArticleMapper articles, NewsToonRepository toons, PanelStore store) {
+    NewsToonPublisher(ArticleMapper articles, NewsToonRepository toons, PanelStore store, AiUsageMapper usage) {
+        this.usage = usage;
         this.articles = articles;
         this.toons = toons;
         this.store = store;
@@ -39,6 +43,23 @@ public class NewsToonPublisher {
     @Transactional
     public long publish(ArticleDecision decision, StoryboardDocument document, String category,
                         Source origin, PanelStore.Stored images) {
+        return publish(decision, document, category, origin, images, null);
+    }
+
+    /** 게시본과 사용량의 기사 연결을 함께 커밋한다. 실패하면 이전 공개본만 남는다. */
+    @Transactional
+    public long publishBatch(ArticleDecision decision, StoryboardDocument document, String category,
+                             PanelStore.Stored images, AiUsage.Generation generation) {
+        Objects.requireNonNull(generation.batchExecutionId());
+        if (toons.hasPublishedImages(images.generationId())) {
+            throw new IllegalArgumentException("이미 공개한 이미지 묶음입니다.");
+        }
+        store.preparePublication(images);
+        return publish(decision, document, category, Source.GMS, images, generation);
+    }
+
+    private long publish(ArticleDecision decision, StoryboardDocument document, String category,
+                         Source origin, PanelStore.Stored images, AiUsage.Generation generation) {
         Objects.requireNonNull(origin);
         Article article = switch (decision) {
             case NewArticle item -> item.article();
@@ -55,6 +76,9 @@ public class NewsToonPublisher {
             throw new IllegalArgumentException("원문·카테고리·이미지 묶음을 확인하세요.");
         }
         long id = saveArticle(decision, article);
+        if (generation != null) {
+            usage.linkArticle(generation.requestId(), id);
+        }
         var cast = request.characters().stream()
                 .collect(Collectors.toMap(CharacterPreset::characterId, CharacterPreset::displayName));
         var board = document.storyboard();
@@ -67,7 +91,7 @@ public class NewsToonPublisher {
         String summary = cuts.stream().map(NewsToonCut::captionText).collect(Collectors.joining(" "));
         String adaptation = global ? "한국어 번역 및 4컷 재구성" : "한국어 4컷 재구성";
         var toon = new NewsToon(id, board.headline(), summary, category, adaptation, origin,
-                JSON.writeValueAsString(document));
+                JSON.writeValueAsString(document), generation == null ? null : generation.batchExecutionId());
         return decision instanceof Correction ? toons.correct(toon, cuts) : toons.save(toon, cuts);
     }
 

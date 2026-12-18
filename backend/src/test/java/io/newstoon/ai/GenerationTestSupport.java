@@ -29,7 +29,7 @@ public final class GenerationTestSupport {
         public void finish(Attempt attempt, Outcome outcome, Reading reading) { }
     };
 
-    static ConfigurableApplicationContext testApplication(String... args) {
+    public static ConfigurableApplicationContext testApplication(String... args) {
         var env = new StandardEnvironment();
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
@@ -54,10 +54,16 @@ public final class GenerationTestSupport {
         return options;
     }
 
-    static void authenticate(String role) {
+    public static void authenticate(String role) {
         var auth = UsernamePasswordAuthenticationToken.authenticated("tester", null,
                 List.of(new SimpleGrantedAuthority(role)));
         SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    public static GenerationPolicy loopbackPolicy(int port, AiUsage usage, Map<String, Object> settings) {
+        String url = "http://127.0.0.1:" + port + "/v1";
+        settings.putAll(options(url));
+        return new GenerationPolicy(AiSettingsTest.settings(settings), usage, url);
     }
 
     public static GenerationPolicy.Run start(String url, Map<String, String> storyboard) {

@@ -84,14 +84,7 @@ public final class PanelStore {
             stage = null;
             // 이 트랜잭션에서 직접 만든 폴더만 정리한다. 이전 공개본과 입력 폴더는 건드리지 않는다.
             if (!mock && TransactionSynchronizationManager.isSynchronizationActive()) {
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCompletion(int status) {
-                        if (status == STATUS_ROLLED_BACK) {
-                            clean(destination);
-                        }
-                    }
-                });
+                cleanOnRollback(destination);
             }
             return new Stored(id, mock ? List.of()
                     : NAMES.stream().map(name -> "/images/toons/" + id + "/" + name).toList());
@@ -102,6 +95,26 @@ public final class PanelStore {
                 clean(stage);
             }
         }
+    }
+
+    /** 이미지 단계와 게시 단계가 분리된 배치에서 아직 공개되지 않은 묶음에만 사용한다. */
+    public void preparePublication(Stored stored) {
+        String id = stored.generationId();
+        if (!isComplete(stored.imageUrls()) || !stored.imageUrls().getFirst().equals("/images/toons/" + id + "/01.jpg")) {
+            throw new PanelException(INVALID_IMAGE, 0);
+        }
+        cleanOnRollback(root.resolve("images").resolve("toons").resolve(id));
+    }
+
+    private static void cleanOnRollback(Path destination) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    clean(destination);
+                }
+            }
+        });
     }
 
     private static Path directory(Path parent, String name) throws IOException {

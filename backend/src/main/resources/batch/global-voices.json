@@ -1,0 +1,13 @@
+{
+  "sourceProvider": "GLOBAL_VOICES",
+  "sourceArticleKey": "urn:newstoon:mock:library",
+  "sourceLang": "EN",
+  "title": "Mock story about a library",
+  "body": "A library opens after sunset. Neighbours can borrow books after work.",
+  "publisher": "Global Voices",
+  "author": "Mock Author",
+  "publishedDate": "2026-12-18",
+  "sourceUrl": "https://globalvoices.org/2026/12/18/newstoon-mock-library/",
+  "licenseCode": "CC_BY",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+}

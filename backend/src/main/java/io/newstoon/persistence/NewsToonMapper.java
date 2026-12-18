@@ -22,8 +22,9 @@ interface NewsToonMapper {
     boolean hasPublishedImages(String folder);
 
     @Insert("""
-            INSERT INTO newstoon (article_id, title, summary, category, adaptation, generation_source, storyboard_json)
-            SELECT article_id, #{title}, #{summary}, #{category}, #{adaptation}, #{generationSource}, #{storyboardJson}
+            INSERT INTO newstoon (article_id, title, summary, category, adaptation, generation_source, storyboard_json, batch_execution_id)
+            SELECT article_id, #{title}, #{summary}, #{category}, #{adaptation}, #{generationSource}, #{storyboardJson},
+                   #{batchExecutionId}
             FROM article
             WHERE article_id = #{articleId}
               AND ((source_provider = 'GLOBAL_VOICES' AND #{category} = 'GLOBAL')
@@ -33,7 +34,8 @@ interface NewsToonMapper {
 
     @Update("""
             UPDATE newstoon SET title = #{title}, summary = #{summary}, category = #{category},
-                   adaptation = #{adaptation}, generation_source = #{generationSource}, storyboard_json = #{storyboardJson}
+                   adaptation = #{adaptation}, generation_source = #{generationSource}, storyboard_json = #{storyboardJson},
+                   batch_execution_id = #{batchExecutionId}
              WHERE article_id = #{articleId}
             """)
     int correct(NewsToon toon);
@@ -53,7 +55,7 @@ interface NewsToonMapper {
     int insertCut(@Param("toonId") long toonId, @Param("cut") NewsToonCut cut);
 
     @Select("""
-            SELECT article_id, title, summary, category, adaptation, generation_source, storyboard_json
+            SELECT article_id, title, summary, category, adaptation, generation_source, storyboard_json, batch_execution_id
             FROM newstoon WHERE toon_id = #{toonId}
             """)
     Optional<NewsToon> findById(long toonId);

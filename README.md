@@ -50,7 +50,7 @@ Vue 화면은 기존 로컬 데이터를 사용합니다. `frontend/`에서 `pnp
 
 `backend/`에서 실행하면 기본 `local` 프로필이 `backend/data/newstoon.mv.db`를 만듭니다. 같은 작업 디렉터리에서 재시작하면 기존 데이터를 다시 엽니다. IntelliJ의 작업 디렉터리도 `backend/`로 맞추거나, 두 실행 환경의 `NEWSTOON_DB_PATH`에 같은 절대 경로를 지정하세요. 예를 들어 `C:/dev/newstoon/data/newstoon`처럼 파일 확장자를 생략합니다. 같은 파일은 한 프로세스에서만 여세요.
 
-- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블과 뉴스툰의 생성 출처·대본 열을 추가합니다. 기존 행의 출처는 확인되지 않은 채로 유지합니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
+- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블과 뉴스툰의 생성 출처·대본·배치 실행 ID 열을 추가합니다. Spring Batch의 실행 이력은 같은 DB의 `BATCH_*` 테이블에 따로 남습니다. 기존 행의 출처는 확인되지 않은 채로 유지합니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
 - [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
 - `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [데이터 복원](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)과 [GMS 중단 복구](backend/src/test/java/io/newstoon/ai/GmsRunRecoveryTest.java) 테스트는 임시 디렉터리에서 파일 DB를 닫고 다시 엽니다.
 
@@ -118,6 +118,16 @@ var original = document.evidenceFor(cut);
 
 ### 개발 모드와 관리자 시연 배치
 
+[뉴스툰 생성 배치](docs/news-toon-batch.md)는 공급원 하나에서 첫 적격 기사 한 건을 선택해 수집 → 대본 → 이미지 → 공개 순으로 처리합니다. 서버를 끄고 `backend/`에서 아래 명령을 실행하면 키 없이 각 공급원의 고정 샘플을 검증할 수 있습니다.
+
+```powershell
+.\mvnw.cmd package
+java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=POLICY_BRIEFING
+java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
+```
+
+`MOCK_COMPLETED`와 `cuts=4`가 나오면 출력된 폴더 ID로 `uploads/mock/<폴더 ID>/`의 JPEG 네 장을 확인하세요. 외부 수집과 GMS 호출, 피드 등록은 없습니다.
+
 [GenerationPolicy](backend/src/main/java/io/newstoon/ai/GenerationPolicy.java)는 요청에 모드가 없으면 `MOCK`을 반환합니다. 예약 실행과 기동 시 Job 자동 실행은 꺼져 있습니다. 키만 추가해도 기본 동작은 같습니다.
 
 | 구분 | 동작 |
@@ -127,7 +137,7 @@ var original = document.evidenceFor(cut);
 | `PREGENERATED` | 사전 제작물의 등록 출처입니다. 실행 모드로 받지 않습니다. |
 | `LOCAL` | 로컬 모델이 준비될 때까지 `UNSUPPORTED_MODE`로 거절합니다. |
 
-관리자 실행 API(#17)는 인증(#11)을 마친 요청 스레드에서 `policy.start(requestedMode, new AiUsage.Generation(requestId, executionId))`를 호출합니다. 재시작할 때는 서버에 보관한 원래 생성 요청 UUID를 유지하세요. GMS는 Spring Security의 `ROLE_ADMIN`을 확인합니다. 권한·주소·키는 요청 본문에서 받지 않습니다. 발급된 `Run`은 배치(#9)의 대본과 이미지(#8) 단계에서 함께 사용하세요. 키를 포함한 설정 객체를 응답, 로그, JobParameters에 넣지 마세요. 일반 피드·문답·색인·스타일 요청에는 GMS 실행을 연결하지 않습니다.
+[NewsToonCreateJob](backend/src/main/java/io/newstoon/batch/NewsToonCreateJob.java)의 `run(provider, date, mode)`는 Spring Batch 실행 ID가 생긴 뒤 권한과 서버 설정을 확인합니다. GMS는 인증된 `ROLE_ADMIN`의 명시적 요청에만 허용합니다. 관리자 실행 API(#17)는 인증(#11)을 연결한 뒤 사용합니다. 현재 CLI는 MOCK 전용입니다. 키와 원문을 요청 파라미터나 실행 이력에 넣지 마세요.
 
 ### AI 용도별 설정과 요청 한도
 
