@@ -1,33 +1,28 @@
 <script setup>
 import { computed, ref } from "vue";
 import {
-  AlertCircle,
   ArrowUpDown,
   BarChart3,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
   Layers,
-  Loader2,
   LogOut,
   Megaphone,
   Pencil,
   Pin,
-  Play,
   Plus,
-  RotateCw,
   Search,
   Shield,
   Trash2,
   Users,
   X,
 } from "lucide-vue-next";
+import BatchConsole from "./BatchConsole.vue";
 import { AGE_GROUP_META, NOTICE_CATEGORIES } from "../data/adminData.js";
 
 const props = defineProps({
   notices: { type: Array, required: true },
-  batchJobs: { type: Array, required: true },
+  route: { type: Object, required: true },
+  failedBatchCount: { type: Number, default: 0 },
   publisherStats: { type: Array, required: true },
   members: { type: Array, required: true },
   toonsCount: { type: Number, required: true },
@@ -35,8 +30,9 @@ const props = defineProps({
 });
 
 const emit = defineEmits([
-  "runManualBatch",
-  "retryBatchJob",
+  "navigate",
+  "unauthorized",
+  "failedCount",
   "createNotice",
   "updateNotice",
   "deleteNotice",
@@ -49,7 +45,7 @@ const emit = defineEmits([
 ]);
 
 // Active Admin Tab
-const activeTab = ref("batch");
+const activeTab = computed(() => props.route.tab);
 
 const ADMIN_TABS = [
   { id: "batch", label: "배치처리 현황", icon: Layers },
@@ -57,61 +53,6 @@ const ADMIN_TABS = [
   { id: "notices", label: "공지사항 관리", icon: Megaphone },
   { id: "members", label: "회원 관리", icon: Users },
 ];
-
-// ==========================================
-// 1. BATCH PROCESSING STATE & COMPUTEDS
-// ==========================================
-const batchStatusFilter = ref("ALL");
-const manualBatchStage = ref("보도자료 수집");
-const expandedBatchId = ref(null);
-
-const MANUAL_STAGES = ["보도자료 수집", "외신 번역", "4컷 대본 생성"];
-
-const failedBatchCount = computed(
-  () => props.batchJobs.filter((j) => j.status === "FAILED").length
-);
-
-const runningBatchCount = computed(
-  () => props.batchJobs.filter((j) => j.status === "RUNNING").length
-);
-
-const batchSummary = computed(() => {
-  const totalRuns = props.batchJobs.length;
-  const totalItems = props.batchJobs.reduce((acc, j) => acc + j.totalItems, 0);
-  const successItems = props.batchJobs.reduce((acc, j) => acc + j.successItems, 0);
-  const failedItems = props.batchJobs.reduce((acc, j) => acc + j.failedItems, 0);
-  const successRate =
-    totalItems > 0 ? ((successItems / totalItems) * 100).toFixed(1) : "100.0";
-  const completedJobs = props.batchJobs.filter((j) => j.durationSec > 0);
-  const avgDuration =
-    completedJobs.length > 0
-      ? Math.round(
-          completedJobs.reduce((acc, j) => acc + j.durationSec, 0) /
-            completedJobs.length
-        )
-      : 0;
-  return {
-    totalRuns,
-    totalItems,
-    successItems,
-    failedItems,
-    successRate,
-    avgDuration,
-  };
-});
-
-const filteredBatchJobs = computed(() => {
-  if (batchStatusFilter.value === "ALL") return props.batchJobs;
-  return props.batchJobs.filter((j) => j.status === batchStatusFilter.value);
-});
-
-function toggleBatchLog(jobId) {
-  expandedBatchId.value = expandedBatchId.value === jobId ? null : jobId;
-}
-
-function handleTriggerManualBatch() {
-  emit("runManualBatch", manualBatchStage.value);
-}
 
 // ==========================================
 // 2. PUBLISHER STATS STATE & COMPUTEDS
@@ -512,17 +453,7 @@ function handleRoleChange(memberId, event) {
         </button>
 
         <button
-          v-if="activeTab === 'batch'"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
-          @click="handleTriggerManualBatch"
-        >
-          <Play :stroke-width="1.75" class="w-3.5 h-3.5" />
-          <span>수동 배치 실행</span>
-        </button>
-
-        <button
-          v-else-if="activeTab === 'notices'"
+          v-if="activeTab === 'notices'"
           type="button"
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#D9381E] text-[#FFFFFF] text-xs font-bold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
           @click="openCreateNoticeForm"
@@ -555,7 +486,7 @@ function handleRoleChange(memberId, event) {
             ? 'font-bold text-[#171717] dark:text-[#EDEDEA]'
             : 'font-medium text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
         ]"
-        @click="activeTab = tab.id"
+        @click="emit('navigate', tab.id)"
       >
         <component
           :is="tab.icon"
@@ -597,242 +528,13 @@ function handleRoleChange(memberId, event) {
     <!-- ================================================= -->
     <!-- TAB 1: 배치처리 현황 (BATCH PROCESSING STATUS)    -->
     <!-- ================================================= -->
-    <section v-if="activeTab === 'batch'" class="space-y-5">
-      <!-- 4-Column Flat Hairline KPI Strip -->
-      <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E8E5DC] dark:divide-[#2A2926]"
-      >
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            총 배치 실행 이력
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#171717] dark:text-[#EDEDEA]">
-            {{ batchSummary.totalRuns }}건
-          </p>
-          <p class="text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]">
-            <span v-if="runningBatchCount > 0" class="text-[#B45309] dark:text-[#F59E0B] font-semibold">
-              현재 실행 중 {{ runningBatchCount }}건
-            </span>
-            <span v-else>현재 발행 중인 4컷 {{ toonsCount }}편</span>
-          </p>
-        </div>
-
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            문서 처리 성공률
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#1F6E43] dark:text-[#5AB37D]">
-            {{ batchSummary.successRate }}%
-          </p>
-          <p class="text-[11.5px] font-mono-num text-[#6E6C64] dark:text-[#8E8C84]">
-            성공 {{ batchSummary.successItems }} / 실패 {{ batchSummary.failedItems }}
-          </p>
-        </div>
-
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            누적 처리 건수
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#171717] dark:text-[#EDEDEA]">
-            {{ batchSummary.totalItems.toLocaleString() }}건
-          </p>
-          <p class="text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]">
-            보도자료 · 외신 · 4컷 대본 합계
-          </p>
-        </div>
-
-        <div class="p-4 space-y-1">
-          <p class="text-[11.5px] font-medium text-[#6E6C64] dark:text-[#8E8C84]">
-            평균 배치 소요시간
-          </p>
-          <p class="font-mono-num text-2xl font-bold text-[#171717] dark:text-[#EDEDEA]">
-            {{ batchSummary.avgDuration }}초
-          </p>
-          <p class="text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]">
-            정기 스케줄 07:00 · 18:00 기준
-          </p>
-        </div>
-      </div>
-
-      <!-- Batch Filter & Manual Run Controls -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div
-          class="flex items-center gap-1 p-1 rounded-md bg-[#EFECE4] dark:bg-[#23221F] border border-[#E2DFD6] dark:border-[#2E2D29] overflow-x-auto no-scrollbar"
-        >
-          <button
-            v-for="opt in [
-              { key: 'ALL', label: '전체' },
-              { key: 'SUCCESS', label: '성공' },
-              { key: 'RUNNING', label: '실행 중' },
-              { key: 'FAILED', label: '실패' },
-            ]"
-            :key="opt.key"
-            type="button"
-            :class="[
-              'px-3 py-1.5 rounded text-xs font-semibold transition-colors whitespace-nowrap shrink-0',
-              batchStatusFilter === opt.key
-                ? 'bg-[#FFFFFF] dark:bg-[#171614] text-[#171717] dark:text-[#EDEDEA] shadow-xs'
-                : 'text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
-            ]"
-            @click="batchStatusFilter = opt.key"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <label for="manual-stage-select" class="text-xs text-[#6E6C64] dark:text-[#8E8C84] whitespace-nowrap">
-            수동 작업 단계
-          </label>
-          <select
-            id="manual-stage-select"
-            v-model="manualBatchStage"
-            class="px-2.5 py-1.5 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-          >
-            <option v-for="stage in MANUAL_STAGES" :key="stage" :value="stage">
-              {{ stage }}
-            </option>
-          </select>
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-[#171717] dark:border-[#EDEDEA] text-xs font-bold text-[#171717] dark:text-[#EDEDEA] hover:bg-[#171717] hover:text-[#F6F5F0] dark:hover:bg-[#EDEDEA] dark:hover:text-[#141413] transition-colors whitespace-nowrap shrink-0"
-            @click="handleTriggerManualBatch"
-          >
-            <Play :stroke-width="1.75" class="w-3 h-3" />
-            <span>실행</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- High-Density Batch Jobs Table -->
-      <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
-      >
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr
-                class="border-b border-[#E8E5DC] dark:border-[#2A2926] bg-[#FAF9F6] dark:bg-[#171614] text-[11.5px] font-semibold text-[#6E6C64] dark:text-[#8E8C84]"
-              >
-                <th class="py-3 px-4">작업명 / 대상 매체</th>
-                <th class="py-3 px-3 whitespace-nowrap">스케줄</th>
-                <th class="py-3 px-3 whitespace-nowrap">최근 실행 시각</th>
-                <th class="py-3 px-3 text-right whitespace-nowrap">처리 현황</th>
-                <th class="py-3 px-3 text-right whitespace-nowrap">소요</th>
-                <th class="py-3 px-3 whitespace-nowrap">상태</th>
-                <th class="py-3 px-4 text-right whitespace-nowrap">관리</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926] text-[13px]">
-              <template v-for="job in filteredBatchJobs" :key="job.id">
-                <tr class="hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors">
-                  <td class="py-3.5 px-4 min-w-[220px]">
-                    <p class="font-bold text-[#171717] dark:text-[#EDEDEA]">
-                      {{ job.jobName }}
-                    </p>
-                    <p class="text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84] mt-0.5">
-                      {{ job.stage }} · {{ job.sourceGroup }}
-                    </p>
-                  </td>
-                  <td class="py-3.5 px-3 text-xs text-[#575650] dark:text-[#A4A29A] whitespace-nowrap">
-                    {{ job.schedule }}
-                  </td>
-                  <td class="py-3.5 px-3 font-mono-num text-xs text-[#575650] dark:text-[#A4A29A] whitespace-nowrap">
-                    {{ job.startedAt }}
-                  </td>
-                  <td class="py-3.5 px-3 text-right font-mono-num text-xs whitespace-nowrap">
-                    <span class="font-semibold text-[#171717] dark:text-[#EDEDEA]">
-                      {{ job.successItems }}/{{ job.totalItems }}건
-                    </span>
-                    <span
-                      v-if="job.failedItems > 0"
-                      class="block text-[11px] font-bold text-[#D9381E]"
-                    >
-                      실패 {{ job.failedItems }}건
-                    </span>
-                  </td>
-                  <td class="py-3.5 px-3 text-right font-mono-num text-xs text-[#575650] dark:text-[#A4A29A] whitespace-nowrap">
-                    {{ job.status === "RUNNING" ? "진행 중" : `${job.durationSec}초` }}
-                  </td>
-                  <td class="py-3.5 px-3 whitespace-nowrap">
-                    <span
-                      v-if="job.status === 'SUCCESS'"
-                      class="inline-flex items-center gap-1 text-xs font-bold text-[#1F6E43] dark:text-[#5AB37D]"
-                    >
-                      <CheckCircle2 :stroke-width="1.75" class="w-3.5 h-3.5" />
-                      <span>성공</span>
-                    </span>
-                    <span
-                      v-else-if="job.status === 'RUNNING'"
-                      class="inline-flex items-center gap-1 text-xs font-bold text-[#B45309] dark:text-[#F59E0B]"
-                    >
-                      <Loader2 :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
-                      <span>실행 중</span>
-                    </span>
-                    <span
-                      v-else
-                      class="inline-flex items-center gap-1 text-xs font-bold text-[#D9381E]"
-                    >
-                      <AlertCircle :stroke-width="1.75" class="w-3.5 h-3.5" />
-                      <span>실패</span>
-                    </span>
-                  </td>
-                  <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-2">
-                      <button
-                        v-if="job.status === 'FAILED'"
-                        type="button"
-                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9381E] text-[#D9381E] text-xs font-bold hover:bg-[#D9381E] hover:text-white transition-colors whitespace-nowrap"
-                        @click="emit('retryBatchJob', job.id)"
-                      >
-                        <RotateCw :stroke-width="1.75" class="w-3 h-3" />
-                        <span>재실행</span>
-                      </button>
-                      <button
-                        type="button"
-                        class="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold text-[#575650] dark:text-[#A4A29A] hover:text-[#171717] dark:hover:text-[#EDEDEA] hover:bg-[#EFECE4] dark:hover:bg-[#2A2926] transition-colors whitespace-nowrap"
-                        @click="toggleBatchLog(job.id)"
-                      >
-                        <span>로그</span>
-                        <ChevronUp
-                          v-if="expandedBatchId === job.id"
-                          :stroke-width="1.75"
-                          class="w-3.5 h-3.5"
-                        />
-                        <ChevronDown v-else :stroke-width="1.75" class="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-
-                <!-- Inline Expandable Execution Log -->
-                <tr
-                  v-if="expandedBatchId === job.id"
-                  class="bg-[#FAF9F6] dark:bg-[#171614]"
-                >
-                  <td colspan="7" class="px-5 py-3.5">
-                    <p class="text-[11px] font-bold text-[#6E6C64] dark:text-[#8E8C84] mb-2">
-                      실행 로그 ({{ job.id }})
-                    </p>
-                    <ul class="space-y-1 font-mono-num text-[11.5px] text-[#2E2D2A] dark:text-[#D7D5CE]">
-                      <li v-for="(line, idx) in job.logs" :key="idx" class="leading-relaxed">
-                        {{ line }}
-                      </li>
-                    </ul>
-                  </td>
-                </tr>
-              </template>
-
-              <tr v-if="filteredBatchJobs.length === 0">
-                <td colspan="7" class="py-10 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-                  선택한 상태의 배치 실행 이력이 없습니다.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <BatchConsole
+      v-if="activeTab === 'batch'"
+      :execution-id="route.id"
+      @select="emit('navigate', 'batch', $event)"
+      @unauthorized="emit('unauthorized')"
+      @failed-count="emit('failedCount', $event)"
+    />
 
     <!-- ================================================= -->
     <!-- TAB 2: 신문별 통계 (PUBLISHER STATISTICS)          -->

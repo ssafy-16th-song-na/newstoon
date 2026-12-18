@@ -25,12 +25,20 @@ final class BatchRunController {
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY,
                     DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private final BatchLaunchService launches;
+    private final NewsToonCreateJob job;
 
-    BatchRunController(BatchLaunchService launches) {
+    BatchRunController(BatchLaunchService launches, NewsToonCreateJob job) {
         this.launches = launches;
+        this.job = job;
     }
 
     record ErrorBody(String code, String executionId) { }
+    record Options(boolean gmsEnabled) { }
+
+    @GetMapping("/options")
+    Options options() {
+        return new Options(job.gmsEnabled());
+    }
 
     @PostMapping(value = "/run", consumes = "application/json")
     ResponseEntity<Receipt> run(@RequestBody byte[] json,

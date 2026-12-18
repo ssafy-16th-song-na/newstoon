@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { useAdminRoute } from "./admin/route.js";
+import PublishedToon from "./components/PublishedToon.vue";
 import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
 import {
   CATEGORY_TABS,
@@ -9,7 +11,6 @@ import {
   INITIAL_TOONS,
 } from "./data/mockToons.js";
 import {
-  INITIAL_BATCH_JOBS,
   INITIAL_MEMBERS,
   INITIAL_NOTICES,
   PUBLISHER_STATS,
@@ -36,7 +37,6 @@ const STORAGE_KEYS = {
   settings: "newstoon_settings_v1",
   variants: "newstoon_variants_v1",
   notices: "newstoon_notices_v1",
-  batchJobs: "newstoon_batch_jobs_v1",
   members: "newstoon_members_v1",
 };
 
@@ -97,7 +97,6 @@ const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const commentsByToon = ref(readStorage(STORAGE_KEYS.comments, INITIAL_COMMENTS));
 const notifications = ref([...INITIAL_NOTIFICATIONS]);
 const notices = ref(readStorage(STORAGE_KEYS.notices, INITIAL_NOTICES));
-const batchJobs = ref(readStorage(STORAGE_KEYS.batchJobs, INITIAL_BATCH_JOBS));
 const members = ref(
   readStorage(STORAGE_KEYS.members, INITIAL_MEMBERS).map((m) =>
     m.role === "EDITOR"
@@ -111,7 +110,6 @@ const members = ref(
 );
 const selectedNoticeIdForUser = ref(null);
 const dismissedNoticeBannerId = ref(null);
-const activeBatchTimers = new Set();
 
 // Unified Auth Modal State (Role toggle: "reader" | "admin")
 const authModalOpen = ref(false);
@@ -122,10 +120,10 @@ function openAuthModal(role = "reader") {
   authModalOpen.value = true;
 }
 
-// In-memory Admin Session State (server-verified Bearer token; never stored in localStorage/sessionStorage)
-const adminToken = ref(null);
-const adminEmail = ref(null);
-const isAdminAuthenticated = computed(() => Boolean(adminToken.value));
+const publishedId = /^\/toons\/([1-9]\d{0,18})\/?$/.exec(location.pathname)?.[1];
+const { route, adminEmail, isAdminAuthenticated, enterAdmin, navigateAdmin, requireAdmin, closeAuth,
+  failedBatchesCount, handleAdminAuthenticated, handleAdminLogout } =
+  useAdminRoute(activeSection, authModalOpen, openAuthModal, showToast);
 
 // In-memory Reader User Session State (server-verified Bearer token; never stored in localStorage/sessionStorage)
 const userToken = ref(null);
@@ -195,13 +193,6 @@ watch(
   notices,
   (val) => {
     window.localStorage.setItem(STORAGE_KEYS.notices, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
-  batchJobs,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.batchJobs, JSON.stringify(val));
   },
   { deep: true }
 );
@@ -385,10 +376,6 @@ onUnmounted(() => {
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer);
   }
-  for (const timerId of activeBatchTimers) {
-    window.clearTimeout(timerId);
-  }
-  activeBatchTimers.clear();
 });
 
 // Mobile vertical swipe for Reels
@@ -696,56 +683,10 @@ function handleRunCustomRemix(prompt) {
   );
 }
 
-async function verifyAdminSessionWithServer() {
-  if (!adminToken.value) return false;
-  try {
-    const res = await fetch("/api/admin/verify", {
-      headers: { Authorization: `Bearer ${adminToken.value}` },
-    });
-    if (!res.ok) {
-      adminToken.value = null;
-      adminEmail.value = null;
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function handleAdminAuthenticated({ token, adminEmail: email, wasInitialSetup }) {
-  adminToken.value = token;
-  adminEmail.value = email;
-  authModalOpen.value = false;
-  activeSection.value = "admin";
-  mobileSheetOpen.value = false;
-  showToast(
-    wasInitialSetup
-      ? "관리자 비밀번호를 설정하고 로그인했습니다."
-      : "관리자 계정으로 로그인했습니다."
-  );
-}
-
-async function handleAdminLogout() {
-  const token = adminToken.value;
-  adminToken.value = null;
-  adminEmail.value = null;
-  if (activeSection.value === "admin") {
-    activeSection.value = "reels";
-  }
-  if (token) {
-    fetch("/api/admin/auth/logout", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {});
-  }
-  showToast("관리자 로그아웃되었습니다.");
-}
-
 function handleUserAuthenticated({ token, user, isNewAccount }) {
   userToken.value = token;
   currentUser.value = user;
-  authModalOpen.value = false;
+  closeAuth();
   if (user?.nickname) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
@@ -819,20 +760,9 @@ function handleUserAccountDeleted() {
   showToast("회원 탈퇴가 완료되었습니다.");
 }
 
-async function handleSelectSection(section) {
+function handleSelectSection(section) {
   if (section === "admin") {
-    if (!isAdminAuthenticated.value) {
-      openAuthModal("admin");
-      return;
-    }
-    const stillValid = await verifyAdminSessionWithServer();
-    if (!stillValid) {
-      activeSection.value = "reels";
-      openAuthModal("admin");
-      showToast("관리자 세션이 만료되어 다시 로그인이 필요합니다.");
-      return;
-    }
-    activeSection.value = "admin";
+    enterAdmin();
     mobileSheetOpen.value = false;
     return;
   }
@@ -910,15 +840,6 @@ function formatTodayDotDate() {
   return `${y}.${m}.${d}`;
 }
 
-function formatNowTimestamp() {
-  const now = new Date();
-  const datePart = formatTodayDotDate();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  const ss = String(now.getSeconds()).padStart(2, "0");
-  return { dateTime: `${datePart} ${hh}:${mm}:${ss}`, timeOnly: `${hh}:${mm}:${ss}` };
-}
-
 // Notice Handlers (User + Admin synchronized)
 function handleOpenUserNotices(noticeId = null) {
   selectedNoticeIdForUser.value = noticeId;
@@ -992,118 +913,6 @@ function handleTogglePublishNotice(id) {
   );
 }
 
-// Batch Processing Handlers
-function handleRunManualBatch(stage) {
-  const { dateTime, timeOnly } = formatNowTimestamp();
-  const jobId = `batch-manual-${Date.now()}`;
-  const stageMeta = {
-    "보도자료 수집": {
-      jobName: "수동 국내 정책 보도자료 수집",
-      sourceGroup: "국토부 · 기재부 · 과기정통부",
-      items: 16,
-      duration: 24,
-    },
-    "외신 번역": {
-      jobName: "수동 해외 외신 수집 및 한국어 번역",
-      sourceGroup: "The Guardian · Reuters · BBC",
-      items: 10,
-      duration: 31,
-    },
-    "4컷 대본 생성": {
-      jobName: "수동 AI 4컷 대본 및 컷 구성 생성",
-      sourceGroup: "API 수집 대기 기사",
-      items: 4,
-      duration: 38,
-    },
-  };
-  const meta = stageMeta[stage] || stageMeta["보도자료 수집"];
-
-  const newJob = {
-    id: jobId,
-    jobName: meta.jobName,
-    stage,
-    sourceGroup: meta.sourceGroup,
-    schedule: "수동 실행",
-    startedAt: dateTime,
-    durationSec: 0,
-    totalItems: meta.items,
-    successItems: 0,
-    failedItems: 0,
-    status: "RUNNING",
-    logs: [
-      `${timeOnly} [시작] 관리자 수동 요청으로 '${stage}' 배치 작업을 시작했습니다.`,
-      `${timeOnly} [연결] 대상 소스(${meta.sourceGroup}) 응답 확인 중...`,
-    ],
-  };
-
-  batchJobs.value = [newJob, ...batchJobs.value];
-  showToast(`'${stage}' 수동 배치를 시작했습니다.`);
-
-  const timerId = window.setTimeout(() => {
-    activeBatchTimers.delete(timerId);
-    const doneTime = formatNowTimestamp().timeOnly;
-    batchJobs.value = batchJobs.value.map((j) =>
-      j.id === jobId
-        ? {
-            ...j,
-            status: "SUCCESS",
-            durationSec: meta.duration,
-            successItems: meta.items,
-            failedItems: 0,
-            logs: [
-              ...j.logs,
-              `${doneTime} [처리] 총 ${meta.items}건 파싱 및 검증 통과`,
-              `${doneTime} [완료] 수동 배치 정상 종료 (실패 0건)`,
-            ],
-          }
-        : j
-    );
-    showToast(`'${stage}' 배치가 정상 완료되었습니다.`);
-  }, 1400);
-  activeBatchTimers.add(timerId);
-}
-
-function handleRetryBatchJob(jobId) {
-  const { dateTime, timeOnly } = formatNowTimestamp();
-  batchJobs.value = batchJobs.value.map((j) =>
-    j.id === jobId
-      ? {
-          ...j,
-          status: "RUNNING",
-          startedAt: dateTime,
-          logs: [
-            ...j.logs,
-            `${timeOnly} [재실행] 실패 항목 ${j.failedItems}건 재처리 요청 시작`,
-          ],
-        }
-      : j
-  );
-  showToast("실패한 배치 작업을 재실행합니다.");
-
-  const timerId = window.setTimeout(() => {
-    activeBatchTimers.delete(timerId);
-    const doneTime = formatNowTimestamp().timeOnly;
-    batchJobs.value = batchJobs.value.map((j) =>
-      j.id === jobId
-        ? {
-            ...j,
-            status: "SUCCESS",
-            successItems: j.totalItems,
-            failedItems: 0,
-            durationSec: Math.max(18, j.durationSec - 12),
-            logs: [
-              ...j.logs,
-              `${doneTime} [복구] 재시도 큐 전량 처리 완료 (${j.totalItems}/${j.totalItems}건)`,
-              `${doneTime} [완료] 배치 상태 정상 복구`,
-            ],
-          }
-        : j
-    );
-    showToast("배치 재실행이 정상 완료되었습니다.");
-  }, 1300);
-  activeBatchTimers.add(timerId);
-}
-
 // Member Management Handlers
 function handleUpdateMemberRole(memberId, role) {
   const roleLabel = role === "ADMIN" ? "관리자" : "일반 독자";
@@ -1139,9 +948,6 @@ const topPinnedNotice = computed(() => {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return pinned[0] || null;
 });
-const failedBatchesCount = computed(
-  () => batchJobs.value.filter((j) => j.status === "FAILED").length
-);
 const activeComments = computed(
   () => commentsByToon.value[activeToon.value.id] || []
 );
@@ -1183,7 +989,8 @@ const showRightPanelOnDesktop = computed(
 </script>
 
 <template>
-  <div class="min-h-screen flex bg-[#F6F5F0] dark:bg-[#141413] text-[#171717] dark:text-[#EDEDEA]">
+  <PublishedToon v-if="publishedId" :id="publishedId" />
+  <div v-else class="min-h-screen flex bg-[#F6F5F0] dark:bg-[#141413] text-[#171717] dark:text-[#EDEDEA]">
     <!-- LEFT DESKTOP SIDEBAR -->
     <SidebarNav
       :active-section="activeSection"
@@ -1626,13 +1433,15 @@ const showRightPanelOnDesktop = computed(
         <AdminDashboardView
           v-else-if="activeSection === 'admin' && isAdminAuthenticated"
           :notices="notices"
-          :batch-jobs="batchJobs"
+          :route="route"
           :publisher-stats="PUBLISHER_STATS"
           :members="members"
           :toons-count="INITIAL_TOONS.length"
           :admin-email="adminEmail || ''"
-          @run-manual-batch="handleRunManualBatch"
-          @retry-batch-job="handleRetryBatchJob"
+          :failed-batch-count="failedBatchesCount"
+          @navigate="navigateAdmin"
+          @unauthorized="requireAdmin"
+          @failed-count="failedBatchesCount = $event"
           @create-notice="handleCreateNotice"
           @update-notice="handleUpdateNotice"
           @delete-notice="handleDeleteNotice"
@@ -1643,6 +1452,9 @@ const showRightPanelOnDesktop = computed(
           @open-user-notices="handleOpenUserNotices(null)"
           @admin-logout="handleAdminLogout"
         />
+        <p v-else-if="activeSection === 'admin'" class="p-8 text-sm" role="status">
+          {{ authModalOpen ? '관리자 로그인이 필요합니다.' : '관리자 권한을 확인하고 있습니다.' }}
+        </p>
       </main>
     </div>
 
@@ -1741,7 +1553,7 @@ const showRightPanelOnDesktop = computed(
       v-if="authModalOpen"
       :open="authModalOpen"
       :initial-role="authModalInitialRole"
-      @close="authModalOpen = false"
+      @close="closeAuth"
       @user-authenticated="handleUserAuthenticated"
       @admin-authenticated="handleAdminAuthenticated"
     />

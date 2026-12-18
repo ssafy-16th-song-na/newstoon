@@ -202,6 +202,10 @@ class BatchExecutionApiTest {
 
     @Test
     void manualEndpointsRequireAdminAndRejectOverrides() throws Exception {
+        String options = "/api/batch/options";
+        read(options, null, 401);
+        read(options, reader, 403);
+        assertEquals(JSON.readTree("{\"gmsEnabled\":false}"), read(options, admin, 200));
         for (String path : List.of("/api/batch/run", "/api/batch/executions/1/retry")) {
             launch(path, Map.of(), null, null, 401);
             launch(path, Map.of(), reader, null, 403);
@@ -301,7 +305,11 @@ class BatchExecutionApiTest {
     }
 
     private JsonNode get(String path, String bearer, int status) throws Exception {
-        var request = HttpRequest.newBuilder(base.resolve(API + path)).timeout(Duration.ofSeconds(10));
+        return read(API + path, bearer, status);
+    }
+
+    private JsonNode read(String path, String bearer, int status) throws Exception {
+        var request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(10));
         if (bearer != null) request.header("Authorization", "Bearer " + bearer);
         var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(status, response.statusCode(), path);

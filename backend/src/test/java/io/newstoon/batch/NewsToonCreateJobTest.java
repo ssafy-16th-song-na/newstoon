@@ -233,11 +233,14 @@ class NewsToonCreateJobTest {
     @Test
     void adminAndServerOptionsCheckedBeforePaidRequests() throws Exception {
         logout();
+        assertFalse(job.gmsEnabled());
         var denied = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
         assertResult(denied, "BLOCKED", 1);
         assertEquals("ADMIN_REQUIRED", denied.getExecutionContext().getString("reason"));
         assertEquals(0, reads);
         GenerationTestSupport.authenticate("ROLE_ADMIN");
+        assertTrue(job.gmsEnabled());
+        assertFalse(createJob("unsupported").gmsEnabled());
         var invalid = createJob("unsupported").run(POLICY_BRIEFING, DATE, Mode.GMS);
         assertResult(invalid, "BLOCKED", 1);
         assertEquals(0, reads);

@@ -115,9 +115,9 @@ const PRIMARY_NAV = [
       <div class="space-y-1.5 text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84] leading-snug">
         <div class="flex items-center gap-1.5 text-[#1F6E43] dark:text-[#5AB37D] font-semibold">
           <ShieldCheck :stroke-width="1.75" class="w-3.5 h-3.5 shrink-0" />
-          <span>공공누리 제1유형 · 출처 검증</span>
+          <span>공공누리 제1유형 · CC BY</span>
         </div>
-        <p>국내 보도자료 · The Guardian 원문 연계</p>
+        <p>정책브리핑 · Global Voices 원문 연계</p>
       </div>
 
       <div class="pt-2.5 border-t border-[#E2DFD6] dark:border-[#2A2926] space-y-1">
