@@ -162,7 +162,7 @@ public final class SeedImporter {
         return value.isString() || value.isNull();
     }
 
-    private static byte[] read(Path dir, String file, int maxBytes) throws IOException {
+    static byte[] read(Path dir, String file, int maxBytes) throws IOException {
         var path = dir.resolve(file);
         if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) {
             throw new IOException();
