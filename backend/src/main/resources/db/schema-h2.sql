@@ -38,6 +38,19 @@ CREATE TABLE IF NOT EXISTS article_document (
     CONSTRAINT uq_document_url UNIQUE (article_id, source_url)
 );
 
+-- 갱신과 재색인은 해당 문서의 문단만 같은 트랜잭션에서 교체한다.
+CREATE TABLE IF NOT EXISTS article_passage (
+    document_id BIGINT NOT NULL REFERENCES article_document(document_id) ON DELETE CASCADE,
+    document_version BIGINT NOT NULL CHECK (document_version > 0),
+    passage_id VARCHAR(128) NOT NULL,
+    part_no INTEGER NOT NULL CHECK (part_no > 0),
+    locator VARCHAR(1024) NOT NULL,
+    passage_text VARCHAR(1024) NOT NULL,
+    encoder VARCHAR(64) NOT NULL,
+    features CLOB NOT NULL,
+    PRIMARY KEY (document_id, passage_id, part_no)
+);
+
 CREATE TABLE IF NOT EXISTS newstoon (
     toon_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     article_id BIGINT NOT NULL UNIQUE REFERENCES article(article_id),

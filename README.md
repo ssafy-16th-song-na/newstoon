@@ -74,7 +74,7 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 [국내외 기사별 검증표](docs/api/rag/README.md)에서 정책브리핑과 Global Voices 원문, 추가 자료, 질문 10건의 기대 답변을 확인할 수 있습니다. `backend/`에서 `.\mvnw.cmd "-Dtest=RagEvidenceTest" test`를 실행하면 GMS 호출 없이 기사와 근거의 연결을 검사합니다.
 
-[자료 등록과 갱신 안내](docs/api/rag/storage.md)에 따라 기사 등록 후 같은 로컬 DB에서 `java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-evidence=../docs/api/rag/evidence.json`을 실행합니다. 공급원·수집 키와 수정 차수가 일치해야 합니다. 중복 등록과 갱신은 `backend/`에서 `.\mvnw.cmd "-Dtest=EvidenceStoreTest" test`로 확인합니다.
+[자료 등록과 갱신 안내](docs/api/rag/storage.md)에 따라 기사 등록 후 같은 로컬 DB에서 `java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-evidence=../docs/api/rag/evidence.json`을 실행합니다. 공급원·수집 키와 수정 차수가 일치해야 합니다. 등록 시 문단도 함께 색인합니다. #24에서 등록한 자료는 최신 자료 파일을 한 번 더 등록하면 문서 버전을 유지한 채 색인을 만들 수 있습니다. `backend/`에서 `.\mvnw.cmd "-Dtest=LocalEmbeddingTest,EvidenceStoreTest" test`로 중복 등록, 문단 교체, 검색을 확인합니다.
 
 ### 생성 전 기사 판정
 
@@ -168,7 +168,7 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 | `STORYBOARD` | 한국어 4컷 대본, JSON 객체 응답 | 입력 16,384, 출력 2,048토큰 |
 | `CHAT` | 문답 설정과 대화 이력 검사. RAG 연동은 #27 | 입력 16,384, 출력 2,048토큰 |
 | `IMAGE` | 본편 4컷 생성 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
-| `EMBEDDING` | #25에서 쓸 문단별 입력 검사 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
+| `EMBEDDING` | 외부 모델의 문단별 입력 검사 전용. [로컬 문단 색인](docs/api/rag/storage.md)은 이 설정을 사용하지 않음 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
 
 - 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`(기본 60초)입니다. GMS 실행에서는 대본과 이미지 모두 [호환표](docs/gms-compatibility.md)의 GMS 기본 주소를 명시해야 합니다. 다른 공급자나 임의의 주소는 거절합니다.
 - 대본·문답은 `MAX_INPUT_TOKENS`, `MAX_OUTPUT_TOKENS`를 지정할 수 있습니다. [출력 옵션](https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html)은 모델에 맞춰 `OUTPUT_PARAMETER`에 `MAX_COMPLETION_TOKENS`(기본) 또는 `MAX_TOKENS` 중 하나를 지정합니다. [SSAFY GMS 호환표와 검증 절차](docs/gms-compatibility.md)에서 모델별 경로, 토큰 단가, 대본 설정 예시와 실호출 전에 확인할 항목을 볼 수 있습니다.

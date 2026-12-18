@@ -59,4 +59,4 @@
 .\mvnw.cmd -B -ntp "-Dtest=RagEvidenceTest,FeedContractTest" test
 ```
 
-[검증 코드](../../../backend/src/test/java/io/newstoon/RagEvidenceTest.java)는 피드 출처·수집 키, 문서와 문단의 고유성, 질문 길이, 기사별 인용 범위와 교차 질문 쌍을 확인한다. 원문 대조와 기대 답변의 의미 평가는 위 표를 기준으로 사람이 확인한다. [기사별 자료 등록과 갱신](storage.md)은 #24에서 지원한다. 색인, 검색과 실제 문답은 #25~#27에서 연결한다.
+[검증 코드](../../../backend/src/test/java/io/newstoon/RagEvidenceTest.java)는 피드 출처·수집 키, 문서와 문단의 고유성, 질문 길이, 기사별 인용 범위와 교차 질문 쌍을 확인한다. 원문 대조와 기대 답변의 의미 평가는 위 표를 기준으로 사람이 확인한다. [기사별 자료 등록과 문단 색인](storage.md)은 #24와 #25에서 지원한다. 로컬 색인은 질문과 기대 답변을 읽지 않는다. 기사별 검색 결과에 출처를 연결하고 실제 문답에 쓰는 작업은 #26과 #27에서 진행한다.

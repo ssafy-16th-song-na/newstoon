@@ -16,7 +16,7 @@ JDK 21과 PowerShell에서 저장소의 `backend/`로 이동한다. 다음 테�
 $seed = 'target/seed-example-여기에번호'
 $jar = 'target/newstoon-api-0.1.0-SNAPSHOT.jar'
 foreach ($run in 1, 2) {
-    java -jar $jar "--import-seed=$seed" "--NEWSTOON_DB_PATH=$seed-db/newstoon" "--NEWSTOON_UPLOAD_ROOT=$seed-uploads"
+    java -jar $jar "--import-seed=$seed" "--NEWSTOON_DB_PATH=./$seed-db/newstoon" "--NEWSTOON_UPLOAD_ROOT=$seed-uploads"
     if ($LASTEXITCODE) { throw "등록 실패 ($run)" }
 }
 ```
