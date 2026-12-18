@@ -2,7 +2,7 @@
 
 **Vue 3.5 + Vite 8 + JavaScript + Node.js 24 + pnpm 11** 프론트엔드를 로컬에서 실행하고, 별도 백엔드 REST API 서버와 연동하는 방법을 안내합니다.
 
-> 별도의 백엔드 REST API 서버에서 AI 호출·DB·인증을 처리하는 구조이므로, 프론트엔드 로컬 실행 시 **`.env` 환경변수 설정은 필요하지 않습니다.**
+> 공개 피드와 기사 질문은 `.env`나 외부 AI 키 없이 동작합니다. 기존 화풍 변경은 별도 기능입니다.
 
 ---
 
@@ -41,41 +41,13 @@ pnpm install
 
 ## 3. 로컬 실행 방법
 
-### 방법 A. 별도 백엔드 REST API와 연동하여 실행 (권장)
-
-프론트엔드의 모든 API 요청은 `/api/...` 상대 경로로 호출됩니다. `vite.config.js`의 `server.proxy`에 백엔드 서버 주소를 지정하면 CORS 문제 없이 바로 연동할 수 있습니다.
-
-1. `vite.config.js`의 `server` 항목에 `proxy` 추가 (예: 백엔드가 `8080` 포트인 경우):
-
-```js
-server: {
-  port: 3000,
-  proxy: {
-    "/api": {
-      target: "http://localhost:8080",
-      changeOrigin: true,
-    },
-  },
-},
-```
-
-2. Vite 개발 서버 실행:
-
-```bash
-pnpm exec vite --port 3000
-```
-
-3. 브라우저에서 **http://localhost:3000** 접속
-
-### 방법 B. 내장 임시 서버로 UI만 빠르게 확인
-
-백엔드 서버를 아직 띄우지 않은 상태에서 화면과 흐름만 확인할 때는 기본 스크립트로 바로 실행할 수 있습니다.
+[로컬 서버 안내](../README.md)에 따라 Spring Boot를 `127.0.0.1:8080`에서 실행하고, 이 폴더에서 아래 명령으로 Vue와 Express를 함께 시작합니다.
 
 ```bash
 pnpm dev
 ```
 
-브라우저에서 **http://localhost:3000** 접속 (`.env` 설정 없이도 기본 화면, 로그인 UI, 마이페이지, 관리자 콘솔 확인 가능).
+[릴스](http://127.0.0.1:3000/) 오른쪽에서 기사 질문을 보낼 수 있습니다. [검증 절차](../docs/api/rag/chat.md#화면-확인)를 참고하세요. Express가 공개 피드와 질문을 Spring Boot로 전달합니다. Vite 설정 파일은 수정할 필요가 없습니다.
 
 ---
 
@@ -96,10 +68,11 @@ pnpm dev
 | 관리자 인증 | `POST` | `/api/admin/auth/login` | 관리자 로그인 (Bearer 토큰 발급) |
 | 관리자 인증 | `GET` | `/api/admin/verify` | 관리자 세션 검증 |
 | 관리자 인증 | `POST` | `/api/admin/auth/logout` | 관리자 로그아웃 |
-| AI 기능 | `POST` | `/api/chat` | AI 기사질문 응답 생성 |
+| 공개 피드 | `GET` | `/api/toons`, `/api/toons/{toonId}` | 목록 및 공개본 |
+| 기사 질문 | `POST` | `/api/toons/{toonId}/chat` | 질문 하나에 대한 발췌와 출처 |
 | AI 기능 | `POST` | `/api/remix` | 4컷 만화 화풍 변경(리믹스) |
 
-> **참고**: 4컷 만화 목록(`src/data/mockToons.js`)과 관리자 배치 현황·신문별 통계·공지사항·회원 목록(`src/data/adminData.js`)은 현재 프론트엔드 초기 데이터로 구성되어 있으며, 백엔드 REST API가 준비되면 해당 데이터 로딩 부분만 `fetch("/api/...")`로 교체하시면 됩니다.
+> 실제 공개본이 없거나 연결에 실패하면 화면에서 기존 예시 기사로 전환합니다. 이때와 `pnpm dev:feed`를 사용할 때는 예시 기사에 질문을 보낼 수 없습니다.
 
 ---
 
@@ -130,5 +103,5 @@ pnpm clean
 ```
 
 - **포트 3000 충돌 (`EADDRINUSE`)**: 기존 3000 포트 프로세스를 종료하거나 `--port 5173` 등 다른 포트로 실행하세요.
-- **API 호출 시 CORS 오류**: 프론트엔드에서 백엔드 도메인을 직접 호출하는 대신 위 `vite.config.js`의 `server.proxy`를 사용하거나, 백엔드 서버에서 `http://localhost:3000` 오리진을 허용해 주세요.
+- **공개 피드 연결 오류**가 나면 Spring Boot의 8080 포트와 `pnpm dev` 실행 여부를 확인하세요.
 - **Node.js 버전 불일치**: `nvm` 사용 시 프로젝트 루트에서 `nvm use`를 실행하면 `.nvmrc` 기준 Node 24로 전환됩니다.

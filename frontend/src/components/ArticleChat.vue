@@ -1,0 +1,106 @@
+<script setup>
+import { computed, ref, watch } from "vue";
+import { ArrowUpRight, MessageSquare, RefreshCw, RotateCcw, Send } from "lucide-vue-next";
+import { validQuestion } from "../readerChat.js";
+
+const props = defineProps({
+  chat: { type: Object, required: true },
+  sourceUrl: { type: String, required: true },
+});
+const { state, send, reset } = props.chat;
+const log = ref(null);
+const length = computed(() => [...state.input].length);
+const suggestions = {
+  "https://www.korea.kr/news/policyNewsView.do?newsId=148977599": [
+    "수리 업체에는 어떤 정보를 제공할 계획인가?", "EU에서는 어디에 있는 코드를 스캔하나?",
+  ],
+  "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/": [
+    "라자브가 센터 설립을 주도한 해와 당시 직책은?", "센터가 보고서와 호소문을 내는 두 언어는?",
+  ],
+};
+
+watch(() => [state.messages, state.loading], () => {
+  const box = log.value;
+  if (!box) return;
+  // Start at the latest answer even when its sources extend below the fold.
+  const last = box.lastElementChild;
+  box.scrollTop = last ? Math.max(0, last.offsetTop - 12) : 0;
+}, { flush: "post" });
+</script>
+
+<template>
+  <section class="space-y-3 text-[13px] text-[#171717] dark:text-[#EDEDEA]">
+    <div class="flex items-center justify-between">
+      <h2 class="flex items-center gap-2 font-bold">
+        <MessageSquare class="size-4" /> 기사 내용 바로 묻기
+      </h2>
+      <button type="button" class="inline-flex items-center gap-1 text-xs opacity-75 hover:underline"
+        aria-label="대화 초기화" @click="reset">
+        <RotateCcw class="size-3.5" /> 초기화
+      </button>
+    </div>
+
+    <div class="rounded-lg border border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#161513]">
+      <div ref="log" role="log" aria-label="기사 질문과 답변"
+        class="relative p-3.5 space-y-3 max-h-[42vh] overflow-y-auto scrollbar-thin">
+        <p v-if="!state.messages.length" class="text-xs leading-relaxed text-[#66645C] dark:text-[#B6B4AA]">
+          질문을 보내면 이 기사와 관련 자료에서 답을 찾아 출처와 함께 보여드려요.
+        </p>
+        <div v-for="(msg, i) in state.messages" :key="i" class="flex items-start gap-2.5">
+          <span class="size-5 rounded text-[11px] font-bold grid place-items-center shrink-0 text-white mt-1"
+            :class="msg.role === 'user' ? 'bg-[#262522]' : 'bg-[#C53720]'">
+            {{ msg.role === 'user' ? 'Q' : 'A' }}
+          </span>
+          <div class="flex-1 min-w-0 rounded-md px-3 py-2 leading-relaxed [overflow-wrap:anywhere]"
+            :class="msg.role === 'user' ? 'bg-white dark:bg-[#22211E]' : 'bg-[#F2F0E9] dark:bg-[#262522]'">
+            <p v-if="msg.label" class="mb-1 font-bold text-[11.5px] text-[#AE321F] dark:text-[#FF9986]">
+              {{ msg.label }}
+            </p>
+            <p class="whitespace-pre-line">{{ msg.text }}</p>
+            <ol v-if="msg.citations?.length" aria-label="답변 출처"
+              class="border-t border-current/15 mt-2 pt-2 space-y-2 text-xs">
+              <li v-for="source in msg.citations" :key="source.number">
+                <a :href="source.url" target="_blank" rel="noopener noreferrer"
+                  class="block hover:underline underline-offset-2" :title="source.locator">
+                  <span class="block font-bold">[{{ source.number }}] {{ source.kind === 'ARTICLE' ? '원문' : '추가 자료' }}
+                    · {{ source.publisher }} <ArrowUpRight class="inline size-3.5" /></span>
+                  <span class="opacity-80">{{ source.title }}</span>
+                </a>
+              </li>
+            </ol>
+          </div>
+        </div>
+        <div v-if="state.loading" role="status" class="space-y-2 text-xs">
+          기사에서 근거를 찾고 있습니다.
+          <div class="h-2 rounded bg-current/10 w-4/5 animate-pulse" />
+        </div>
+        <div v-if="state.error" role="alert" class="space-y-2 text-xs text-[#AE321F] dark:text-[#FF9986]">
+          <p>{{ state.error }}</p>
+          <button v-if="state.failed" type="button" @click="send(state.failed)"
+            class="inline-flex items-center gap-1 font-bold underline underline-offset-2">
+            <RefreshCw class="size-3" /> 같은 질문 다시 시도
+          </button>
+        </div>
+      </div>
+
+      <div v-if="suggestions[sourceUrl]" class="flex flex-wrap gap-1.5 px-3.5 pb-3">
+        <button v-for="q in suggestions[sourceUrl]" :key="q" type="button" :disabled="state.loading"
+          class="border border-current/20 rounded-md px-2 py-1 text-left text-[11.5px] hover:border-current disabled:opacity-50"
+          @click="send(q)">{{ q }}</button>
+      </div>
+      <form class="border-t border-current/10 p-2.5 rounded-b-lg bg-white dark:bg-[#1A1917]"
+        @submit.prevent="send(state.input)">
+        <div class="flex items-center gap-2">
+          <input v-model="state.input" type="text" aria-label="기사 질문" :aria-invalid="length > 300"
+            placeholder="기사 속 조건이나 용어를 물어보세요"
+            class="min-w-0 flex-1 bg-[#F6F5F0] dark:bg-[#242320] rounded-md px-3 py-2" />
+          <button type="submit" :disabled="!validQuestion(state.input) || state.loading"
+            class="grid place-items-center size-9 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-white dark:text-[#141413] disabled:opacity-30"
+            aria-label="질문 보내기"><Send class="size-4" /></button>
+        </div>
+        <p v-if="length > 250" class="text-right text-xs mt-1" :class="{ 'text-red-600': length > 300 }"
+          role="status">{{ length }} / 300자</p>
+      </form>
+    </div>
+  </section>
+</template>

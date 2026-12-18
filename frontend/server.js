@@ -400,13 +400,8 @@ app.delete("/api/user/account", requireUserAuth, (req, res) => {
 // Gemini API Rate Limiting & Input Validation
 // ============================================================
 const GEMINI_LIMITS = {
-  chatWindowMs: 60 * 1000,
-  chatMaxRequests: 15,
   remixWindowMs: 60 * 1000,
   remixMaxRequests: 5,
-  maxChatMessageLength: 500,
-  maxHistoryItems: 6,
-  maxHistoryTextLength: 1000,
   maxStyleKeyLength: 40,
   maxStyleNameLength: 80,
   maxToneGuideLength: 200,
@@ -631,148 +626,6 @@ function getGeminiClient() {
   });
 }
 
-app.post("/api/chat", async (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  const ipKey = `chat:${req.ip || "local"}`;
-  const rate = checkSlidingWindowLimit(
-    ipKey,
-    GEMINI_LIMITS.chatMaxRequests,
-    GEMINI_LIMITS.chatWindowMs
-  );
-  if (!rate.allowed) {
-    res.setHeader("Retry-After", String(rate.retryAfterSec));
-    res.status(429).json({
-      error: `질문 요청이 너무 많습니다. ${rate.retryAfterSec}초 후 다시 시도해 주세요.`,
-    });
-    return;
-  }
-
-  try {
-    const { toon, styleName, history, message } = req.body ?? {};
-
-    const messageRes = normalizeStringField(
-      message,
-      GEMINI_LIMITS.maxChatMessageLength,
-      "질문 내용",
-      { required: true }
-    );
-    if (messageRes.error) {
-      res.status(400).json({ error: messageRes.error });
-      return;
-    }
-
-    const styleNameRes = normalizeStringField(
-      styleName,
-      GEMINI_LIMITS.maxStyleNameLength,
-      "스타일 이름"
-    );
-    if (styleNameRes.error) {
-      res.status(400).json({ error: styleNameRes.error });
-      return;
-    }
-
-    const toonRes = normalizeToonPayload(toon);
-    if (toonRes.error) {
-      res.status(400).json({ error: toonRes.error });
-      return;
-    }
-
-    if (history !== undefined && !Array.isArray(history)) {
-      res.status(400).json({ error: "대화 기록 형식이 올바르지 않습니다." });
-      return;
-    }
-
-    const rawRecentHistory = Array.isArray(history)
-      ? history.slice(-GEMINI_LIMITS.maxHistoryItems)
-      : [];
-    const normalizedHistory = [];
-    for (const item of rawRecentHistory) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) {
-        res.status(400).json({ error: "대화 기록 형식이 올바르지 않습니다." });
-        return;
-      }
-      if (item.role !== "user" && item.role !== "assistant") {
-        res.status(400).json({ error: "대화 기록 역할(role)이 올바르지 않습니다." });
-        return;
-      }
-      const textRes = normalizeStringField(
-        item.text,
-        GEMINI_LIMITS.maxHistoryTextLength,
-        "대화 기록 항목",
-        { required: true }
-      );
-      if (textRes.error) {
-        res.status(400).json({ error: textRes.error });
-        return;
-      }
-      normalizedHistory.push({ role: item.role, text: textRes.value });
-    }
-
-    const normalizedToon = toonRes.value;
-    const normalizedStyleName = styleNameRes.value;
-    const normalizedMessage = messageRes.value;
-
-    const ai = getGeminiClient();
-
-    const cutsText = normalizedToon.cuts
-      .map(
-        (c) =>
-          `${c.cutOrder}컷 [${c.sceneBanner}]: ${c.speakerName} "${c.primaryDialogue}"` +
-          (c.secondaryDialogue ? ` / ${c.secondarySpeaker || "상대"} "${c.secondaryDialogue}"` : "")
-      )
-      .join("\n");
-
-    const systemInstruction = `당신은 '뉴스툰 (NewsToon)' 플랫폼의 실시간 AI 뉴스 문맥 챗봇 '인턴 쇼판'입니다.
-현재 사용자가 보고 있는 4컷 만화 뉴스의 내용과 공공·외신 원문 컨텍스트를 바탕으로 정확하고 친절하게 한국어로 답변하세요.
-
-[현재 뉴스 정보]
-- 제목: ${normalizedToon.title}
-- 부제: ${normalizedToon.subtitle}
-- 분야: ${normalizedToon.categoryLabel}
-- 출처: ${normalizedToon.sourceName} (${normalizedToon.licenseType})
-- 현재 적용 캐릭터/화풍: ${normalizedStyleName || "뉴스툰 오리지널"}
-- 핵심 요약:
-${normalizedToon.aiSummaryPoints.map((p, i) => `  ${i + 1}. ${p}`).join("\n")}
-
-[상세 원문 맥락]
-${normalizedToon.fullArticleContext}
-
-[4컷 만화 대본]
-${cutsText}
-
-[응답 규칙]
-1. 뉴스 문맥에 없는 수치를 지어내지 말고, 확인이 필요한 세부 조건(지자체별 공고 등)은 공식 출처 확인을 함께 안내하세요.
-2. 답변은 모바일·사이드바에서 읽기 좋게 3~5문장 또는 짧은 핵심 글머리표로 명료하게 정리하세요.
-3. 전문 용어나 해외 제도 배경이 나오면 초보자도 바로 이해할 수 있게 쉽게 풀어주세요.`;
-
-    const conversationPrompt = [
-      ...normalizedHistory.map((h) => `${h.role === "user" ? "사용자" : "AI 챗봇"}: ${h.text}`),
-      `사용자: ${normalizedMessage}`,
-    ].join("\n\n");
-
-    const response = await ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: conversationPrompt,
-      config: {
-        systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
-
-    const reply = response.text?.trim();
-    if (!reply) {
-      res.status(502).json({ error: "AI 응답을 생성하지 못했습니다. 잠시 후 다시 시도해주세요." });
-      return;
-    }
-
-    res.json({ reply });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "AI 챗봇 처리 중 오류가 발생했습니다.";
-    const status = msg.includes("GEMINI_API_KEY") ? 500 : 502;
-    res.status(status).json({ error: msg });
-  }
-});
-
 app.post("/api/remix", requireUserAuth, async (req, res) => {
   const userRate = checkSlidingWindowLimit(
     `remix:user:${req.userSession.user.id}`,
@@ -942,7 +795,10 @@ ${targetPersona}
 async function startServer() {
   if (process.env.NODE_ENV !== "production" && process.argv.includes("--mock-feed")) {
     const { feedMock } = await import("./mocks/feed.js");
-    app.use("/api/toons", feedMock);
+    app.use("/api/toons", (_req, res, next) => {
+      res.set("X-NewsToon-Mock", "1");
+      next();
+    }, feedMock);
     app.use(["/api/admin", "/api/batch"], (_req, res) => res.status(503).json({ code: "FEED_ONLY" }));
   } else {
     app.use(adminProxy());
