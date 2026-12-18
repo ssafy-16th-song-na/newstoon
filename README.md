@@ -46,6 +46,8 @@ pnpm dev
 
 [관리자 콘솔](http://127.0.0.1:3000/admin/batch)에서 정책브리핑과 Global Voices 배치를 실행하고 진행 상태를 확인합니다. 기본값은 MOCK입니다. [계정 준비 및 비용 없는 시연 절차](docs/api/admin-console.md)를 참고하세요. 홈과 릴스는 공개 피드의 첫 5편을 불러옵니다. 공개본이 없거나 서버에 연결하지 못하면 기존 예시 기사를 보여주고 질문 기능을 끕니다. `frontend/`에서 `pnpm dev:feed`로 실행한 3000번 포트의 `/api/toons`는 프론트엔드 개발용 모의 응답입니다.
 
+[릴스](http://127.0.0.1:3000/)에서 **4컷 판**을 열면 보던 컷이 선택됩니다. 좌우 방향키로 이동하고 Enter로 선택한 컷을 읽을 수 있습니다. [조작법과 검증 절차](docs/api/README.md#네-컷-한눈에-보기)를 참고하세요.
+
 ### 회원 인증과 관리자 권한
 
 Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/login`으로 JWT를 받습니다. `GET /api/auth/me`로 내 정보를 확인하고 `GET /api/admin/verify`로 관리자 권한을 확인합니다. [요청·응답과 로컬 확인 방법](docs/api/auth.md)에 오류 코드와 프론트엔드 연동 절차를 정리했습니다.
@@ -270,7 +272,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm test:variants`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:reels`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm test:variants`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기
