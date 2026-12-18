@@ -103,6 +103,24 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'ACTIVE' N
     CHECK (status IN ('ACTIVE', 'SUSPENDED'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version BIGINT DEFAULT 0 NOT NULL CHECK (auth_version >= 0);
 
+CREATE TABLE IF NOT EXISTS user_like (
+    like_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_user_like UNIQUE (user_id, toon_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_bookmark (
+    bookmark_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_user_bookmark UNIQUE (user_id, toon_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_bookmark_recent ON user_bookmark(user_id, bookmark_id DESC);
+
 -- 기사 저장이 롤백되어도 외부 호출 기록은 보존한다. 생성 중에는 article_id가 없을 수 있다.
 CREATE TABLE IF NOT EXISTS ai_usage (
     attempt_id VARCHAR(36) PRIMARY KEY,

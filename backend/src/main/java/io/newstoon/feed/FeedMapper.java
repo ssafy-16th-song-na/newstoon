@@ -19,6 +19,9 @@ interface FeedMapper {
               FROM newstoon n
               JOIN article a ON a.article_id = n.article_id
               JOIN newstoon_cut c ON c.toon_id = n.toon_id
+            <if test="bookmarkedBy != null">
+              JOIN user_bookmark b ON b.toon_id = n.toon_id AND b.user_id = #{bookmarkedBy}
+            </if>
              WHERE n.generation_source IN ('PREGENERATED', 'GMS')
                AND CHAR_LENGTH(TRIM(n.storyboard_json)) > 0
                AND ((a.source_provider = 'GLOBAL_VOICES' AND n.category = 'GLOBAL')
@@ -34,10 +37,15 @@ interface FeedMapper {
                AND n.category = #{category}
               </when>
             </choose>
-             ORDER BY a.published_date DESC, n.toon_id DESC, c.cut_order
+             ORDER BY
+            <if test="bookmarkedBy != null">
+                      b.bookmark_id DESC,
+            </if>
+                      a.published_date DESC, n.toon_id DESC, c.cut_order
             </script>
             """)
-    List<Row> find(@Param("category") String category, @Param("toonId") Long toonId);
+    List<Row> find(@Param("category") String category, @Param("toonId") Long toonId,
+                   @Param("bookmarkedBy") Long bookmarkedBy);
 
     record Row(long toonId, String category, String title, String summary, String adaptation,
                String sourceProvider, String originalTitle, String publisher, String author, LocalDate publishedDate,

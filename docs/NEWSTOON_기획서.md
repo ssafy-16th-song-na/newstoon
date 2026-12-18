@@ -330,7 +330,8 @@ erDiagram
 | **캐릭터 커스텀** | `GET /api/styles` | 불필요 | 기본 캐릭터·화풍 프리셋 목록 조회 |
 | **캐릭터 커스텀** | `GET /api/toons/{toonId}/variants?styleKey=` | 선택 | 특정 뉴스툰의 캐릭터 버전 4컷 조회(캐시 히트 시 즉시 반환) |
 | **캐릭터 커스텀** | `POST /api/toons/{toonId}/variants` | 필요 | `{ styleKey, customPrompt }`로 대화형 말풍선 4컷 만화 생성(준비된 버전 또는 허용된 로컬 생성) |
-| 인터랙션 | `POST /api/toons/{toonId}/like`, `POST /api/toons/{toonId}/bookmark`, `GET /api/users/me/bookmarks` | 필요 | 좋아요·북마크 토글 및 내 저장함 목록 |
+| 인터랙션 | `POST /api/toons/{toonId}/like`, `POST /api/toons/{toonId}/bookmark` | 필요 | [좋아요·북마크 토글과 최신 좋아요 수](api/reactions.md) |
+| 인터랙션 | `GET /api/toons/{toonId}/reactions`, `GET /api/users/me/bookmarks` | 필요 | 내 좋아요·북마크 상태 조회와 최근 저장 순 목록 |
 | 댓글 | `GET/POST /api/toons/{toonId}/comments`, `DELETE /api/comments/{commentId}` | 조회 불필요 / 작성·삭제 필요 | 댓글 조회, 등록(1~300자), 본인 댓글 삭제 |
 | AI 챗봇 | `POST /api/toons/{toonId}/chat` | 선택 | 기사별 근거 검색과 인용, 예시 응답 구분 |
 | 배치 | `POST /api/batch/run` | 필요 (`ADMIN`) | 공급원과 모드 선택 후 `202 Accepted`와 실행 ID 반환. 동일 작업의 동시 시작은 차단한다. |
