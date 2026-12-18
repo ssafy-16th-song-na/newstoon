@@ -1,6 +1,7 @@
 package io.newstoon;
 
 import io.newstoon.batch.NewsToonCreateJob;
+import io.newstoon.rag.EvidenceImporter;
 import io.newstoon.seed.SeedImporter;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecutionException;
@@ -20,22 +21,29 @@ public class NewsToonApplication {
 
     public static void main(String[] args) throws JobExecutionException {
         var options = new DefaultApplicationArguments(args);
+        boolean evidence = options.containsOption("import-evidence");
+        boolean seed = options.containsOption("import-seed");
+        if (evidence && (seed || options.containsOption("mock-batch"))) {
+            throw new IllegalArgumentException("--import-evidence는 다른 등록 또는 배치 명령과 따로 실행하세요.");
+        }
         if (options.containsOption("mock-batch")) {
             var providers = options.getOptionValues("mock-batch");
-            if (options.containsOption("import-seed") || providers.size() != 1) {
+            if (seed || providers.size() != 1) {
                 throw new IllegalArgumentException("--mock-batch에는 공급원 하나만 지정하세요.");
             }
             runMock(NewsToonCreateJob.Provider.valueOf(providers.getFirst()), args);
             return;
         }
-        if (!options.containsOption("import-seed")) {
+        if (!seed && !evidence) {
             SpringApplication.run(NewsToonApplication.class, args);
             return;
         }
 
-        var roots = options.getOptionValues("import-seed");
+        var roots = options.getOptionValues(evidence ? "import-evidence" : "import-seed");
         if (roots.size() != 1 || roots.getFirst().isBlank()) {
-            throw new IllegalArgumentException("--import-seed=./seed 형식으로 루트 폴더 한 곳을 지정하세요.");
+            throw new IllegalArgumentException(evidence
+                    ? "--import-evidence=./evidence.json 형식으로 파일 하나를 지정하세요."
+                    : "--import-seed=./seed 형식으로 루트 폴더 한 곳을 지정하세요.");
         }
         var application = new SpringApplication(NewsToonApplication.class);
         application.setWebApplicationType(WebApplicationType.NONE);
@@ -44,8 +52,15 @@ public class NewsToonApplication {
             if (!context.getEnvironment().matchesProfiles("local")) {
                 throw new IllegalStateException("자료 등록은 local 프로필에서만 실행할 수 있습니다.");
             }
-            var report = context.getBean(SeedImporter.class).run(Path.of(roots.getFirst()));
             var output = new PrintWriter(System.out, true, StandardCharsets.UTF_8);
+            var path = Path.of(roots.getFirst());
+            if (evidence) {
+                var changes = context.getBean(EvidenceImporter.class).run(path);
+                output.printf("근거 자료 신규 %d건 · 갱신 %d건 · 변경 없음 %d건%n",
+                        changes.inserted(), changes.updated(), changes.unchanged());
+                return;
+            }
+            var report = context.getBean(SeedImporter.class).run(path);
             report.entries().forEach(item ->
                     output.printf("%s %s %s%n", item.status(), item.folder(), item.detail()));
             output.println(report.summary());

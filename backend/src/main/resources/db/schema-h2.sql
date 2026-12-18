@@ -21,6 +21,23 @@ CREATE TABLE IF NOT EXISTS article (
     )
 );
 
+-- RAG 자료는 기사에 귀속한다. 정정 전 자료는 현재 기사 차수와 일치할 때만 조회한다.
+CREATE TABLE IF NOT EXISTS article_document (
+    document_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    article_id BIGINT NOT NULL REFERENCES article(article_id),
+    source_revision VARCHAR(100),
+    document_key VARCHAR(128) NOT NULL CHECK (TRIM(document_key) <> ''),
+    kind VARCHAR(16) NOT NULL CHECK (kind IN ('ARTICLE', 'SUPPLEMENT')),
+    title VARCHAR(1024) NOT NULL CHECK (TRIM(title) <> ''),
+    publisher VARCHAR(255) NOT NULL CHECK (TRIM(publisher) <> ''),
+    source_url VARCHAR(2048) NOT NULL CHECK (source_url LIKE 'https://_%'),
+    updated_on DATE NOT NULL,
+    details_json CLOB NOT NULL CHECK (CHAR_LENGTH(TRIM(details_json)) > 0),
+    version BIGINT DEFAULT 1 NOT NULL CHECK (version > 0),
+    CONSTRAINT uq_document_key UNIQUE (article_id, document_key),
+    CONSTRAINT uq_document_url UNIQUE (article_id, source_url)
+);
+
 CREATE TABLE IF NOT EXISTS newstoon (
     toon_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     article_id BIGINT NOT NULL UNIQUE REFERENCES article(article_id),

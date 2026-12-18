@@ -70,9 +70,11 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 서버를 끄고 `backend/`에서 `.\mvnw.cmd package` 후 `java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-seed=./seed`를 실행합니다. [국내외 예시 만들기와 재등록 안내](docs/seed-import.md)에서 입력 파일, 별도 검증 DB, 정정과 실패 처리를 확인하세요. 이 명령은 로컬 파일만 읽고 GMS와 수집 API를 호출하지 않습니다.
 
-### 기사별 RAG 검증 자료
+### 기사별 RAG 자료 등록과 검증
 
 [국내외 기사별 검증표](docs/api/rag/README.md)에서 정책브리핑과 Global Voices 원문, 추가 자료, 질문 10건의 기대 답변을 확인할 수 있습니다. `backend/`에서 `.\mvnw.cmd "-Dtest=RagEvidenceTest" test`를 실행하면 GMS 호출 없이 기사와 근거의 연결을 검사합니다.
+
+[자료 등록과 갱신 안내](docs/api/rag/storage.md)에 따라 기사 등록 후 같은 로컬 DB에서 `java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-evidence=../docs/api/rag/evidence.json`을 실행합니다. 공급원·수집 키와 수정 차수가 일치해야 합니다. 중복 등록과 갱신은 `backend/`에서 `.\mvnw.cmd "-Dtest=EvidenceStoreTest" test`로 확인합니다.
 
 ### 생성 전 기사 판정
 
