@@ -40,6 +40,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -65,13 +68,16 @@ class NewsToonCreateJobTest {
     private int reads;
     private int pages;
     private volatile int failCut;
+    private volatile CountDownLatch waitForResponse;
+    private volatile CountDownLatch thirdCut;
+    private BatchLaunchService launches;
     private volatile BatchExecutionView duringThirdCut;
     private volatile String script;
     private volatile boolean stale;
     private volatile boolean revoke;
 
     @BeforeAll
-    void open() throws IOException {
+    void open() throws Exception {
         app = GenerationTestSupport.testApplication("--NEWSTOON_UPLOAD_ROOT=" + uploads,
                 "--logging.level.org.springframework.batch.core.step.AbstractStep=OFF");
         db = app.getBean(JdbcTemplate.class);
@@ -87,6 +93,8 @@ class NewsToonCreateJobTest {
                 null, null);
         startServer();
         job = createJob("low");
+        launches = new BatchLaunchService(job, app.getBean(JobRepository.class),
+                app.getBean(BatchExecutionMapper.class), app.getBean(GmsRunGuard.class));
     }
 
     private NewsToonCreateJob createJob(String quality) {
@@ -120,7 +128,8 @@ class NewsToonCreateJobTest {
                 GenerationTestSupport.loopbackPolicy(server.getAddress().getPort(), app.getBean(AiUsage.class), settings),
                 app.getBean(GmsRunGuard.class),
                 new BatchArticles(policy, voices, rights), app.getBean(StoryboardGenerator.class),
-                app.getBean(PanelImages.class), app.getBean(NewsToonPublisher.class), "1024x1536", quality);
+                app.getBean(PanelImages.class), app.getBean(NewsToonPublisher.class),
+                app.getBean(GenerationCheckpoint.class), "1024x1536", quality);
     }
 
     private void startServer() throws IOException {
@@ -145,6 +154,15 @@ class NewsToonCreateJobTest {
         server.createContext("/v1/images/generations", exchange -> {
             try (exchange) {
                 int cut = images.incrementAndGet();
+                if (cut == 3 && waitForResponse != null) {
+                    thirdCut.countDown();
+                    try {
+                        waitForResponse.await(15, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
                 if (cut == failCut) {
                     // 공급자가 응답하기 전 별도 스레드에서 관리자가 보는 커밋된 상태를 읽는다.
                     duringThirdCut = app.getBean(BatchExecutionQuery.class)
@@ -168,6 +186,7 @@ class NewsToonCreateJobTest {
 
     @AfterAll
     void close() {
+        if (launches != null) launches.close();
         if (server != null) server.stop(0);
         if (app != null) app.close();
     }
@@ -181,6 +200,9 @@ class NewsToonCreateJobTest {
         images.set(0);
         reads = pages = failCut = 0;
         stale = revoke = false;
+        waitForResponse = null;
+        thirdCut = new CountDownLatch(1);
+        settings.remove("NEWSTOON_IMAGE_TIMEOUT_SECONDS");
         duringThirdCut = null;
         settings.put("NEWSTOON_GMS_ENABLED", "true");
         script = sample.get("storyboard").toString();
@@ -217,7 +239,8 @@ class NewsToonCreateJobTest {
         assertEquals(0, reads);
         GenerationTestSupport.authenticate("ROLE_ADMIN");
         var invalid = createJob("unsupported").run(POLICY_BRIEFING, DATE, Mode.GMS);
-        assertResult(invalid, "BLOCKED", 2);
+        assertResult(invalid, "BLOCKED", 1);
+        assertEquals(0, reads);
         assertEquals("UNSUPPORTED_OPTION", invalid.getExecutionContext().getString("reason"));
         assertEquals(0, scripts.get() + images.get() + count("ai_usage"));
     }
@@ -402,6 +425,138 @@ class NewsToonCreateJobTest {
         assertEquals("15", db.queryForObject("SELECT source_revision FROM article", String.class));
         assertEquals(before, visible());
         assertEquals(previousFolders, storedFolders());
+    }
+
+    @Test
+    void serverLimitBlocksAsyncCollectionAndDispatch() throws Exception {
+        settings.put("NEWSTOON_GMS_MAX_IMAGES", "5");
+        try {
+            var result = finished(launches.start(POLICY_BRIEFING, Mode.GMS, DATE, null));
+            assertEquals("INVALID_RUN_LIMIT", result.failure().reason());
+            assertEquals(0, reads + scripts.get() + images.get() + count("ai_usage"));
+        } finally {
+            settings.put("NEWSTOON_GMS_MAX_IMAGES", "4");
+        }
+    }
+
+    @Test
+    void concurrentRequestsHaveOneExecutionAndCanReadWhileImagesArePending() throws Exception {
+        waitForResponse = new CountDownLatch(1);
+        String key = java.util.UUID.randomUUID().toString();
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        try (var clicks = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<BatchLaunchService.Receipt> submit = () -> {
+                GenerationTestSupport.authenticate("ROLE_ADMIN");
+                try {
+                    start.await(5, TimeUnit.SECONDS);
+                    return launches.start(POLICY_BRIEFING, Mode.GMS, DATE, key);
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            };
+            var first = clicks.submit(submit);
+            var second = clicks.submit(submit);
+            var receipt = first.get(5, TimeUnit.SECONDS);
+            assertEquals(receipt, second.get(5, TimeUnit.SECONDS));
+            assertTrue(thirdCut.await(8, TimeUnit.SECONDS));
+            var current = app.getBean(BatchExecutionQuery.class).detail(Long.parseLong(receipt.executionId())).orElseThrow();
+            assertEquals(BatchStatus.STARTED, current.status());
+            assertEquals(2, current.generation().completedCuts());
+            assertFalse(current.generation().reviewRequired());
+            var rejected = assertThrows(BatchLaunchService.Rejected.class,
+                    () -> launches.start(POLICY_BRIEFING, Mode.GMS, DATE, null));
+            assertEquals("ALREADY_RUNNING", rejected.getMessage());
+            assertEquals(receipt.executionId(), rejected.executionId.toString());
+            waitForResponse.countDown();
+            assertEquals("PUBLISHED", finished(receipt).result());
+            assertEquals(1, scripts.get());
+            assertEquals(4, images.get());
+        } finally {
+            waitForResponse.countDown();
+        }
+    }
+
+    @Test
+    void timeoutRequiresConfirmationAndOnlyResendsTheMissingPanels() throws Exception {
+        settings.put("NEWSTOON_IMAGE_TIMEOUT_SECONDS", "1");
+        waitForResponse = new CountDownLatch(1);
+        BatchExecutionView failed;
+        try {
+            failed = finished(launches.start(POLICY_BRIEFING, Mode.GMS, DATE, null));
+        } finally {
+            waitForResponse.countDown();
+            settings.remove("NEWSTOON_IMAGE_TIMEOUT_SECONDS");
+        }
+        assertEquals(3, failed.failure().cut());
+        assertTrue(failed.generation().reviewRequired());
+        long id = Long.parseLong(failed.executionId());
+        var review = assertThrows(BatchLaunchService.Rejected.class, () -> launches.retry(id, Mode.GMS, false));
+        assertEquals("REVIEW_REQUIRED", review.getMessage());
+        var separate = finished(launches.start(POLICY_BRIEFING, Mode.GMS, DATE, null));
+        assertEquals("RETRY_REQUIRED", separate.failure().reason());
+        assertEquals(failed.executionId(), separate.generation().retryExecutionId());
+        assertEquals(3, images.get());
+        var retry = finished(launches.retry(id, Mode.GMS, true));
+        assertEquals("PUBLISHED", retry.result());
+        assertEquals(failed.executionId(), retry.rootExecutionId());
+        assertEquals(failed.executionId(), retry.previousExecutionId());
+        assertEquals(2, retry.generation().reusedCuts());
+        assertEquals(4, retry.generation().completedCuts());
+        assertEquals(2, retry.generation().attempts());
+        assertEquals(List.of(3, 4), retry.generation().calls().stream().map(BatchExecutionView.Call::cutNo).toList());
+        assertEquals(1, scripts.get());
+        assertEquals(5, images.get());
+        assertEquals(1, count("newstoon"));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM ai_usage WHERE outcome = 'REQUEST_FAILED' "
+                + "AND not_sent_confirmed_at IS NOT NULL AND not_sent_confirmed_by IS NOT NULL", Integer.class));
+        assertEquals(1, db.queryForObject("SELECT COUNT(DISTINCT generation_request_id) FROM ai_usage", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM generation_checkpoint WHERE request_id IN "
+                + "(SELECT generation_request_id FROM ai_usage)", Integer.class));
+    }
+
+    @Test
+    void retryNeverSwitchesToAnotherArticleAndTracksTheEntireChain() throws Exception {
+        revoke = true;
+        var first = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        settings.put("NEWSTOON_GMS_ENABLED", "true");
+        policyFeed = List.of(policy("13"));
+        var changed = finished(launches.retry(first.getId(), Mode.GMS, false));
+        assertEquals("ARTICLE_CHANGED", changed.failure().reason());
+        assertEquals(2, images.get());
+        policyFeed = List.of(policy("13"), policy("12"));
+        var retry = finished(launches.retry(Long.parseLong(changed.executionId()), Mode.GMS, false));
+        assertEquals("PUBLISHED", retry.result());
+        assertEquals(Long.toString(first.getId()), retry.rootExecutionId());
+        assertEquals(changed.executionId(), retry.previousExecutionId());
+        assertEquals(1, scripts.get());
+        assertEquals(4, images.get());
+    }
+
+    @Test
+    void missingSavedPanelAndInvalidResponseCannotCausePaidResends() throws Exception {
+        revoke = true;
+        var first = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        db.update("DELETE FROM generation_checkpoint WHERE request_id = ? AND part = 2",
+                first.getJobParameters().getString("requestId"));
+        settings.put("NEWSTOON_GMS_ENABLED", "true");
+        var retry = finished(launches.retry(first.getId(), Mode.GMS, false));
+        assertEquals("CHECKPOINT_MISSING", retry.failure().reason());
+        assertEquals(2, images.get());
+        policyFeed = List.of(policy("13"));
+        script = "invalid";
+        var invalid = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertThrows(BatchLaunchService.Rejected.class, () -> launches.retry(invalid.getId(), Mode.GMS, true));
+        assertEquals(2, scripts.get());
+    }
+
+    private BatchExecutionView finished(BatchLaunchService.Receipt receipt) throws InterruptedException {
+        var query = app.getBean(BatchExecutionQuery.class);
+        for (int i = 0; i < 300; i++) {
+            var detail = query.detail(Long.parseLong(receipt.executionId())).orElseThrow();
+            if (detail.endedAt() != null) return detail;
+            Thread.sleep(50);
+        }
+        return fail("배치가 시간 내에 종료되지 않았습니다.");
     }
 
     private long storedFolders() throws IOException {

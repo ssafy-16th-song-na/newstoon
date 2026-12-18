@@ -19,6 +19,21 @@ interface BatchExecutionMapper {
     @Select("SELECT EXISTS (SELECT 1 FROM BATCH_JOB_EXECUTION WHERE JOB_EXECUTION_ID = #{id})")
     boolean exists(long id);
 
+    @Select("""
+            SELECT MAX(e.JOB_EXECUTION_ID) FROM BATCH_JOB_EXECUTION e
+            JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+            WHERE i.JOB_NAME = #{name} AND e.STATUS IN ('STARTING', 'STARTED', 'STOPPING')
+            """)
+    Long running(String name);
+
+    @Select("""
+            SELECT MAX(p.JOB_EXECUTION_ID) FROM BATCH_JOB_EXECUTION_PARAMS p
+            JOIN BATCH_JOB_EXECUTION e ON e.JOB_EXECUTION_ID = p.JOB_EXECUTION_ID
+            JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+            WHERE i.JOB_NAME = #{job} AND p.PARAMETER_NAME = #{name} AND p.PARAMETER_VALUE = #{value}
+            """)
+    Long find(String job, String name, String value);
+
     @Select("SELECT COUNT(*) " + FROM)
     long count(@Param("jobName") String jobName, @Param("status") String status);
 

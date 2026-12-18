@@ -145,7 +145,7 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 
 관리자는 [배치 이력 API](docs/api/batch-executions.md)에서 `GET /api/admin/batch/executions`로 실행 목록을, `GET /api/admin/batch/executions/{executionId}`로 단계별 진행 상황을 확인할 수 있습니다. 같은 DB로 서버를 다시 켜고 로그인하면 이전 MOCK 이력도 조회할 수 있습니다.
 
-[NewsToonCreateJob](backend/src/main/java/io/newstoon/batch/NewsToonCreateJob.java)의 `run(provider, date, mode)`는 Spring Batch 실행 ID가 생긴 뒤 권한과 서버 설정을 확인합니다. GMS는 인증된 `ROLE_ADMIN`의 명시적 요청에만 허용합니다. CLI는 MOCK 전용이며, 관리자 수동 실행과 재실행은 #17에서 연결합니다. 키와 원문을 요청 파라미터나 실행 이력에 넣지 마세요.
+[NewsToonCreateJob](backend/src/main/java/io/newstoon/batch/NewsToonCreateJob.java)의 `run(provider, date, mode)`는 Spring Batch 실행 ID가 생긴 뒤 권한과 서버 설정을 확인합니다. GMS는 인증된 `ROLE_ADMIN`의 명시적 요청에만 허용합니다. CLI는 MOCK 전용입니다. 웹에서는 [관리자 배치 실행·재실행](docs/api/batch-run.md)의 `POST /api/batch/run`으로 공급원과 모드를 지정합니다. 응답의 `Location`에서 진행 상황을 확인하세요. 키와 원문을 요청 파라미터나 실행 이력에 넣지 마세요.
 
 ### AI 용도별 설정과 요청 한도
 

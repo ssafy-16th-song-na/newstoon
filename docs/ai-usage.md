@@ -41,7 +41,7 @@
 | `source_provider`, `source_article_key`, `source_revision` | 기사 저장 전에도 원문과 정정 차수를 구분한다. Global Voices는 차수가 없을 수 있다. |
 
 - #9·#17에서 `policy.start(mode, new AiUsage.Generation(requestId, executionId))`로 연다. 정정은 대본 요청 시 기존 기사 ID를 연결한다. 신규 기사는 게시 트랜잭션에서 `mapper.linkArticle(requestId, articleId)`를 호출한다. 공급원·키·차수가 일치할 때만 연결하며, 게시에 실패하면 연결도 취소된다.
-- #8에서는 [공통 규격](../backend/src/main/java/io/newstoon/ai/AiUsage.java)의 `Call(IMAGE, model, cutNo, size, quality)`와 `Attempt.create(run.generation(), article, call)`을 쓴다. 전송 시점에 `begin`이 참일 때만 한 번 호출한다. `finish`에는 같은 시도와 응답 사용량, 확인된 이미지 장수를 전달한다. 관리자 확인과 명시적 재실행, 완료한 결과의 재사용은 #17에서 연결한다.
+- #8에서는 [공통 규격](../backend/src/main/java/io/newstoon/ai/AiUsage.java)의 `Call(IMAGE, model, cutNo, size, quality)`와 `Attempt.create(run.generation(), article, call)`을 쓴다. 전송 시점에 `begin`이 참일 때만 한 번 호출한다. `finish`에는 같은 시도와 응답 사용량, 확인된 이미지 장수를 전달한다. [관리자 재실행](api/batch-run.md)에서 미수신을 확인하면 `not_sent_confirmed_at`과 `not_sent_confirmed_by`를 기록한다. 이전 시도는 집계에 남기고, 성공한 컷은 재사용한다.
 - 문답·임베딩은 기록 형식과 단가 계산만 공유한다. 일반 사용자 요청에 GMS 호출을 연결하지 않는다.
 
 ## 금액을 읽는 방법

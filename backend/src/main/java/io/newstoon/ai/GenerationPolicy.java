@@ -154,8 +154,21 @@ public final class GenerationPolicy {
             usage.finish(attempt, outcome, reading);
         }
 
+        // 재검증된 대본을 사용해도 이후 전송은 GmsRunGuard가 같은 기사·요청의 대본 성공을 확인해야 한다.
+        public void restoreStoryboard(AiUsage.ArticleRef article, Object document) {
+            requireGms();
+            if (approved != null || generation.batchExecutionId() == null) {
+                throw new AiException(MODE_MISMATCH, "배치 재실행에만 대본을 복원할 수 있습니다.");
+            }
+            approved = new Approved(article, document);
+        }
+
         // 동일 실행의 검증된 대본에 대해서만 한 번 개방한다.
-        public synchronized GmsImages claimImages(Object document, String size, String quality) {
+        public GmsImages claimImages(Object document, String size, String quality) {
+            return claimImages(document, size, quality, 0);
+        }
+
+        public synchronized GmsImages claimImages(Object document, String size, String quality, int completed) {
             requireGms();
             var result = approved;
             if (result == null || result.storyboard() != document) {
@@ -166,7 +179,7 @@ public final class GenerationPolicy {
                 throw new AiException(LIMIT_EXCEEDED, "같은 실행에서 본편 생성을 다시 요청할 수 없습니다.");
             }
             imagesClaimed = true;
-            return new GmsImages(this, result.article(), size, quality);
+            return new GmsImages(this, result.article(), size, quality, completed);
         }
 
         public void checkImageOptions(String size, String quality) {
