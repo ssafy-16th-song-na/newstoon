@@ -3,6 +3,8 @@ const errors = {
   ADMIN_LOGIN_FAILED: "관리자 계정의 이메일과 비밀번호를 확인해 주세요.",
   TOO_MANY_ATTEMPTS: "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
   INVALID_PARAMETER: "입력한 값이나 실행 ID를 확인해 주세요.",
+  MEMBER_NOT_FOUND: "회원을 찾을 수 없습니다. 목록을 새로고침해 주세요.",
+  ADMIN_PROTECTED: "관리자 계정은 이용 상태를 변경할 수 없습니다.",
   EXECUTION_NOT_FOUND: "실행 이력을 찾을 수 없습니다.",
   NOT_RETRYABLE: "이미 결과가 수신됐거나 재실행할 수 없는 작업입니다.",
   REVIEW_REQUIRED: "공급자 수신 기록을 확인해 주세요.",
@@ -11,7 +13,15 @@ const errors = {
   KEY_CONFLICT: "다른 요청에 사용한 키입니다. 실행 내역을 확인해 주세요.",
 };
 
-export async function adminApi(path, body, key) {
+export function adminApi(path, body, key) {
+  return request(path, body ? "POST" : "GET", body, key);
+}
+
+export function adminPatch(path, body) {
+  return request(path, "PATCH", body);
+}
+
+async function request(path, method, body, key) {
   const headers = { "X-NewsToon-Admin": "1" };
   if (body) headers["Content-Type"] = "application/json";
   if (key) headers["Idempotency-Key"] = key;
@@ -19,7 +29,7 @@ export async function adminApi(path, body, key) {
   let data;
   try {
     response = await fetch(path, {
-      method: body ? "POST" : "GET", headers, body: JSON.stringify(body),
+      method, headers, body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000), redirect: "error",
     });
     if (response.status === 204) return;
@@ -28,7 +38,8 @@ export async function adminApi(path, body, key) {
     throw new Error("서버 연결을 확인한 뒤 다시 시도해 주세요.");
   }
   if (response.ok) return data;
-  const message = errors[data.code] ?? (response.status >= 500
+  const message = (data.code === "INVALID_PARAMETER" && data.field === "q"
+    ? "검색어는 제어 문자 없이 254자까지 입력해 주세요." : errors[data.code]) ?? (response.status >= 500
     ? "Spring Boot 서버에 연결할 수 없습니다."
     : "요청을 처리할 수 없습니다. 다시 확인해 주세요.");
   throw Object.assign(new Error(message), {

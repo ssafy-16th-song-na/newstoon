@@ -8,6 +8,8 @@ const cookieOptions = { path: "/api", httpOnly: true, sameSite: "strict" };
 // Only these routes may carry a server-held Spring access token.
 const adminGet = /^\/api\/(?:admin\/(?:verify|batch\/executions(?:\/[1-9]\d{0,18})?)|batch\/options)$/;
 const adminPost = /^\/api\/batch\/(?:run|executions\/[1-9]\d{0,18}\/retry)$/;
+const memberGet = /^\/api\/admin\/members(?:\/[1-9]\d{0,18})?$/;
+const memberStatus = /^\/api\/admin\/members\/[1-9]\d{0,18}\/status$/;
 const detail = /^\/api\/toons\/[1-9]\d{0,18}$/;
 const panel = /^\/images\/toons\/[a-zA-Z0-9_-]+\/0[1-4]\.jpg$/;
 
@@ -89,9 +91,11 @@ export function adminProxy(request = fetch) {
     }
     const headers = { Authorization: "Bearer " + session.token };
     const init = { method: req.method, headers };
-    if (req.method === "POST") {
+    if (req.method === "POST" || req.method === "PATCH") {
       headers["Content-Type"] = "application/json";
-      if (req.get("Idempotency-Key")) headers["Idempotency-Key"] = req.get("Idempotency-Key");
+      if (req.method === "POST" && req.get("Idempotency-Key")) {
+        headers["Idempotency-Key"] = req.get("Idempotency-Key");
+      }
       init.body = JSON.stringify(req.body);
     }
     const response = await upstream(req.originalUrl, init);
@@ -100,6 +104,8 @@ export function adminProxy(request = fetch) {
   });
   router.get(adminGet, forward);
   router.post(adminPost, forward);
+  router.get(memberGet, forward);
+  router.patch(memberStatus, forward);
 
   router.get(detail, handle(async (req, res) => {
     const response = await upstream(req.path);

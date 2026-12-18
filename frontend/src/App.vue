@@ -11,7 +11,6 @@ import {
   INITIAL_TOONS,
 } from "./data/mockToons.js";
 import {
-  INITIAL_MEMBERS,
   INITIAL_NOTICES,
   PUBLISHER_STATS,
 } from "./data/adminData.js";
@@ -37,7 +36,6 @@ const STORAGE_KEYS = {
   settings: "newstoon_settings_v1",
   variants: "newstoon_variants_v1",
   notices: "newstoon_notices_v1",
-  members: "newstoon_members_v1",
 };
 
 function readStorage(key, fallback) {
@@ -97,17 +95,6 @@ const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const commentsByToon = ref(readStorage(STORAGE_KEYS.comments, INITIAL_COMMENTS));
 const notifications = ref([...INITIAL_NOTIFICATIONS]);
 const notices = ref(readStorage(STORAGE_KEYS.notices, INITIAL_NOTICES));
-const members = ref(
-  readStorage(STORAGE_KEYS.members, INITIAL_MEMBERS).map((m) =>
-    m.role === "EDITOR"
-      ? {
-          ...m,
-          role: "ADMIN",
-          nickname: m.nickname === "외신에디터" ? "운영관리자" : m.nickname,
-        }
-      : m
-  )
-);
 const selectedNoticeIdForUser = ref(null);
 const dismissedNoticeBannerId = ref(null);
 
@@ -193,13 +180,6 @@ watch(
   notices,
   (val) => {
     window.localStorage.setItem(STORAGE_KEYS.notices, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
-  members,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.members, JSON.stringify(val));
   },
   { deep: true }
 );
@@ -690,30 +670,6 @@ function handleUserAuthenticated({ token, user, isNewAccount }) {
   if (user?.nickname) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
-  if (isNewAccount && user) {
-    const exists = members.value.some((m) => m.email === user.email);
-    if (!exists) {
-      const styleLabel =
-        CHARACTER_STYLES.find((s) => s.key === settings.value.preferredStyle)?.displayName ||
-        "뉴스툰 오리지널";
-      members.value = [
-        {
-          id: user.id,
-          name: user.name,
-          nickname: user.nickname,
-          email: user.email,
-          role: "USER",
-          status: "ACTIVE",
-          joinedAt: user.joinedAt,
-          lastActiveAt: "방금 전",
-          commentsCount: 0,
-          bookmarksCount: bookmarkedIds.value.length,
-          preferredStyle: styleLabel,
-        },
-        ...members.value,
-      ];
-    }
-  }
   activeSection.value = "profile";
   mobileSheetOpen.value = false;
   showToast(
@@ -741,19 +697,10 @@ function handleUserProfileUpdated(updatedUser) {
   if (updatedUser?.nickname) {
     settings.value = { ...settings.value, nickname: updatedUser.nickname };
   }
-  members.value = members.value.map((m) =>
-    m.email === updatedUser.email
-      ? { ...m, name: updatedUser.name, nickname: updatedUser.nickname }
-      : m
-  );
   showToast("개인정보가 수정되었습니다.");
 }
 
 function handleUserAccountDeleted() {
-  const deletedEmail = currentUser.value?.email;
-  if (deletedEmail) {
-    members.value = members.value.filter((m) => m.email !== deletedEmail);
-  }
   userToken.value = null;
   currentUser.value = null;
   activeSection.value = "reels";
@@ -910,29 +857,6 @@ function handleTogglePublishNotice(id) {
     publishedNow
       ? "공지를 사용자 화면에 게시했습니다."
       : "공지를 임시저장(숨김) 상태로 변경했습니다."
-  );
-}
-
-// Member Management Handlers
-function handleUpdateMemberRole(memberId, role) {
-  const roleLabel = role === "ADMIN" ? "관리자" : "일반 독자";
-  members.value = members.value.map((m) =>
-    m.id === memberId ? { ...m, role } : m
-  );
-  showToast(`회원 권한을 '${roleLabel}'로 변경했습니다.`);
-}
-
-function handleToggleMemberStatus(memberId) {
-  let nextStatus = "ACTIVE";
-  members.value = members.value.map((m) => {
-    if (m.id !== memberId) return m;
-    nextStatus = m.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
-    return { ...m, status: nextStatus };
-  });
-  showToast(
-    nextStatus === "SUSPENDED"
-      ? "계정을 이용 정지 상태로 전환했습니다."
-      : "계정 이용 정지를 해제했습니다."
   );
 }
 
@@ -1435,7 +1359,6 @@ const showRightPanelOnDesktop = computed(
           :notices="notices"
           :route="route"
           :publisher-stats="PUBLISHER_STATS"
-          :members="members"
           :toons-count="INITIAL_TOONS.length"
           :admin-email="adminEmail || ''"
           :failed-batch-count="failedBatchesCount"
@@ -1447,8 +1370,6 @@ const showRightPanelOnDesktop = computed(
           @delete-notice="handleDeleteNotice"
           @toggle-pin-notice="handleTogglePinNotice"
           @toggle-publish-notice="handleTogglePublishNotice"
-          @update-member-role="handleUpdateMemberRole"
-          @toggle-member-status="handleToggleMemberStatus"
           @open-user-notices="handleOpenUserNotices(null)"
           @admin-logout="handleAdminLogout"
         />
