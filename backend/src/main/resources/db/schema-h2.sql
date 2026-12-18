@@ -116,3 +116,15 @@ CREATE TABLE IF NOT EXISTS gms_dispatch_lock (
     id SMALLINT PRIMARY KEY CHECK (id = 1)
 );
 MERGE INTO gms_dispatch_lock (id) KEY (id) VALUES (1);
+
+-- 실패 시에만 남는 비공개 재개 자료. -1은 기사 지문, 0은 검증된 대본, 1~4는 정규화한 JPEG다.
+CREATE TABLE IF NOT EXISTS generation_checkpoint (
+    request_id VARCHAR(36) NOT NULL,
+    part SMALLINT NOT NULL CHECK (part BETWEEN -1 AND 4),
+    payload BLOB NOT NULL,
+    PRIMARY KEY (request_id, part)
+);
+
+-- 미수신 확인 후에도 시도 당시의 결과와 비용 기록은 보존한다.
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS not_sent_confirmed_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS not_sent_confirmed_by VARCHAR(255);

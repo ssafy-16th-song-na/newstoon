@@ -4,6 +4,7 @@ import io.newstoon.ai.AiSettings.Purpose;
 import io.newstoon.ai.AiUsage.*;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 import java.util.Objects;
@@ -20,7 +21,11 @@ public interface GmsRunGuard {
     }
 
     record Step(String generationRequestId, Long batchExecutionId, String sourceProvider, String sourceArticleKey,
-                String sourceRevision, Purpose purpose, Integer cutNo, Outcome outcome) { }
+                String sourceRevision, Purpose purpose, Integer cutNo, Outcome outcome, boolean confirmedNotSent) {
+        public boolean needsReview() {
+            return !confirmedNotSent && (outcome == Outcome.PENDING || outcome == Outcome.REQUEST_FAILED);
+        }
+    }
 
     // 첫 요청은 ai_usage에 잠글 행이 없다. 짧은 조회·삽입 구간만 직렬화하고 HTTP 전에 해제한다.
     @Select("SELECT id FROM gms_dispatch_lock WHERE id = 1 FOR UPDATE")
@@ -28,13 +33,30 @@ public interface GmsRunGuard {
 
     @Select("""
             SELECT generation_request_id, batch_execution_id, source_provider, source_article_key,
-                   source_revision, purpose, cut_no, outcome
+                   source_revision, purpose, cut_no, outcome, not_sent_confirmed_at IS NOT NULL AS confirmed_not_sent
             FROM ai_usage
             WHERE provider = 'GMS' AND purpose IN ('STORYBOARD', 'IMAGE')
               AND (generation_request_id = #{requestId} OR batch_execution_id = #{batchExecutionId})
             ORDER BY COALESCE(cut_no, 0)
             """)
     List<Step> steps(Generation generation);
+
+    @Update("""
+            UPDATE ai_usage SET not_sent_confirmed_at = CURRENT_TIMESTAMP, not_sent_confirmed_by = #{admin}
+            WHERE provider = 'GMS' AND purpose IN ('STORYBOARD', 'IMAGE')
+              AND generation_request_id = #{requestId} AND batch_execution_id = #{executionId}
+              AND outcome IN ('PENDING', 'REQUEST_FAILED') AND not_sent_confirmed_at IS NULL
+            """)
+    int confirmNotSent(String requestId, long executionId, String admin);
+
+    // 실패한 배치를 새 UUID로 시작해 같은 기사·차수를 다시 전송하는 경로도 막는다.
+    @Select("""
+            SELECT MAX(batch_execution_id) FROM ai_usage
+            WHERE provider = 'GMS' AND purpose IN ('STORYBOARD', 'IMAGE')
+              AND source_provider = #{provider} AND source_article_key = #{articleKey}
+              AND source_revision IS NOT DISTINCT FROM #{revision} AND generation_request_id <> #{requestId}
+            """)
+    Long otherExecution(String provider, String articleKey, String revision, String requestId);
 
     // 재실행이 같은 요청 ID를 사용하더라도 현재 실행의 전송만 집계한다.
     default List<Step> executionSteps(Generation generation) {
@@ -59,7 +81,10 @@ public interface GmsRunGuard {
                     || !Objects.equals(step.sourceRevision(), article.sourceRevision())) {
                 return ARTICLE_MISMATCH;
             }
-            if (step.outcome() == Outcome.PENDING || step.outcome() == Outcome.REQUEST_FAILED) {
+            if (step.confirmedNotSent() && (step.outcome() == Outcome.PENDING || step.outcome() == Outcome.REQUEST_FAILED)) {
+                continue;
+            }
+            if (step.needsReview()) {
                 return REVIEW_REQUIRED;
             }
             if (step.outcome() == Outcome.INVALID_RESPONSE) {

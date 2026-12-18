@@ -19,7 +19,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 /** 실행 컨텍스트, 파라미터, 종료 메시지, 예외와 사용량 원본은 응답에 포함하지 않는다. */
-record BatchExecutionView(String executionId, String jobName, BatchStatus status, String result,
+record BatchExecutionView(String executionId, String rootExecutionId, String previousExecutionId,
+                          String jobName, BatchStatus status, String result,
                           LocalDateTime createdAt, LocalDateTime startedAt, LocalDateTime endedAt,
                           List<Step> steps, Failure failure, Generation generation) {
 
@@ -37,7 +38,7 @@ record BatchExecutionView(String executionId, String jobName, BatchStatus status
     record Generation(Mode mode, NewsToonCreateJob.Provider provider, Integer collected,
                       String selection, Map<String, Integer> skipped, BatchStatus storyboardStatus,
                       int completedCuts, String validationStatus, boolean published, String toonId,
-                      int attempts, List<Call> calls) { }
+                      int attempts, List<Call> calls, int reusedCuts, boolean reviewRequired, String retryExecutionId) { }
 
     static BatchExecutionView from(JobExecution job, List<GmsRunGuard.Step> usage) {
         var name = job.getJobInstance().getJobName();
@@ -48,7 +49,9 @@ record BatchExecutionView(String executionId, String jobName, BatchStatus status
         String result = outcome(job.getStatus(), creation ? context.get("result") : null);
         var failure = job.getStatus() == BatchStatus.FAILED ? failure(steps, creation ? context : null) : null;
         var generation = creation ? generation(job, steps, usage, result, failure) : null;
-        return new BatchExecutionView(Long.toString(job.getId()), name, job.getStatus(), result,
+        var receipt = creation ? BatchLaunchService.Receipt.of(job) : null;
+        return new BatchExecutionView(Long.toString(job.getId()), creation ? receipt.rootExecutionId() : null,
+                creation ? receipt.previousExecutionId() : null, name, job.getStatus(), result,
                 job.getCreateTime(), job.getStartTime(), job.getEndTime(), steps, failure, generation);
     }
 
@@ -69,7 +72,8 @@ record BatchExecutionView(String executionId, String jobName, BatchStatus status
         var provider = NewsToonCreateJob.Provider.valueOf(params.getString("provider"));
         var calls = usage.stream().map(s -> new Call(s.purpose(), s.cutNo(), s.outcome())).toList();
         // 세 번째 컷 전송 중에도 이미 검증을 마친 앞 두 장만 센다. 실패·대기는 완료로 보지 않는다.
-        int cuts = mode == Mode.GMS ? (int) calls.stream()
+        int reused = context.getInt("reusedCuts", 0);
+        int cuts = mode == Mode.GMS ? reused + (int) calls.stream()
                 .filter(c -> c.purpose() == Purpose.IMAGE && c.outcome() == Outcome.SUCCESS).count()
                 : context.getInt("completedCuts", 0);
         var selection = switch (context.getString("selection", "")) {
@@ -81,7 +85,9 @@ record BatchExecutionView(String executionId, String jobName, BatchStatus status
         String toonId = published && context.get("toonId") instanceof Long id ? id.toString() : null;
         return new Generation(mode, provider, (Integer) context.get("collected"), selection, skips(context),
                 stepStatus(steps, "storyboard"), Math.clamp(cuts, 0, 4),
-                validation(steps, failure), published, toonId, calls.size(), calls);
+                validation(steps, failure), published, toonId, calls.size(), calls, reused,
+                job.getStatus() == BatchStatus.FAILED && usage.stream().anyMatch(GmsRunGuard.Step::needsReview),
+                context.get("retryExecutionId") instanceof Long id ? id.toString() : null);
     }
 
     private static Map<String, Integer> skips(ExecutionContext context) {
@@ -117,6 +123,8 @@ record BatchExecutionView(String executionId, String jobName, BatchStatus status
             case "LIMIT_EXCEEDED", "INPUT_LIMIT_EXCEEDED", "INVALID_RUN_LIMIT" -> "생성 한도와 입력량을 확인해 주세요.";
             case "INVALID_IMAGE", "INVALID_RESPONSE" -> "응답 검증에 실패했습니다.";
             case "REQUEST_FAILED", "HTTP_ERROR", "API_ERROR" -> "외부 요청 처리에 실패했습니다.";
+            case "RETRY_REQUIRED" -> "같은 기사의 기존 실행을 확인해 주세요.";
+            case "CHECKPOINT_MISSING", "ARTICLE_CHANGED" -> "이전 생성 자료 또는 동일한 기사를 확인할 수 없습니다.";
             case "STORAGE_FAILED" -> "이미지 저장에 실패했습니다.";
             default -> "작업을 완료하지 못했습니다. 실패 단계와 사유 코드를 확인해 주세요.";
         };
@@ -124,7 +132,8 @@ record BatchExecutionView(String executionId, String jobName, BatchStatus status
     }
 
     private static String safeReason(Object value) {
-        if ("SAMPLE_READ_FAILED".equals(value)) return "SAMPLE_READ_FAILED";
+        if (value instanceof String code && Set.of("SAMPLE_READ_FAILED", "RETRY_REQUIRED",
+                "CHECKPOINT_MISSING", "ARTICLE_CHANGED").contains(code)) return code;
         for (var type : List.of(AiException.Reason.class, StoryboardException.Reason.class,
                 PanelException.Reason.class, GlobalVoicesException.Reason.class, PolicyBriefingException.Reason.class)) {
             for (var reason : type.getEnumConstants()) {

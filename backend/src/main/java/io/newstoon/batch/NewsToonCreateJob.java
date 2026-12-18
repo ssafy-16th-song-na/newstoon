@@ -18,6 +18,8 @@ import io.newstoon.storyboard.StoryboardDocument;
 import io.newstoon.storyboard.StoryboardException;
 import io.newstoon.storyboard.StoryboardGenerator;
 import org.springframework.batch.core.ExitStatus;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.listener.JobExecutionListener;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -31,6 +33,7 @@ import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -43,6 +46,8 @@ public class NewsToonCreateJob {
     public static final String NAME = "newsToonCreateJob";
     public enum Provider { POLICY_BRIEFING, GLOBAL_VOICES }
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private final GenerationCheckpoint checkpoints;
     private final JobOperator operator;
     private final JobRepository repository;
     private final GenerationPolicy policy;
@@ -56,8 +61,10 @@ public class NewsToonCreateJob {
 
     NewsToonCreateJob(JobOperator operator, JobRepository repository, GenerationPolicy policy, GmsRunGuard guard,
                       BatchArticles articles, StoryboardGenerator scripts, PanelImages panels,
-                      NewsToonPublisher publisher, @Value("${NEWSTOON_BATCH_IMAGE_SIZE:1024x1536}") String size,
+                      NewsToonPublisher publisher, GenerationCheckpoint checkpoints,
+                      @Value("${NEWSTOON_BATCH_IMAGE_SIZE:1024x1536}") String size,
                       @Value("${NEWSTOON_BATCH_IMAGE_QUALITY:low}") String quality) {
+        this.checkpoints = checkpoints;
         this.operator = operator;
         this.repository = repository;
         this.policy = policy;
@@ -71,30 +78,47 @@ public class NewsToonCreateJob {
     }
 
     public JobExecution run(Provider provider, LocalDate date, Mode mode) throws JobExecutionException {
-        var request = Generation.create();
+        return launch(operator, provider, date, mode, null, null);
+    }
+
+    JobExecution launch(JobOperator launcher, Provider provider, LocalDate date, Mode mode,
+                        String key, JobExecution previous) throws JobExecutionException {
+        String requestId = previous == null ? Generation.create().requestId()
+                : previous.getJobParameters().getString("requestId");
         var parameters = new JobParametersBuilder()
-                .addString("requestId", request.requestId())
+                .addString("requestId", requestId)
                 .addString("provider", Objects.requireNonNull(provider).name())
                 .addLocalDate("date", Objects.requireNonNull(date))
-                .addString("mode", (mode == null ? Mode.MOCK : mode).name())
-                .toJobParameters();
+                .addString("mode", (mode == null ? Mode.MOCK : mode).name());
+        if (key != null) parameters.addString("clientRequestId", key);
+        if (previous != null) {
+            parameters.addLong("previousExecutionId", previous.getId())
+                    .addLong("rootExecutionId", previous.getJobParameters().getLong("rootExecutionId", previous.getId()));
+        }
 
         // 실행별 객체에만 인증 설정·기사·대본을 둔다. JobParameters나 DB의 실행 컨텍스트에 직렬화하지 않는다.
         var work = new Work();
         var collect = step("collect", work::collect);
         var job = new JobBuilder(NAME, repository).preventRestart()
+                .listener(new JobExecutionListener() {
+                    @Override public void afterJob(JobExecution execution) {
+                        if (execution.getStatus() == BatchStatus.COMPLETED) checkpoints.clear(requestId);
+                    }
+                })
                 .start(collect).on("NO_CANDIDATE").end("NO_CANDIDATE")
                 .from(collect).on("COMPLETED").to(step("storyboard", work::storyboard))
                 .next(step("images", work::images))
                 .next(step("publish", work::publish))
                 .from(collect).on("*").fail()
                 .end().build();
-        return operator.start(job, parameters);
+        return launcher.start(job, parameters.toJobParameters());
     }
 
     private final class Work {
         private GenerationPolicy.Run run;
         private Provider provider;
+        private String requestId;
+        private GenerationCheckpoint.Saved saved;
         private ArticleDecision selected;
         private StoryboardDocument document;
         private PanelStore.Stored stored;
@@ -104,10 +128,15 @@ public class NewsToonCreateJob {
             var params = execution.getJobParameters();
             provider = Provider.valueOf(params.getString("provider"));
             var mode = Mode.valueOf(params.getString("mode"));
-            var generation = new Generation(params.getString("requestId"), execution.getId());
+            requestId = params.getString("requestId");
+            var generation = new Generation(requestId, execution.getId());
             result.putInt("attempts", 0);
             result.putInt("completedCuts", 0);
             run = policy.start(mode, generation);
+            if (mode == Mode.GMS) run.checkImageOptions(size, quality);
+            saved = checkpoints.load(requestId, mode == Mode.GMS ? guard.steps(generation) : List.of(), mode == Mode.GMS);
+            result.putInt("reusedCuts", saved.panels().size());
+            result.putInt("completedCuts", saved.panels().size());
             var candidates = articles.fetch(provider, params.getLocalDate("date"), run.mode());
             result.putInt("collected", candidates.size());
             // 첫 적격 기사에서 멈춘다. 뒤에 있는 해외 기사의 원문까지 요청하지 않는다.
@@ -120,10 +149,23 @@ public class NewsToonCreateJob {
                     result.putInt(key, result.getInt(key, 0) + 1);
                     continue;
                 }
+                if (!saved.matches(decision)) continue;
+                if (mode == Mode.GMS) {
+                    var article = decision instanceof ArticleDecision.NewArticle item ? item.article()
+                            : ((ArticleDecision.Correction) decision).article();
+                    Long prior = guard.otherExecution(article.sourceProvider(), article.sourceArticleKey(),
+                            article.sourceRevision(), requestId);
+                    if (prior != null) {
+                        result.putLong("retryExecutionId", prior);
+                        throw new GenerationCheckpoint.Unavailable("RETRY_REQUIRED");
+                    }
+                }
+                if (saved.fingerprint() == null) checkpoints.select(requestId, decision);
                 selected = decision;
                 result.putString("selection", decision instanceof ArticleDecision.Correction ? "CORRECTION" : "NEW");
                 return;
             }
+            if (saved.fingerprint() != null) throw new GenerationCheckpoint.Unavailable("ARTICLE_CHANGED");
             if (candidates.isEmpty()) {
                 result.putInt("skip.EMPTY_SOURCE", 1);
             }
@@ -132,14 +174,16 @@ public class NewsToonCreateJob {
         }
 
         void storyboard(StepContribution contribution, ExecutionContext result) {
-            if (run.mode() == Mode.GMS) {
-                run.checkImageOptions(size, quality);
-            }
             try {
                 document = switch (provider) {
-                    case POLICY_BRIEFING -> scripts.generate(run, selected, "EDITORIAL", List.of("MINJI", "MARKET_GUIDE"));
-                    case GLOBAL_VOICES -> scripts.generate(run, selected, "RETRO_COMIC", List.of("BAMI"));
+                    case POLICY_BRIEFING -> scripts.generate(run, selected, "EDITORIAL",
+                            List.of("MINJI", "MARKET_GUIDE"), saved.storyboard());
+                    case GLOBAL_VOICES -> scripts.generate(run, selected, "RETRO_COMIC",
+                            List.of("BAMI"), saved.storyboard());
                 };
+                if (saved.storyboard() == null) {
+                    checkpoints.save(requestId, 0, JSON.writeValueAsBytes(document.storyboard()));
+                }
             } finally {
                 recordAttempts(result);
             }
@@ -148,7 +192,8 @@ public class NewsToonCreateJob {
 
         void images(StepContribution contribution, ExecutionContext result) {
             try {
-                stored = panels.generate(run, document, size, quality, completed -> {
+                stored = panels.generate(run, document, size, quality, saved.panels(),
+                        (cut, jpeg) -> checkpoints.save(requestId, cut, jpeg), completed -> {
                     result.putInt("completedCuts", completed);
                     // GMS는 컷마다 커밋되는 사용량을 조회한다. 별도 사용량이 없는 MOCK만 중간 진행률을 저장한다.
                     if (run.mode() == Mode.MOCK) {
@@ -169,7 +214,7 @@ public class NewsToonCreateJob {
             var id = run.generation();
             var steps = guard.executionSteps(id);
             result.putInt("attempts", steps.size());
-            result.putInt("completedCuts", (int) steps.stream()
+            result.putInt("completedCuts", saved.panels().size() + (int) steps.stream()
                     .filter(s -> s.purpose() == Purpose.IMAGE && s.outcome() == Outcome.SUCCESS).count());
         }
 
@@ -202,7 +247,7 @@ public class NewsToonCreateJob {
                 return RepeatStatus.FINISHED;
             } catch (Exception failure) {
                 var reason = reason(failure);
-                boolean blocked = failure instanceof AiException
+                boolean blocked = failure instanceof AiException || failure instanceof GenerationCheckpoint.Unavailable
                         || failure instanceof StoryboardException e
                         && e.reason() == StoryboardException.Reason.INPUT_LIMIT_EXCEEDED;
                 result.putString("result", blocked ? "BLOCKED" : "FAILED");
@@ -219,6 +264,7 @@ public class NewsToonCreateJob {
 
     private static String reason(Exception failure) {
         return switch (failure) {
+            case GenerationCheckpoint.Unavailable e -> e.getMessage();
             case AiException e -> e.reason().name();
             case StoryboardException e -> e.reason().name();
             case PanelException e -> e.reason().name();

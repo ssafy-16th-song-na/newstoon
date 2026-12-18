@@ -31,7 +31,7 @@ if ($page.items.Count -gt 0) {
 
 ## 공통 응답
 
-- `executionId`는 문자열이다. 한 작업을 여러 번 실행하면 실행별로 행이 나뉜다. `jobName`은 작업 이름이다. 뉴스툰 생성과 이후 추가될 통계 집계 모두 같은 Spring Batch 저장소에서 읽는다.
+- `executionId`는 문자열이다. [관리자 실행 API](batch-run.md)로 시작한 뉴스툰의 `rootExecutionId`는 최초 실행, `previousExecutionId`는 직전 실행 ID다. 최초 실행에서 직전 ID는 null이다. 한 작업을 여러 번 실행하면 실행별로 행이 나뉜다. `jobName`은 작업 이름이다. 뉴스툰 생성과 이후 추가될 통계 집계 모두 같은 Spring Batch 저장소에서 읽는다.
 - `status`는 실행 상태이고 `result`는 처리 결과다. 별도 처리 결과가 없으면 `status`와 같은 값을 사용한다. `createdAt`, `startedAt`, `endedAt`은 DB에 기록한 서버 로컬 ISO 날짜·시각이다. 시작 또는 종료 전이면 해당 시각이 null이다.
 - `steps`는 실제 시작된 단계의 실행 ID 순서다. 각 항목은 `name`, `status`, `startedAt`, `endedAt`, `readCount`, `writeCount`, `filterCount`, `skipCount`, `rollbackCount`를 담는다. `collect`의 `filterCount`가 판정으로 제외한 기사 수다.
 - `failure`는 오류가 없으면 null이다. 실패·차단 시 단계 `step`, 사유 `reason`, 확인 가능한 컷 번호 `cut`, 안내 문구 `message`를 제공한다. 원문, 인증키, 예외 본문, 실행 파라미터와 컨텍스트 전체는 전송하지 않는다.
@@ -51,7 +51,7 @@ if ($page.items.Count -gt 0) {
 `generation`에서 `mode`와 `provider`는 실행 시 선택한 모드와 공급원이다. `collected`는 수집한 기사 수이며 수집 전이면 null이다. `selection`은 신규 `NEW`, 정정 `CORRECTION`, 미선정 null이다. `skipped`는 제외 사유별 건수다. 예를 들어 `{"DUPLICATE":2}`는 중복 기사 두 건을 뜻한다. 빈 응답은 `{"EMPTY_SOURCE":1}`로 표시한다.
 
 - `storyboardStatus`는 대본 단계의 상태이며 단계가 시작되지 않았으면 null이다.
-- `completedCuts`는 0~4다. MOCK은 검증 후 임시 저장한 장수, GMS는 현재 요청과 실행 ID에서 검증 성공으로 기록한 이미지 수다. `calls`는 전송별 `purpose`, `cutNo`, `outcome`만 담고 `attempts`는 대기·실패를 포함한 전송 시도 수다.
+- `completedCuts`는 0~4다. MOCK은 검증 후 임시 저장한 장수, GMS는 이전 실행에서 재사용한 `reusedCuts`와 현재 실행의 이미지 검증 성공 수를 합친 값이다. 실패 후 `reviewRequired`가 참이면 재실행 전에 공급자 수신 기록을 확인한다. `RETRY_REQUIRED`이면 `retryExecutionId`로 같은 기사와 연결된 실행을 조회한다. `calls`는 현재 실행의 전송별 `purpose`, `cutNo`, `outcome`만 담고 `attempts`는 대기·실패를 포함한 전송 시도 수다.
 - 세 번째 컷 응답을 기다릴 때는 대본 한 번과 이미지 세 번을 합쳐 `attempts=4`, `completedCuts=2`다. 세 번째 전송이 실패하면 `failure.cut=3`이 되고 완료 수는 그대로다.
 - `validationStatus`는 이미지 묶음 기준으로 `NOT_STARTED`, `IN_PROGRESS`, `INCOMPLETE`, `FAILED`, `PASSED`를 사용한다. 네 장의 검증에 성공해도 게시가 실패할 수 있다. 해당 실행의 게시 성공은 `published`로 확인한다.
 

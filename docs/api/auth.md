@@ -64,6 +64,6 @@ Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
 | 401 | `TOKEN_EXPIRED`, `INVALID_TOKEN` | 저장한 토큰을 지우고 다시 로그인한다. |
 | 403 | `ACCESS_DENIED` | 현재 권한으로 이용할 수 없다고 안내한다. |
 
-[Spring Security 설정](../../backend/src/main/java/io/newstoon/auth/SecurityConfig.java)은 세션 쿠키를 사용하지 않는다. `/api/admin/**`와 `/api/batch/**`는 관리자에게만 허용한다. [배치 이력 조회](batch-executions.md)는 관리자 토큰을 사용한다. 수동 실행과 재실행은 #17에서 연결한다.
+[Spring Security 설정](../../backend/src/main/java/io/newstoon/auth/SecurityConfig.java)은 세션 쿠키를 사용하지 않는다. `/api/admin/**`와 `/api/batch/**`는 관리자에게만 허용한다. [배치 이력 조회](batch-executions.md)와 [수동 실행·재실행](batch-run.md)에는 관리자 토큰을 보낸다.
 
 [JWT 발급과 검증](../../backend/src/main/java/io/newstoon/auth/AccessTokens.java)은 단일 로컬 서버를 기준으로 한다. 시작할 때마다 서명 키를 새로 만들고 토큰은 30분 후 만료된다. 각 인증 요청에서 계정과 현재 권한을 다시 확인한다. 서버가 재시작됐거나 계정이 삭제됐거나 발급 당시 권한과 달라지면 기존 토큰을 거절한다. 별도 갱신 토큰이나 서버 측 로그아웃 목록은 없다.

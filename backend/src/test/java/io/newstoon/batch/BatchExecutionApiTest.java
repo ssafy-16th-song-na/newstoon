@@ -1,7 +1,9 @@
 package io.newstoon.batch;
 
 import io.newstoon.NewsToonApplication;
+import io.newstoon.ai.AiUsage;
 import io.newstoon.ai.GenerationPolicy.Mode;
+import io.newstoon.ai.GenerationPolicy.Source;
 import io.newstoon.ai.GenerationTestSupport;
 import io.newstoon.batch.NewsToonCreateJob.Provider;
 import org.junit.jupiter.api.*;
@@ -12,6 +14,7 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.boot.Banner;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -34,6 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BatchExecutionApiTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String API = "/api/admin/batch/executions";
@@ -44,6 +48,7 @@ class BatchExecutionApiTest {
     private String admin;
     private String reader;
     private long beforeRestart;
+    private long interrupted;
     private NewsToonCreateJob job;
     @TempDir static Path uploads;
 
@@ -54,6 +59,16 @@ class BatchExecutionApiTest {
         try (var cli = GenerationTestSupport.testApplication(db, "--NEWSTOON_UPLOAD_ROOT=" + uploads)) {
             beforeRestart = cli.getBean(NewsToonCreateJob.class)
                     .run(Provider.POLICY_BRIEFING, LocalDate.now(), Mode.MOCK).getId();
+            // 시작과 전송 예약을 커밋한 직후 중단된 상태를 남긴다. 외부 통신은 없다.
+            var jobs = cli.getBean(JobRepository.class);
+            var requestId = AiUsage.Generation.create().requestId();
+            var params = new JobParametersBuilder().addString("requestId", requestId).addString("mode", "GMS")
+                    .addString("provider", "POLICY_BRIEFING").addLocalDate("date", LocalDate.now()).toJobParameters();
+            var instance = jobs.createJobInstance(NewsToonCreateJob.NAME, params);
+            interrupted = jobs.createJobExecution(instance, params, new ExecutionContext()).getId();
+            var attempt = AiUsage.Attempt.create(new AiUsage.Generation(requestId, interrupted),
+                    new AiUsage.ArticleRef("POLICY_BRIEFING", "42", "1", null), AiUsage.Call.storyboard("mock-news"));
+            assertTrue(cli.getBean(AiUsage.class).begin(attempt, Mode.GMS, Source.GMS, false));
         }
         var env = new StandardEnvironment();
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
@@ -98,6 +113,7 @@ class BatchExecutionApiTest {
     }
 
     @Test
+    @Order(1)
     void newestFirstPaginationAndMockDetailsMatch() throws Exception {
         var second = job.run(Provider.GLOBAL_VOICES, LocalDate.now(), Mode.MOCK);
         String filter = "?jobName=" + NewsToonCreateJob.NAME + "&status=COMPLETED&size=1";
@@ -172,6 +188,98 @@ class BatchExecutionApiTest {
         assertEquals("PROCESSING_FAILED", failed.at("/failure/reason").asString());
         assertFalse(failed.get("endedAt").isNull());
         assertFalse(failed.toString().contains("IllegalStateException"));
+    }
+
+    @Test
+    void interruptedExecutionAfterFileRestartStillNeedsConfirmation() throws Exception {
+        var detail = get("/" + interrupted, admin, 200);
+        assertEquals("FAILED", detail.get("status").asString());
+        assertTrue(detail.at("/generation/reviewRequired").asBoolean());
+        assertEquals("PENDING", detail.at("/generation/calls/0/outcome").asString());
+        var response = launch("/api/batch/executions/" + interrupted + "/retry", Map.of("mode", "GMS"), admin, null, 409);
+        assertEquals("REVIEW_REQUIRED", response.path("code").asString());
+    }
+
+    @Test
+    void manualEndpointsRequireAdminAndRejectOverrides() throws Exception {
+        for (String path : List.of("/api/batch/run", "/api/batch/executions/1/retry")) {
+            launch(path, Map.of(), null, null, 401);
+            launch(path, Map.of(), reader, null, 403);
+        }
+        for (var body : List.of(Map.of(), Map.of("provider", "UNKNOWN"), Map.of("provider", "GLOBAL_VOICES", "mode", "LOCAL"),
+                Map.of("provider", "GLOBAL_VOICES", "count", 2), Map.of("provider", "GLOBAL_VOICES", "baseUrl", SECRET),
+                Map.of("provider", "POLICY_BRIEFING", "model", SECRET), Map.of("provider", "GLOBAL_VOICES", "mode", 1))) {
+            launch("/api/batch/run", body, admin, null, 400);
+        }
+        launch("/api/batch/run", """
+                {"provider":"GLOBAL_VOICES","mode":"MOCK","mode":"GMS"}
+                """, admin, null, 400);
+        launch("/api/batch/run", """
+                {"provider":"GLOBAL_VOICES"} {}
+                """, admin, null, 400);
+        launch("/api/batch/executions/1/retry", Map.of("confirmNotSent", "true"), admin, null, 400);
+        launch("/api/batch/executions/99999/retry", Map.of(), admin, null, 404);
+        launch("/api/batch/run", Map.of("provider", "GLOBAL_VOICES"), admin, "bad-key", 400);
+    }
+
+    @Test
+    void defaultMockReturnsLocationAndKeySurvivesCompletion() throws Exception {
+        var key = java.util.UUID.randomUUID().toString();
+        var mock = Map.of("provider", "GLOBAL_VOICES");
+        var receipt = launch("/api/batch/run", mock, admin, key, 202);
+        String id = receipt.path("executionId").asString();
+        assertEquals(id, receipt.get("rootExecutionId").asString());
+        assertTrue(receipt.get("previousExecutionId").isNull());
+        var detail = finished(id);
+        assertEquals("MOCK_COMPLETED", detail.get("result").asString());
+        assertEquals("MOCK", detail.at("/generation/mode").asString());
+        assertEquals(receipt, launch("/api/batch/run", mock, admin, key, 202));
+        launch("/api/batch/run", Map.of("provider", "POLICY_BRIEFING"), admin, key, 409);
+        launch("/api/batch/executions/" + id + "/retry", Map.of(), admin, null, 409);
+    }
+
+    @Test
+    void disabledGmsHasNoCallsAndRetryUsesTheOriginalExecution() throws Exception {
+        var receipt = launch("/api/batch/run", Map.of("provider", "POLICY_BRIEFING", "mode", "GMS"), admin, null, 202);
+        String id = receipt.path("executionId").asString();
+        var detail = finished(id);
+        assertEquals("GMS_DISABLED", detail.at("/failure/reason").asString());
+        assertEquals(0, detail.at("/generation/attempts").asInt());
+        String path = "/api/batch/executions/" + id + "/retry";
+        launch(path, Map.of(), admin, null, 409);
+        launch(path, Map.of("mode", "GMS", "confirmNotSent", true), admin, null, 409);
+        var retry = launch(path, Map.of("mode", "GMS"), admin, null, 202);
+        assertNotEquals(id, retry.get("executionId").asString());
+        var next = finished(retry.get("executionId").asString());
+        assertEquals(id, next.get("rootExecutionId").asString());
+        assertEquals(id, next.get("previousExecutionId").asString());
+        assertEquals("GMS_DISABLED", next.at("/failure/reason").asString());
+        assertEquals("ALREADY_RETRIED", launch(path, Map.of("mode", "GMS"), admin, null, 409).get("code").asString());
+    }
+
+    private JsonNode finished(String id) throws Exception {
+        for (int i = 0; i < 200; i++) {
+            var detail = get("/" + id, admin, 200);
+            if (!detail.get("endedAt").isNull()) return detail;
+            Thread.sleep(50);
+        }
+        return fail("배치가 시간 내에 종료되지 않았습니다.");
+    }
+
+    private JsonNode launch(String path, Object body, String bearer, String key, int status) throws Exception {
+        var request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body instanceof String raw ? raw : JSON.writeValueAsString(body)));
+        if (bearer != null) request.header("Authorization", "Bearer " + bearer);
+        if (key != null) request.header("Idempotency-Key", key);
+        var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(status, response.statusCode(), path + " " + response.body());
+        assertFalse(response.body().contains(SECRET));
+        var json = JSON.readTree(response.body());
+        if (status == 202) {
+            assertEquals(API + "/" + json.get("executionId").asString(), response.headers().firstValue("Location").orElseThrow());
+        }
+        return json;
     }
 
     private String token(String email, boolean elevate) throws Exception {

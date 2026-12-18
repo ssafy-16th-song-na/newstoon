@@ -36,9 +36,15 @@ public final class GmsImages {
     private final ArticleRef article;
     private final String size;
     private final String quality;
-    private int nextCut = 1;
+    private int nextCut;
 
     GmsImages(GenerationPolicy.Run run, ArticleRef article, String size, String quality) {
+        this(run, article, size, quality, 0);
+    }
+
+    GmsImages(GenerationPolicy.Run run, ArticleRef article, String size, String quality, int completed) {
+        if (completed < 0 || completed > 4) throw new IllegalArgumentException();
+        this.nextCut = completed + 1;
         this.run = run;
         this.endpoint = run.image().endpoint();
         this.article = article;
