@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 
@@ -66,6 +67,10 @@ public final class PanelStore {
     }
 
     Stored store(boolean mock, IntFunction<byte[]> producer) {
+        return store(mock, producer, ignored -> { });
+    }
+
+    Stored store(boolean mock, IntFunction<byte[]> producer, IntConsumer onStored) {
         String id = UUID.randomUUID().toString();
         Path stage = null;
         int cut = 0;
@@ -77,6 +82,7 @@ public final class PanelStore {
                 byte[] image = producer.apply(cut);
                 PanelCodec.validate(image, cut);
                 Files.write(stage.resolve(NAMES.get(cut - 1)), image, CREATE_NEW);
+                onStored.accept(cut);
             }
             cut = 0;
             // 같은 파일시스템의 완성된 디렉터리만 옮긴다. 기존 게시본은 변경하지 않는다.

@@ -27,7 +27,7 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 
 ## 실행 이력 읽기
 
-`JobRepository.getJobExecution(executionId)`에서 `getJobParameters()`, `getStepExecutions()`, `getExecutionContext()`를 읽는다. 관리자 조회 API는 #16에서 연결한다.
+`JobRepository.getJobExecution(executionId)`에서 `getJobParameters()`, `getStepExecutions()`, `getExecutionContext()`를 읽는다. [관리자 배치 이력 API](api/batch-executions.md)는 이 중 화면에 필요한 상태와 건수만 반환한다.
 
 - 파라미터는 `provider`, `date`, `mode`, `requestId`다. 국내는 해당 날짜를 조회하고 해외는 현재 RSS를 읽는다. 인증키·원문·대본은 파라미터와 실행 컨텍스트에 저장하지 않는다.
 - `collected`는 수집 클라이언트가 반환한 기사 수다. `collect`의 읽기 건수는 실제 판정한 수다. `skip.<사유>`는 판정 중 제외된 건수다. 응답 목록이 비었을 때는 `skip.EMPTY_SOURCE=1`을 기록한다. 선택하면 `selection`은 `NEW` 또는 `CORRECTION`이다.
