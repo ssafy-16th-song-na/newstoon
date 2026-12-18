@@ -1,23 +1,12 @@
 package io.newstoon.seed;
 
-import io.newstoon.NewsToonApplication;
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.Banner;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.core.env.StandardEnvironment;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,74 +18,13 @@ import java.util.concurrent.TimeUnit;
 import static io.newstoon.seed.SeedExample.JSON;
 import static org.junit.jupiter.api.Assertions.*;
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ReactionApiTest {
+class ReactionApiTest extends InteractionApiFixture {
     private static final String SAVED = "/api/users/me/bookmarks";
-    private static final String TOONS = "/api/toons/";
-    private ConfigurableApplicationContext app;
-    private JdbcTemplate db;
-    private HttpClient http;
-    private URI base;
-    private Path uploads;
-    private String policy;
-    private String global;
-    private String first;
-    private String second;
-
-    @BeforeAll
-    void start(@TempDir Path temp) throws Exception {
-        uploads = temp.resolve("uploads");
-        var env = new StandardEnvironment();
-        env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-        env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-        app = new SpringApplicationBuilder(NewsToonApplication.class)
-                .environment(env).bannerMode(Banner.Mode.OFF)
-                .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/")
-                .run("--server.port=0", "--NEWSTOON_UPLOAD_ROOT=" + uploads);
-        db = app.getBean(JdbcTemplate.class);
-        base = URI.create("http://127.0.0.1:" + app.getEnvironment().getRequiredProperty("local.server.port"));
-        http = HttpClient.newHttpClient();
-
-        db.execute("ALTER TABLE newstoon ALTER COLUMN toon_id RESTART WITH 9007199254740993");
-        var seed = temp.resolve("seed");
-        SeedExample.policy(seed, "1");
-        SeedExample.global(seed);
-        var report = app.getBean(SeedImporter.class).run(seed);
-        assertEquals(2, report.count(SeedImporter.Status.IMPORTED), report::summary);
-        policy = db.queryForObject("SELECT toon_id FROM newstoon WHERE category='POLICY'", String.class);
-        global = db.queryForObject("SELECT toon_id FROM newstoon WHERE category='GLOBAL'", String.class);
-        first = register("first");
-        second = register("second");
-    }
 
     @BeforeEach
     void clear() {
         db.update("DELETE FROM user_like");
         db.update("DELETE FROM user_bookmark");
-    }
-
-    @AfterAll
-    void stop() {
-        if (http != null) http.close();
-        if (app != null) app.close();
-    }
-
-    private String register(String name) throws Exception {
-        String body = JSON.writeValueAsString(Map.of("email", name + "@example.org",
-                "password", "local-only-29", "nickname", name));
-        send("/api/auth/signup", null, body, 201);
-        return send("/api/auth/login", null, body, 200).get("accessToken").asString();
-    }
-
-    private JsonNode send(String path, String token, String body, int expected) throws Exception {
-        var request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(20));
-        if (token != null) request.header("Authorization", "Bearer " + token);
-        if (body != null) {
-            request.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
-        }
-        var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(expected, response.statusCode(), path);
-        return JSON.readTree(response.body());
     }
 
     private JsonNode toggle(String id, String action, String token) throws Exception {

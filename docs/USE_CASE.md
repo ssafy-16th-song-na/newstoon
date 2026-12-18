@@ -183,11 +183,11 @@ flowchart LR
 
 ### UC-06 / UC-07 / UC-08. 좋아요·북마크·한 줄 댓글
 * **액터:** 일반 회원 (댓글 조회는 비회원 포함)
-* **사전 조건:** 유효한 JWT 토큰을 보유한 로그인 상태.
+* **사전 조건:** 공개 기사 댓글은 비회원도 조회한다. 좋아요·북마크와 댓글 등록·삭제에는 유효한 회원 JWT가 필요하다.
 * **기본 흐름 (Main Flow):**
   1. **좋아요 (`UC-06`):** `POST /api/toons/{toonId}/like` 호출 시 `user_like` 존재 여부에 따라 추가/삭제 토글 후 최신 `liked`, `likeCount` 반환.
   2. **북마크 (`UC-07`):** `POST /api/toons/{toonId}/bookmark` 호출 시 `user_bookmark` 토글; `/bookmarks` 화면에서 `GET /api/users/me/bookmarks`로 저장 목록을 조회하고 클릭 시 해당 릴스로 이동.
-  3. **댓글 (`UC-08`):** 댓글 탭에서 `GET /api/toons/{toonId}/comments`로 목록 조회, `POST`로 1~300자 댓글 등록, 본인 댓글에 한해 `DELETE /api/comments/{commentId}`로 삭제.
+  3. **[댓글 (`UC-08`)](api/comments.md)** 댓글 탭에서 `GET /api/toons/{toonId}/comments`로 목록 조회, `POST`로 1~300자 댓글 등록, 본인 댓글에 한해 `DELETE /api/comments/{commentId}`로 삭제.
 * **대안/예외 흐름:**
   * 비회원이 좋아요·북마크·댓글 작성을 시도하면 로그인 화면(`/login`)으로 안내한다.
   * 타인이 작성한 댓글 삭제 요청 시 `403 Forbidden`을 반환하고 데이터를 보존한다.
