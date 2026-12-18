@@ -121,6 +121,17 @@ CREATE TABLE IF NOT EXISTS user_bookmark (
 
 CREATE INDEX IF NOT EXISTS ix_bookmark_recent ON user_bookmark(user_id, bookmark_id DESC);
 
+-- 300개의 보조 평면 문자도 저장할 수 있도록 H2의 UTF-16 길이를 고려한다.
+CREATE TABLE IF NOT EXISTS toon_comment (
+    comment_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    content VARCHAR(600) NOT NULL CHECK (TRIM(content) <> ''),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_comment_recent ON toon_comment(toon_id, comment_id DESC);
+
 -- 기사 저장이 롤백되어도 외부 호출 기록은 보존한다. 생성 중에는 article_id가 없을 수 있다.
 CREATE TABLE IF NOT EXISTS ai_usage (
     attempt_id VARCHAR(36) PRIMARY KEY,

@@ -27,7 +27,7 @@ class ReactionService {
     @Transactional
     public Optional<State> toggle(long userId, long toonId, Kind kind) {
         // 첫 요청 때는 잠글 반응 행이 없다. 같은 작품의 변경과 집계를 작품 행 기준으로 직렬화한다.
-        if (reactions.lockToon(toonId).isEmpty() || !feed.isPublished(toonId)) {
+        if (!feed.lockPublished(toonId)) {
             return Optional.empty();
         }
         switch (kind) {

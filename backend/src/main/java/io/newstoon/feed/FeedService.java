@@ -47,6 +47,11 @@ public final class FeedService {
         return published("ALL", id, null).findAny().isPresent();
     }
 
+    // 댓글·반응을 쓰는 트랜잭션에서 작품을 먼저 잠그고 공개 조건을 확인한다.
+    boolean lockPublished(long id) {
+        return mapper.lockToon(id).isPresent() && isPublished(id);
+    }
+
     Optional<Toon> detail(long id) {
         return published("ALL", id, null).findFirst().map(rows -> response(rows, true));
     }

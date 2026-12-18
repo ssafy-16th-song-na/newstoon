@@ -12,9 +12,6 @@ import java.util.Optional;
 interface ReactionMapper {
     record State(String toonId, boolean liked, boolean bookmarked, long likesCount) { }
 
-    @Select("SELECT toon_id FROM newstoon WHERE toon_id = #{toonId} FOR UPDATE")
-    Optional<Long> lockToon(@Param("toonId") long toonId);
-
     @Select("""
             SELECT CAST(n.toon_id AS VARCHAR) AS toon_id,
                    EXISTS (SELECT 1 FROM user_like
