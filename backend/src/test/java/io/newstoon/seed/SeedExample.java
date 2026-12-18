@@ -22,19 +22,32 @@ final class SeedExample {
     private SeedExample() { }
 
     static Path policy(Path root, String revision) throws IOException {
-        var doc = resource("/comic-generation/examples/onnuri.json");
+        return policy(root, revision, "onnuri");
+    }
+
+    private static Path policy(Path root, String revision, String name) throws IOException {
+        var doc = resource("/comic-generation/examples/" + name + ".json");
         var source = (ObjectNode) doc.at("/request/article");
         source.put("sourceRevision", revision);
         var body = source.path("evidence").valueStream().map(f -> f.path("text").asString())
                 .collect(Collectors.joining("\n"));
-        return write(root.resolve("policy/onnuri"), doc, "POLICY", body, null);
+        return write(root.resolve("policy/" + name), doc, "POLICY", body, null);
+    }
+
+    static void forEvidence(Path root) throws IOException {
+        policy(root, "14", "product-passport");
+        global(root, "https://globalvoices.org/?p=861534");
     }
 
     static Path global(Path root) throws IOException {
+        return global(root, "urn:sample:1");
+    }
+
+    private static Path global(Path root, String key) throws IOException {
         var doc = resource("/comic-generation/examples/onnuri.json");
         var source = (ObjectNode) resource("/contracts/examples/global-voices.json").path("source");
         source.remove("adaptation");
-        source.put("articleId", "urn:sample:1").putNull("sourceRevision");
+        source.put("articleId", key).putNull("sourceRevision");
         var facts = List.of(
                 "Rajab began human rights work in Bahrain in the late 1980s.",
                 "In 2002 he co-founded the Bahrain Center for Human Rights.",
