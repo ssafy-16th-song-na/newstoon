@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class InteractionApiFixture {
     static final String TOONS = "/api/toons/";
-    private ConfigurableApplicationContext app;
+    ConfigurableApplicationContext app;
     JdbcTemplate db;
     HttpClient http;
     URI base;
@@ -34,6 +34,10 @@ abstract class InteractionApiFixture {
     String first;
     String second;
 
+    String[] extraSettings() throws Exception {
+        return new String[0];
+    }
+
     @BeforeAll
     void start(@TempDir Path temp) throws Exception {
         uploads = temp.resolve("uploads");
@@ -42,6 +46,7 @@ abstract class InteractionApiFixture {
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         app = new SpringApplicationBuilder(NewsToonApplication.class)
                 .environment(env).bannerMode(Banner.Mode.OFF)
+                .properties(extraSettings())
                 .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/")
                 .run("--server.port=0", "--NEWSTOON_UPLOAD_ROOT=" + uploads);
         db = app.getBean(JdbcTemplate.class);
