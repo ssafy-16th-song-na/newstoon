@@ -114,7 +114,7 @@ class AuthApiTest {
     @Test
     void cannotChooseRoleOrSendInvalidInputs() throws Exception {
         var normal = JSON.createObjectNode().put("email", EMAIL).put("nickname", "독자").put("password", PASSWORD);
-        for (var field : List.of("role", "password", "nickname", "email")) {
+        for (var field : List.of("role", "status", "password", "nickname", "email")) {
             var body = normal.deepCopy().put(field, field.equals("role") ? "ADMIN" : "x");
             var error = post(SIGNUP, body, 400);
             assertCode("INVALID_PARAMETER", error);
@@ -142,12 +142,14 @@ class AuthApiTest {
     void rejectsExpiredTamperedAndUnrelatedTokens() throws Exception {
         signup();
         var token = login();
-        var profile = users.findByEmail(EMAIL).orElseThrow().profile();
-        var expired = app.getBean(AccessTokens.class).issue(profile, Instant.now().minus(AccessTokens.LIFETIME).minusSeconds(1));
+        var account = users.findByEmail(EMAIL).orElseThrow();
+        var profile = account.profile();
+        var expired = app.getBean(AccessTokens.class).issue(profile, account.authVersion(),
+                Instant.now().minus(AccessTokens.LIFETIME).minusSeconds(1));
         assertCode("TOKEN_EXPIRED", get(ME, expired, 401));
         int pos = token.lastIndexOf('.') + 1;
         var changed = token.substring(0, pos) + (token.charAt(pos) == 'a' ? 'b' : 'a') + token.substring(pos + 1);
-        for (String invalid : List.of(changed, "invalid", new AccessTokens(users).issue(profile, Instant.now()))) {
+        for (String invalid : List.of(changed, "invalid", new AccessTokens(users).issue(profile, account.authVersion(), Instant.now()))) {
             var error = get(ME, invalid, 401);
             assertCode("INVALID_TOKEN", error);
             assertFalse(error.toString().contains(invalid));

@@ -2,6 +2,7 @@ package io.newstoon.auth;
 
 import io.newstoon.persistence.UserMapper;
 import io.newstoon.persistence.UserMapper.Profile;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,8 +37,13 @@ class AuthService {
             return Optional.empty();
         }
         return account.map(user -> {
+            // 비밀번호를 검증한 뒤에만 이용 정지 여부를 알린다.
+            if (user.status() != UserMapper.Status.ACTIVE) {
+                throw new DisabledException("이용이 정지된 계정입니다.");
+            }
             var profile = user.profile();
-            return new Login(tokens.issue(profile, Instant.now()), "Bearer", AccessTokens.LIFETIME.toSeconds(), profile);
+            return new Login(tokens.issue(profile, user.authVersion(), Instant.now()), "Bearer",
+                    AccessTokens.LIFETIME.toSeconds(), profile);
         });
     }
 
