@@ -1,0 +1,71 @@
+# 캐릭터·화풍 변형 API
+
+Spring Boot의 공개 기사 한 편을 선택해 네 컷 전체를 바꾼다. [기본 공개본](README.md)은 그대로 남는다. [사전 제작 변형 등록](#사전-제작-변형-등록)과 조회에는 모델이나 API 키가 필요 없다.
+
+| 요청 | 인증 | 동작 |
+| --- | --- | --- |
+| `GET /api/styles` | 불필요 | [화풍과 등장인물](../comic-generation/presets.json), 기본 조합, 프롬프트 버전, 직접 입력 한도 및 로컬 설정 여부 |
+| `GET /api/toons/{toonId}/variants?styleKey=RETRO_COMIC` | 불필요 | 공개 프리셋 완성본만 조회한다. 캐시가 없어도 생성하지 않는다. |
+| `POST /api/toons/{toonId}/variants` | [독자 로그인](auth.md) | 준비된 결과를 먼저 찾는다. 없을 때만 설정된 로컬 처리기로 생성한다. |
+| `GET /images/variants/{variantId}/01.jpg` | 직접 입력은 작성자만 | 01~04 중 한 장을 가져온다. 한 장이라도 손상되면 네 장 모두 제공하지 않는다. |
+
+## 프론트엔드 연동
+
+#33의 검증 대상은 `http://127.0.0.1:8080`의 Spring Boot API다. #34에서 Vue와 Express를 연결할 때 기존 `/api/remix` 호출을 교체한다. 이 이전 경로는 Gemini 키가 있으면 외부로 요청을 보내므로 로컬 생성이나 오류 복구 경로로 사용하지 않는다.
+
+1. `GET /api/styles`의 `styles`와 `characters`에서 키를 고른다. 기본 조합은 `defaultCharacterIds[styleKey]`이며 `CUSTOM`도 포함한다. `localConfigured`는 포트 설정 여부다. 특정 조합의 지원 여부는 요청 결과로 판단한다.
+2. 프리셋 조회 시 기본 조합을 바꾸려면 `?styleKey=RETRO_COMIC&characterIds=BAMI&characterIds=YEONDU`처럼 선택한 순서대로 키를 반복한다. 직접 입력 문구는 URL에 넣지 않는다.
+3. 생성 요청은 `Authorization: Bearer <accessToken>`과 `Content-Type: application/json`을 사용한다. 다음 두 본문 중 하나를 보낸다. `characterIds`는 생략할 수 있다. 지정한다면 중복 없이 한 명 이상이어야 한다.
+
+```json
+{"styleKey":"RETRO_COMIC","characterIds":["BAMI","YEONDU"]}
+```
+
+```json
+{"styleKey":"CUSTOM","customPrompt":"안경 쓴 고양이 기자, 연필 스케치"}
+```
+
+4. 기존 완성본은 200과 `cached: true`, 새로 저장한 버전은 201과 `cached: false`를 반환한다. 응답의 `variantId`와 `toonId`는 문자열이다. `styleKey`, `characterIds`, `sourceRevision`, `promptVersion`, `generationSource`와 피드 상세 형식의 `cuts` 네 개가 함께 온다. 해외 기사의 수정 차수는 null일 수 있다.
+5. 직접 입력 이미지는 같은 독자의 인증 헤더를 붙여 받아야 한다. 브라우저에서는 fetch로 받은 Blob을 표시하고 교체할 때 객체 URL을 해제한다. 네 장을 모두 받기 전까지 현재 컷을 유지한다. 기사 이동이나 로그아웃 전 요청의 응답은 적용하지 않는다. 원본으로 돌아갈 때는 기본 피드의 컷을 사용한다.
+
+| HTTP | 코드 | 화면 처리 |
+| --- | --- | --- |
+| 400 | `INVALID_PARAMETER` | 기사 ID, 화풍, 캐릭터 또는 직접 입력을 수정한다. |
+| 401 | 인증 오류 | 다시 로그인한다. |
+| 404 | `TOON_NOT_FOUND` | 비공개 기사, 만료된 이미지 또는 타인의 직접 입력 결과다. |
+| 409 | `VARIANT_UNAVAILABLE` | 준비되지 않은 조합, 처리기 미설정·미지원 또는 생성 중 기사 정정이다. |
+| 429 | `CUSTOM_LIMIT_EXCEEDED` | 한국 시간으로 다음 날 새 직접 입력을 시도한다. 기존 결과는 계속 조회할 수 있다. |
+| 502 | `VARIANT_GENERATION_FAILED` | 로컬 처리기 연결 또는 출력 검증에 실패했다. 유료 모델로 대체하지 않는다. |
+
+## 사전 제작 변형 등록
+
+[원문과 기본 네 컷](../seed-import.md)을 먼저 등록한다. 별도 폴더에 검수된 변형 한 편의 `storyboard.json`, `01.jpg`~`04.jpg`와 아래 `variant.json`을 넣는다. 공개 프리셋만 등록할 수 있다. 현재 기사 출처·차수·근거, 캐릭터 설정, 화풍과 프롬프트 버전이 일치해야 한다. 이미지는 [네 컷 저장 규격](../panel-images.md)을 따른다.
+
+```json
+{"generationSource":"PREGENERATED","promptVersion":"v2"}
+```
+
+같은 로컬 H2 파일을 쓰는 앱을 종료하고 `backend/`에서 실행한다. 기본본 등록 때와 같은 DB와 업로드 루트를 사용한다.
+
+```powershell
+.\mvnw.cmd -B -ntp package
+java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-variant=./variants/retro
+```
+
+다시 등록하면 기존 `variantId`를 반환한다. 원문 정정이나 버전 변경 후에는 이전 이미지 URL도 만료된다. 기존 파일은 자동 삭제하지 않는다.
+
+## 선택적 로컬 처리기
+
+기본값 `NEWSTOON_VARIANT_LOCAL_PORT=0`에서는 신규 생성이 꺼진다. 로컬 모델을 별도로 준비한 경우에만 신뢰하는 처리기의 포트를 지정한다. 서버는 `http://127.0.0.1:{port}/variants`에 JSON을 한 번 POST한다. 인증 토큰이나 GMS 키를 전달하지 않고, 프록시와 리디렉션을 사용하지 않는다. 요청에 주소나 모델을 지정할 수 없다.
+
+- 입력에는 서버가 구성한 [대본 규격](../comic-generation/contract.schema.json)의 `request`와 `promptVersion`만 들어간다. 기사 근거와 직접 입력 키워드는 데이터로 취급한다.
+- 처리기는 지원하지 않는 조합에 409 또는 422를 반환한다. 성공 시 200 응답에 `generationSource` 값 `LOCAL`, 요청과 같은 `promptVersion`, 규격의 `storyboard` 객체, 순서대로 인코딩한 JPEG 네 장의 Base64 문자열 배열 `images`를 담는다. 응답 상한은 10 MiB, 연결 제한은 2초, 읽기 제한은 60초다.
+- `NEWSTOON_VARIANT_PROMPT_VERSION`의 기본값은 `v2`다. 처리기나 생성 규칙이 달라지면 이 값을 변경하고 사전 제작본의 버전도 확인한다.
+
+## 저장과 검증
+
+`newstoon_variant`에 기본본과 분리해 네 컷의 표시 데이터와 파일 묶음을 저장한다. 캐시 키는 기사 ID, 차수가 포함된 원문 정보, 화풍·말투, 순서가 있는 캐릭터 전체 설정과 프롬프트 버전을 반영한다. 직접 입력은 소유자까지 구분하고 원문 프롬프트 전용 컬럼은 두지 않는다.
+
+직접 입력은 유니코드 NFC 정규화와 연속 공백 정리 후 1~60자다. 글자와 숫자, 일반 공백, 쉼표, 가운뎃점, 붙임표를 허용하고 글자나 숫자가 하나 이상 필요하다. 한국 시간 하루 3회로 제한한다. `variant_daily`에는 완성본 저장과 같은 트랜잭션에서 성공한 신규 직접 입력만 반영한다. 재조회와 실패는 차감하지 않는다.
+
+`backend/`에서 `.\mvnw.cmd -B -ntp "-Dtest=VariantApiTest,LocalVariantApiTest" test`로 임시 H2, 합성 이미지와 루프백 테스트 처리기를 사용한 HTTP 검증을 실행한다. 이 테스트에서는 실제 모델을 실행하지 않는다.

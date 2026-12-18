@@ -62,6 +62,10 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 공개 기사별로 `GET /api/toons/{toonId}/comments`를 호출하면 비회원도 최신 댓글부터 읽을 수 있습니다. 로그인한 회원은 같은 주소에 `POST`로 1~300자 한 줄 댓글을 등록하고 본인 댓글만 `DELETE /api/comments/{commentId}`로 삭제할 수 있습니다. [요청 예시와 권한별 결과](docs/api/comments.md)를 참고하세요. 릴스 오른쪽 **댓글** 탭에서 [기사 전환과 작성·삭제 결과](docs/api/comments.md#화면-확인)를 확인할 수 있습니다.
 
+### 캐릭터와 화풍 변형
+
+`GET /api/styles`에서 프리셋을 확인하고 `GET /api/toons/{toonId}/variants?styleKey=RETRO_COMIC`으로 완성된 네 컷을 읽습니다. 로그인 후 같은 경로에 `POST`하면 사전 제작본과 캐시를 먼저 찾습니다. 새 변형은 별도로 설정한 로컬 처리기에서만 만듭니다. [사전 제작 변형 등록과 API 연동](docs/api/variants.md)을 참고하세요. 릴스 패널 연결은 #34에서 진행합니다.
+
 ### 공지 관리와 홈 조회
 
 [공지 관리](http://127.0.0.1:3000/admin/notices)에서 새 공지를 작성하면 기본으로 임시저장됩니다. **게시**를 누르면 독자의 **오늘의 지면**과 공지 목록에 나타납니다. 홈과 릴스에는 공개된 고정 공지 중 가장 최근에 작성한 한 건을 배너로 표시합니다. 숨김 처리하면 [공개 목록과 상세](docs/api/notices.md)에서 제외됩니다.
