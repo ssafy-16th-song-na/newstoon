@@ -194,7 +194,6 @@ function cutFill(idx) {
           :active-cut-index="activeCutIndex"
           :view-mode="viewMode"
           :is-playing="isPlaying"
-          :is-remixing="isRemixing"
           :style-preset="stylePreset"
           :custom-style-label="customStyleLabel"
           @select-cut="(idx) => emit('selectCut', idx)"
@@ -258,16 +257,17 @@ function cutFill(idx) {
           <!-- Style Switch Trigger -->
           <button
             type="button"
+            aria-label="화풍 변경 패널 열기"
             :class="[
               'h-9 px-2.5 rounded-md flex items-center gap-1.5 text-[12px] font-semibold border transition-colors whitespace-nowrap',
-              stylePreset.key !== 'EDITORIAL'
+              customStyleLabel
                 ? 'border-[#D9381E] text-[#D9381E] bg-[#D9381E]/5'
                 : 'border-[#E2DFD6] dark:border-[#32312C] text-[#464540] dark:text-[#B5B3AB] hover:border-[#171717] dark:hover:border-[#8E8C84]',
             ]"
             @click="emit('openPanelTab', 'custom')"
           >
             <SlidersHorizontal :stroke-width="1.75" class="w-3.5 h-3.5" />
-            <span>{{ customStyleLabel || stylePreset.shortLabel }}</span>
+            <span>{{ isRemixing ? "전환 중…" : customStyleLabel || stylePreset.shortLabel }}</span>
           </button>
 
           <!-- Mobile Quick AI Question Trigger -->

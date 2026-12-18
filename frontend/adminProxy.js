@@ -16,14 +16,16 @@ const noticeFlag = /^\/api\/admin\/notices\/[1-9]\d{0,18}\/(?:pin|status)$/;
 const detail = /^\/api\/toons\/[1-9]\d{0,18}$/;
 const articleChat = /^\/api\/toons\/[1-9]\d{0,18}\/chat$/;
 const panel = /^\/images\/toons\/[a-zA-Z0-9_-]+\/0[1-4]\.jpg$/;
+const variants = /^\/api\/toons\/[1-9]\d{0,18}\/variants$/;
+const variantImage = /^\/images\/variants\/[a-f0-9-]{36}\/0[1-4]\.jpg$/;
 
 export function adminProxy(request = fetch) {
   const router = Router();
   const sessions = new Map();
   const failures = new Map();
 
-  function upstream(path, init = {}) {
-    return request(boot + path, { ...init, signal: AbortSignal.timeout(12000), redirect: "error" });
+  function upstream(path, init = {}, timeout = 12000) {
+    return request(boot + path, { ...init, signal: AbortSignal.timeout(timeout), redirect: "error" });
   }
 
   function handle(handler) {
@@ -135,7 +137,7 @@ export function adminProxy(request = fetch) {
   const comments = /^\/api\/toons\/[1-9]\d{0,18}\/comments$/;
   const reader = handle(async (req, res) => {
     const authorization = req.get("Authorization");
-    const publicRead = comments.test(req.path) && ["GET", "HEAD"].includes(req.method);
+    const publicRead = (comments.test(req.path) || variantImage.test(req.path)) && ["GET", "HEAD"].includes(req.method);
     if ((!publicRead || authorization !== undefined) && !/^Bearer [\w.-]+$/.test(authorization ?? "")) {
       return res.status(401).json({ code: "AUTH_REQUIRED" });
     }
@@ -148,10 +150,31 @@ export function adminProxy(request = fetch) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify({ content: req.body.content });
     }
-    const response = await upstream(req.originalUrl, init);
+    if (variants.test(req.path)) {
+      const allowed = ["styleKey", "characterIds", "customPrompt"];
+      if (req.originalUrl !== req.path || typeof req.body?.styleKey !== "string" ||
+          !Object.keys(req.body).every(key => allowed.includes(key)) ||
+          ("characterIds" in req.body && (!Array.isArray(req.body.characterIds) ||
+            !req.body.characterIds.every(id => typeof id === "string"))) ||
+          ("customPrompt" in req.body && typeof req.body.customPrompt !== "string")) {
+        return res.status(400).json({ code: "INVALID_PARAMETER" });
+      }
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(req.body);
+    }
+    // Only an explicit generation request may wait for the local processor's 60 s read timeout.
+    const response = await upstream(req.originalUrl, init, variants.test(req.path) ? 75000 : 12000);
+    if (variantImage.test(req.path)) {
+      if (!response.ok) return res.sendStatus(response.status);
+      if (!response.headers.get("Content-Type")?.startsWith("image/jpeg")) return res.sendStatus(502);
+      if (req.method === "HEAD") return res.type("jpeg").end();
+      return res.type("jpeg").send(Buffer.from(await response.arrayBuffer()));
+    }
     if (req.method === "HEAD" || response.status === 204) return res.status(response.status).end();
     res.status(response.status).json(await response.json());
   });
+  router.post(variants, reader);
+  router.get(variantImage, reader);
   router.get(comments, reader);
   router.post(comments, reader);
   router.delete(/^\/api\/comments\/[1-9]\d{0,18}$/, reader);
@@ -160,7 +183,7 @@ export function adminProxy(request = fetch) {
   router.get("/api/users/me/bookmarks", reader);
 
   // Public detail GET counts a view. Preserve HEAD for visibility checks.
-  router.get(publicNotices, handle(async (req, res) => {
+  router.get([publicNotices, "/api/styles", variants], handle(async (req, res) => {
     const response = await upstream(req.originalUrl, { method: req.method });
     if (req.method === "HEAD") return res.status(response.status).end();
     res.status(response.status).json(await response.json());

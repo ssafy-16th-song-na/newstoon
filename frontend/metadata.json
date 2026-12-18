@@ -1,8 +1,6 @@
 {
-  "name": "Remix 뉴스툰 (NewsToon) vue",
+  "name": "뉴스툰 (NewsToon)",
   "description": "국내 공공 정책·시사 뉴스와 해외 외신을 AI 한국어 4컷 만화 릴스로 보고, 캐릭터 커스텀과 실시간 AI 문맥 챗봇으로 소통하는 뉴스 플랫폼",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": []
 }

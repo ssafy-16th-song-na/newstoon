@@ -1,17 +1,14 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import ArticleChat from "./ArticleChat.vue";
 import ArticleComments from "./ArticleComments.vue";
 import {
-  AlertCircle,
   ArrowUpRight,
   CheckCircle2,
   ExternalLink,
-  RefreshCw,
-  SlidersHorizontal,
   X,
 } from "lucide-vue-next";
-import { CHARACTER_STYLES } from "../data/mockToons.js";
+import VariantPicker from "./VariantPicker.vue";
 
 const props = defineProps({
   toon: { type: Object, required: true },
@@ -21,13 +18,8 @@ const props = defineProps({
   chat: { type: Object, required: true },
   feedStatus: { type: String, required: true },
   comments: { type: Object, required: true },
-  activeStyleKey: { type: String, required: true },
-  activeVariant: { type: Object, default: undefined },
-  cachedStyleKeys: { type: Array, required: true },
-  isRemixing: { type: Boolean, required: true },
-  remixError: { type: String, default: null },
-  canRetryRemix: { type: Boolean, required: true },
-  dailyCustomCount: { type: Number, required: true },
+  variants: { type: Object, required: true },
+  preferredStyle: { type: String, default: "" },
   isMobileSheet: { type: Boolean, default: false },
 });
 
@@ -35,18 +27,8 @@ const emit = defineEmits([
   "selectCut",
   "changeTab",
   "refreshFeed",
-  "retryRemix",
-  "selectPresetStyle",
-  "runCustomRemix",
   "closeMobileSheet",
 ]);
-
-const customPrompt = ref("");
-
-function handleCustomSubmit() {
-  if (!customPrompt.value.trim() || props.isRemixing) return;
-  emit("runCustomRemix", customPrompt.value.trim());
-}
 
 const tabs = computed(() => [
   { id: "chat", label: "AI 기사질문" },
@@ -117,7 +99,7 @@ const tabs = computed(() => [
 
     <!-- Tab Content Body -->
     <div
-      :key="activeTab === 'comments' ? toon.id : 'context'"
+      :key="['comments', 'custom'].includes(activeTab) ? activeTab + toon.id : 'context'"
       class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 space-y-5"
     >
       <!-- TAB 1: 기사 요약 & 문맥 질문 -->
@@ -269,112 +251,7 @@ const tabs = computed(() => [
       <!-- TAB 3: 독자 댓글 -->
       <ArticleComments v-else-if="activeTab === 'comments'" :toon-id="toon.id" :comments="comments" />
 
-      <!-- TAB 4: 화풍 · 말투 변경 -->
-      <div v-else-if="activeTab === 'custom'" class="space-y-5">
-        <section class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h2
-              class="text-[14px] font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5"
-            >
-              <SlidersHorizontal :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-              <span>화풍과 말투 바꾸기</span>
-            </h2>
-            <span class="font-mono-num text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]">
-              직접 입력 {{ dailyCustomCount }}/3회
-            </span>
-          </div>
-          <p class="text-[12.5px] text-[#575650] dark:text-[#A4A29A] leading-relaxed">
-            같은 기사도 원하는 캐릭터 말투로 각색해 읽을 수 있습니다. 프리셋은 한 번 생성되면 바로
-            전환됩니다.
-          </p>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="preset in CHARACTER_STYLES"
-              :key="preset.key"
-              type="button"
-              :disabled="isRemixing"
-              :class="[
-                'text-left rounded-md p-3 border transition-colors disabled:opacity-60',
-                activeStyleKey === preset.key
-                  ? 'border-[#D9381E] bg-[#D9381E]/5'
-                  : 'border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#201F1C] hover:border-[#171717] dark:hover:border-[#8E8C84]',
-              ]"
-              @click="emit('selectPresetStyle', preset.key)"
-            >
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-[12.5px] font-bold text-[#171717] dark:text-[#EDEDEA] truncate">
-                  {{ preset.displayName }}
-                </span>
-              </div>
-              <p class="text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84] line-clamp-1">
-                {{ preset.subtitle }}
-              </p>
-              <p class="mt-2 text-[10.5px] font-semibold text-[#7A7870] dark:text-[#8E8C84]">
-                {{
-                  activeStyleKey === preset.key
-                    ? "현재 적용 중"
-                    : preset.key === "EDITORIAL" || cachedStyleKeys.includes(preset.key)
-                    ? "바로 전환"
-                    : "새로 각색"
-                }}
-              </p>
-            </button>
-          </div>
-
-          <!-- Direct Custom Character Input -->
-          <form
-            class="rounded-lg border border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#201F1C] p-3.5 space-y-2.5"
-            @submit.prevent="handleCustomSubmit"
-          >
-            <label class="block text-[12.5px] font-bold text-[#171717] dark:text-[#EDEDEA]">
-              원하는 화자 직접 입력하기
-            </label>
-            <div class="flex gap-2">
-              <input
-                v-model="customPrompt"
-                type="text"
-                placeholder="예: 안경 쓴 고양이 기자, 사극 말투 선비"
-                maxlength="60"
-                class="flex-1 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1A1917] px-3 py-2 text-[12.5px] text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
-              />
-              <button
-                type="submit"
-                :disabled="!customPrompt.trim() || isRemixing || dailyCustomCount >= 3"
-                class="px-3.5 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] hover:bg-[#D9381E] dark:hover:bg-[#D9381E] dark:hover:text-white disabled:bg-[#DDD9CE] dark:disabled:bg-[#2E2D29] text-[#F6F5F0] dark:text-[#141413] text-[12px] font-bold transition-colors whitespace-nowrap shrink-0"
-              >
-                {{ isRemixing ? "각색 중..." : "적용" }}
-              </button>
-            </div>
-
-            <p
-              v-if="activeVariant"
-              class="text-[11.5px] text-[#1F6E43] dark:text-[#5AB37D] leading-snug"
-            >
-              적용된 스타일 가이드: {{ activeVariant.styleDnaNote }}
-            </p>
-
-            <div
-              v-if="remixError"
-              class="rounded-md border border-[#D9381E]/40 bg-[#D9381E]/5 p-2.5 space-y-2"
-            >
-              <div class="flex items-start gap-1.5 text-[12px] text-[#B82D16] dark:text-[#F07A65]">
-                <AlertCircle :stroke-width="1.75" class="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{{ remixError }}</span>
-              </div>
-              <button
-                v-if="canRetryRemix"
-                type="button"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-[11px] font-semibold"
-                @click="emit('retryRemix')"
-              >
-                <RefreshCw :stroke-width="1.75" class="w-3 h-3" />
-                <span>다시 시도</span>
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
+      <VariantPicker v-else-if="activeTab === 'custom'" :variants="variants" :preferred-style="preferredStyle" />
     </div>
   </div>
 </template>
