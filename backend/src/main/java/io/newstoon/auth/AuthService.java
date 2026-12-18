@@ -1,0 +1,50 @@
+package io.newstoon.auth;
+
+import io.newstoon.persistence.UserMapper;
+import io.newstoon.persistence.UserMapper.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+class AuthService {
+    private final UserMapper users;
+    private final AccessTokens tokens;
+    private final PasswordEncoder passwords;
+    private final String dummyHash;
+
+    AuthService(UserMapper users, AccessTokens tokens, PasswordEncoder passwords) {
+        this.users = users;
+        this.tokens = tokens;
+        this.passwords = passwords;
+        this.dummyHash = passwords.encode(UUID.randomUUID().toString());
+    }
+
+    @Transactional
+    public Profile signup(String email, String password, String nickname) {
+        // 이메일 중복은 동시 가입에도 적용되는 DB 고유 제약으로 판정한다. 권한은 DB 기본값 USER다.
+        users.insert(email, passwords.encode(password), nickname);
+        return users.findByEmail(email).orElseThrow().profile();
+    }
+
+    Optional<Login> login(String email, String password) {
+        var account = users.findByEmail(email);
+        // 미등록 이메일도 동일한 BCrypt 검증을 거친다.
+        if (!passwords.matches(password, account.map(UserMapper.Account::passwordHash).orElse(dummyHash))) {
+            return Optional.empty();
+        }
+        return account.map(user -> {
+            var profile = user.profile();
+            return new Login(tokens.issue(profile, Instant.now()), "Bearer", AccessTokens.LIFETIME.toSeconds(), profile);
+        });
+    }
+
+    record Login(String accessToken, String tokenType, long expiresIn, Profile user) {
+        @Override
+        public String toString() {
+            return "Login[userId=" + user.userId() + "]";
+        }
+    }
+}
