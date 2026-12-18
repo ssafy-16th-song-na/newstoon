@@ -133,3 +133,18 @@ CREATE TABLE IF NOT EXISTS generation_checkpoint (
 -- 미수신 확인 후에도 시도 당시의 결과와 비용 기록은 보존한다.
 ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS not_sent_confirmed_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS not_sent_confirmed_by VARCHAR(255);
+
+CREATE TABLE IF NOT EXISTS notice (
+    notice_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    category VARCHAR(16) NOT NULL CHECK (category IN ('SERVICE', 'UPDATE', 'MAINTENANCE', 'POLICY')),
+    title VARCHAR(400) NOT NULL CHECK (TRIM(title) <> ''),
+    content VARCHAR(20000) NOT NULL CHECK (TRIM(content) <> ''),
+    author VARCHAR(100) NOT NULL CHECK (TRIM(author) <> ''),
+    is_pinned BOOLEAN DEFAULT FALSE NOT NULL,
+    status VARCHAR(16) DEFAULT 'DRAFT' NOT NULL CHECK (status IN ('DRAFT', 'PUBLISHED')),
+    views BIGINT DEFAULT 0 NOT NULL CHECK (views >= 0),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_notice_home ON notice(status, is_pinned DESC, created_at DESC, notice_id DESC);
