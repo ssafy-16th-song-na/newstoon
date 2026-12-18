@@ -29,7 +29,7 @@
 
 ## 인증 경계와 자동 검증
 
-[Express 프록시](../../frontend/adminProxy.js)는 관리자 로그인만 Spring Boot의 `POST /api/auth/login`으로 전달한다. JWT는 Express 메모리에 두고 브라우저는 임의 세션 ID를 담은 HttpOnly·SameSite=Strict 쿠키를 받는다. 관리자 요청은 같은 출처와 전용 헤더를 검사하며 보호 경로에만 Bearer 토큰을 붙인다. 로그아웃, 서버 재시작, 만료나 권한 회수 뒤에는 다시 인증한다. 단일 로컬 서버 시연을 위한 구성이다.
+[Express 프록시](../../frontend/adminProxy.js)는 독자와 관리자 로그인을 각각 Spring Boot의 `POST /api/auth/login`으로 전달한다. 독자 로그인 경로에서 관리자 계정을 확인하면 403으로 전용 로그인을 안내한다. 관리자 JWT는 Express 메모리에 두고 브라우저는 임의 세션 ID를 담은 HttpOnly·SameSite=Strict 쿠키를 받는다. 관리자 요청은 같은 출처와 전용 헤더를 검사하며 보호 경로에만 Bearer 토큰을 붙인다. 로그아웃, 서버 재시작, 만료나 권한 회수 뒤에는 다시 인증한다. 단일 로컬 서버 시연을 위한 구성이다.
 
 - `frontend/`에서 `pnpm test:batch`로 경로, 세션, 상태 갱신, 중복 접수, 재전송과 공개 링크 조건을 검증한다.
 - `backend/`에서 `.\mvnw.cmd -B -ntp "-Dtest=BatchExecutionApiTest,NewsToonCreateJobTest" test`로 조회 권한과 GMS 설정 검사를 검증한다.

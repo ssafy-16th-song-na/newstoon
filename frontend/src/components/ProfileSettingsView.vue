@@ -23,11 +23,13 @@ const props = defineProps({
   settings: { type: Object, required: true },
   likedToons: { type: Array, default: () => [] },
   bookmarkedToons: { type: Array, default: () => [] },
+  bookmarkStatus: { type: String, required: true },
   myComments: { type: Array, default: () => [] },
   isDark: { type: Boolean, required: true },
 });
 
 const emit = defineEmits([
+  "retryBookmarks",
   "updateSettings",
   "toggleTheme",
   "openUserLogin",
@@ -46,6 +48,8 @@ const TABS = [
   { id: "activity", label: "내 활동", icon: Bookmark },
   { id: "security", label: "비밀번호 · 계정", icon: KeyRound },
 ];
+const demo = import.meta.env.NEWSTOON_DEMO === true;
+const tabs = demo ? TABS : TABS.filter(tab => ["reading", "activity"].includes(tab.id));
 
 const INTEREST_OPTIONS = [
   { key: "POLICY", label: "정책" },
@@ -133,7 +137,7 @@ watch(
     if (nextUser) {
       syncProfileFormFromUser(nextUser);
       if (!prevUser) {
-        activeTab.value = "profile";
+        activeTab.value = demo ? "profile" : "activity";
       }
     }
   },
@@ -353,9 +357,9 @@ async function handleDeleteAccount() {
           <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-2 flex-wrap">
               <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
-                {{ user.name }}
+                {{ user.name || user.nickname }}
               </p>
-              <span class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
+              <span v-if="user.name" class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
                 ({{ user.nickname }})
               </span>
               <span class="text-[11px] font-semibold text-[#1F6E43] dark:text-[#5AB37D]">
@@ -363,7 +367,7 @@ async function handleDeleteAccount() {
               </span>
             </div>
             <p class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84] truncate">
-              {{ user.email }} · 가입일 {{ user.joinedAt }}
+              {{ user.email }}<span v-if="user.joinedAt"> · 가입일 {{ user.joinedAt }}</span>
             </p>
             <p v-if="user.bio" class="text-xs text-[#2E2D2A] dark:text-[#D7D5CE] pt-0.5">
               {{ user.bio }}
@@ -376,11 +380,11 @@ async function handleDeleteAccount() {
             로그인하고 나만의 뉴스툰 계정을 관리해 보세요
           </p>
           <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-            로그인하면 개인정보 수정, 관심 뉴스 분야 설정, 비밀번호 변경 기능을 이용할 수 있습니다.
+            로그인하면 좋아요를 누른 기사와 저장한 기사를 다시 볼 수 있습니다.
           </p>
         </div>
 
-        <div v-if="user" class="text-xs text-[#6E6C64] dark:text-[#8E8C84] shrink-0 space-y-0.5 sm:text-right">
+        <div v-if="demo && user" class="text-xs text-[#6E6C64] dark:text-[#8E8C84] shrink-0 space-y-0.5 sm:text-right">
           <p>
             연령대
             <strong class="text-[#171717] dark:text-[#EDEDEA]">
@@ -438,7 +442,7 @@ async function handleDeleteAccount() {
       class="border-b border-[#E2DFD6] dark:border-[#2A2926] flex items-center gap-6 overflow-x-auto no-scrollbar"
     >
       <button
-        v-for="tab in TABS"
+        v-for="tab in tabs"
         :key="tab.id"
         type="button"
         :class="[
@@ -833,12 +837,17 @@ async function handleDeleteAccount() {
             <Bookmark :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
             <span>저장한 4컷 기사</span>
           </h2>
-          <span class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
+          <span v-if="bookmarkStatus === 'ready'" class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
             {{ bookmarkedToons.length }}편
           </span>
         </div>
+        <p v-if="bookmarkStatus === 'loading'" role="status" class="p-6 text-center text-xs">저장함을 불러오는 중입니다.</p>
+        <div v-else-if="bookmarkStatus === 'error'" role="alert" class="p-6 text-center text-xs">
+          저장함을 불러오지 못했습니다.
+          <button type="button" class="underline" @click="emit('retryBookmarks')">다시 시도</button>
+        </div>
         <div
-          v-if="bookmarkedToons.length === 0"
+          v-else-if="bookmarkedToons.length === 0"
           class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
         >
           아직 저장한 기사가 없습니다.
@@ -871,7 +880,7 @@ async function handleDeleteAccount() {
         <div class="px-5 py-3.5 border-b border-[#E8E5DC] dark:border-[#2A2926] flex items-center justify-between">
           <h2 class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
             <Heart :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-            <span>좋아요한 기사</span>
+            <span>현재 피드에서 좋아요한 기사</span>
           </h2>
           <span class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
             {{ likedToons.length }}편
@@ -881,7 +890,7 @@ async function handleDeleteAccount() {
           v-if="likedToons.length === 0"
           class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
         >
-          좋아요를 누른 기사가 여기에 모입니다.
+          현재 피드에서 좋아요를 누른 기사가 여기에 모입니다.
         </div>
         <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
           <button

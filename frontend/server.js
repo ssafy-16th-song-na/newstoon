@@ -626,7 +626,28 @@ function getGeminiClient() {
   });
 }
 
-app.post("/api/remix", requireUserAuth, async (req, res) => {
+async function requireRemixReader(req, res, next) {
+  if (mockFeed) return requireUserAuth(req, res, next);
+  res.set("Cache-Control", "no-store");
+  const token = extractBearerToken(req);
+  if (!token) return res.status(401).json({ error: "로그인이 필요합니다." });
+  try {
+    const response = await fetch("http://127.0.0.1:8080/api/auth/me", {
+      headers: { Authorization: "Bearer " + token },
+      signal: AbortSignal.timeout(12000), redirect: "error",
+    });
+    if (response.status === 401) return res.status(401).json({ error: "다시 로그인해 주세요." });
+    if (!response.ok) throw new Error();
+    const { userId } = await response.json();
+    if (!userId) throw new Error();
+    req.userSession = { user: { id: userId } };
+    next();
+  } catch {
+    res.status(502).json({ error: "회원 정보를 확인하지 못했습니다." });
+  }
+}
+
+app.post("/api/remix", requireRemixReader, async (req, res) => {
   const userRate = checkSlidingWindowLimit(
     `remix:user:${req.userSession.user.id}`,
     GEMINI_LIMITS.remixMaxRequests,
@@ -792,8 +813,10 @@ ${targetPersona}
   }
 });
 
+const mockFeed = process.env.NODE_ENV !== "production" && process.argv.includes("--mock-feed");
+
 async function startServer() {
-  if (process.env.NODE_ENV !== "production" && process.argv.includes("--mock-feed")) {
+  if (mockFeed) {
     const { feedMock } = await import("./mocks/feed.js");
     app.use("/api/toons", (_req, res, next) => {
       res.set("X-NewsToon-Mock", "1");
@@ -806,6 +829,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
+      define: { "import.meta.env.NEWSTOON_DEMO": mockFeed },
       server: { middlewareMode: true },
       appType: "spa",
     });

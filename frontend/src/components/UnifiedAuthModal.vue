@@ -13,6 +13,7 @@ const emit = defineEmits(["close", "userAuthenticated", "adminAuthenticated"]);
 // Unified role toggle: "reader" | "admin"
 const authRole = ref(props.initialRole === "admin" ? "admin" : "reader");
 
+const demo = import.meta.env.NEWSTOON_DEMO === true;
 // Reader sub-mode: "login" | "register"
 const readerMode = ref("login");
 const readerEmail = ref("");
@@ -42,6 +43,7 @@ function switchReaderMode(mode) {
 }
 
 async function handleReaderSubmit() {
+  if (isSubmitting.value) return;
   errorMessage.value = "";
   const trimmedEmail = readerEmail.value.trim();
   const trimmedPassword = readerPassword.value.trim();
@@ -52,7 +54,7 @@ async function handleReaderSubmit() {
   }
 
   if (readerMode.value === "register") {
-    if (readerName.value.trim().length < 2) {
+    if (demo && readerName.value.trim().length < 2) {
       errorMessage.value = "이름은 2자 이상 입력해 주세요.";
       return;
     }
@@ -60,7 +62,7 @@ async function handleReaderSubmit() {
       errorMessage.value = "비밀번호는 8자 이상으로 설정해 주세요.";
       return;
     }
-    if (trimmedPassword !== readerConfirmPassword.value.trim()) {
+    if (readerPassword.value !== readerConfirmPassword.value) {
       errorMessage.value = "비밀번호 확인이 일치하지 않습니다.";
       return;
     }
@@ -71,43 +73,40 @@ async function handleReaderSubmit() {
 
   isSubmitting.value = true;
   try {
-    const endpoint =
-      readerMode.value === "register"
-        ? "/api/user/auth/register"
-        : "/api/user/auth/login";
-    const body =
-      readerMode.value === "register"
-        ? {
-            email: trimmedEmail,
-            password: trimmedPassword,
-            name: readerName.value.trim(),
-            nickname: readerNickname.value.trim() || readerName.value.trim(),
-            ageGroup: readerAgeGroup.value,
-            gender: readerGender.value,
-          }
-        : {
-            email: trimmedEmail,
-            password: trimmedPassword,
-          };
-
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      errorMessage.value = data.error || "요청을 처리하지 못했습니다.";
-      return;
+    const register = readerMode.value === "register";
+    const credentials = { email: trimmedEmail, password: demo ? trimmedPassword : readerPassword.value };
+    const nickname = readerNickname.value.trim();
+    async function submit(endpoint, body) {
+      const res = await fetch(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(15000), redirect: "error",
+      });
+      const data = await res.json();
+      if (res.ok) return data;
+      errorMessage.value = data.message || data.error || "요청을 처리하지 못했습니다.";
+      return null;
     }
 
+    let data;
+    if (demo) {
+      data = register
+        ? await submit("/api/user/auth/register", {
+            ...credentials, name: readerName.value.trim(), nickname: nickname || readerName.value.trim(),
+            ageGroup: readerAgeGroup.value, gender: readerGender.value,
+          })
+        : await submit("/api/user/auth/login", credentials);
+    } else {
+      if (register) {
+        if (!await submit("/api/auth/signup", { ...credentials, nickname })) return;
+        readerMode.value = "login";
+      }
+      data = await submit("/api/auth/login", credentials);
+    }
+    if (!data) return;
     readerPassword.value = "";
     readerConfirmPassword.value = "";
     emit("userAuthenticated", {
-      token: data.token,
-      user: data.user,
-      isNewAccount: readerMode.value === "register",
+      token: demo ? data.token : data.accessToken, user: data.user, isNewAccount: register,
     });
   } catch {
     errorMessage.value = "서버와 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.";
@@ -273,8 +272,9 @@ async function handleAdminSubmit() {
         </div>
 
         <form class="p-5 space-y-3.5" @submit.prevent="handleReaderSubmit">
-          <div v-if="readerMode === 'register'" class="grid grid-cols-2 gap-2.5">
-            <div class="space-y-1">
+          <p v-if="demo" class="text-xs">예시 전용 계정입니다. 실제 기사 저장은 일반 실행에서 이용해 주세요.</p>
+          <div v-if="readerMode === 'register'" :class="demo ? 'grid grid-cols-2 gap-2.5' : ''">
+            <div v-if="demo" class="space-y-1">
               <label
                 for="u-name-input"
                 class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]"
@@ -302,6 +302,8 @@ async function handleAdminSubmit() {
                 v-model="readerNickname"
                 type="text"
                 maxlength="20"
+                :required="!demo"
+                minlength="2"
                 placeholder="댓글 표시 이름"
                 class="w-full px-3 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
               />
@@ -372,7 +374,7 @@ async function handleAdminSubmit() {
               />
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div v-if="demo" class="grid grid-cols-2 gap-2.5">
               <div class="space-y-1">
                 <label
                   for="u-age-select"
