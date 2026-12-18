@@ -1,5 +1,6 @@
 package io.newstoon.seed;
 
+import com.sun.net.httpserver.HttpServer;
 import io.newstoon.NewsToonApplication;
 import io.newstoon.persistence.ArticleMapper;
 import io.newstoon.persistence.NewsToonRepository;
@@ -7,25 +8,31 @@ import io.newstoon.rag.ArticleEvidence;
 import io.newstoon.rag.EvidenceImporter;
 import io.newstoon.rag.EvidenceStore;
 import io.newstoon.rag.EvidenceStore.Changes;
+import io.newstoon.rag.PassageIndex;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.newstoon.seed.SeedExample.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,6 +43,7 @@ class EvidenceStoreTest {
     private JdbcTemplate db;
     private EvidenceStore store;
     private EvidenceImporter importer;
+    private PassageIndex index;
     private ObjectNode data;
     private long policyId;
     private long policyToon;
@@ -53,6 +61,7 @@ class EvidenceStoreTest {
         db = app.getBean(JdbcTemplate.class);
         store = app.getBean(EvidenceStore.class);
         importer = app.getBean(EvidenceImporter.class);
+        index = app.getBean(PassageIndex.class);
         data = resource("/contracts/rag/evidence.json");
         var seed = temp.resolve("seed");
         // 기사 ID와 뉴스툰 ID가 우연히 같아서 잘못된 조인이 통과하지 않도록 한다.
@@ -149,6 +158,8 @@ class EvidenceStoreTest {
         assertEquals(before.getFirst(), after.getFirst());
         assertEquals(2, after.getLast().version());
         assertEquals(new Changes(0, 0, 1), store.save(policyId, part));
+        assertEquals(1, index.search(policyToon, "재활용", 1).getFirst().documentVersion());
+        assertEquals(2, index.search(policyToon, "보완한", 1).getFirst().documentVersion());
     }
 
     @Test
@@ -193,10 +204,12 @@ class EvidenceStoreTest {
         runImport();
         assertEquals(1, db.update("UPDATE article SET source_revision = '15' WHERE article_id = ?", policyId));
         assertTrue(store.findByToonId(policyToon).isEmpty());
+        assertTrue(index.search(policyToon, "키오스크", 2).isEmpty());
         assertThrows(IllegalArgumentException.class, this::runImport);
         node("/articles/0").put("sourceRevision", "15");
         assertEquals(new Changes(0, 2, 2), runImport());
         assertEquals(2, store.findByToonId(policyToon).size());
+        assertEquals(2, index.search(policyToon, "키오스크", 1).getFirst().documentVersion());
         assertTrue(store.findByToonId(policyToon).stream().allMatch(d -> "15".equals(d.sourceRevision())));
     }
 
@@ -223,5 +236,130 @@ class EvidenceStoreTest {
         data = resource("/contracts/rag/questions.json");
         assertThrows(IllegalArgumentException.class, this::runImport);
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM article_document", Integer.class));
+    }
+
+    @Test
+    void indexesAndRebuildsPreparedEvidenceWithoutExternalCalls() throws IOException {
+        var requests = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            requests.incrementAndGet();
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var url = "http://127.0.0.1:" + server.getAddress().getPort();
+            app.getEnvironment().getPropertySources().addFirst(new MapPropertySource("local-only",
+                    Map.of("NEWSTOON_EMBEDDING_BASE_URL", url)));
+            assertEquals(new Changes(4, 0, 0), runImport());
+            assertEquals(6, partCount());
+            var domestic = index.search(policyToon, "포장에 표시된 QR 코드를 스캔", 1);
+            var global = index.search(globalToon, "영어와 아랍어로 보고서 발행", 1);
+            assertEquals("eu-dpp-scan", domestic.getFirst().passageId());
+            assertEquals("gchr-outreach", global.getFirst().passageId());
+            assertTrue(index.search(policyToon, "아랍어", 3).isEmpty());
+            assertTrue(index.search(globalToon, "키오스크", 3).isEmpty());
+            assertTrue(index.search(policyId, "스캔", 3).isEmpty());
+            assertTrue(index.search(policyToon, "?!", 1).isEmpty());
+
+            for (int i = 0; i < 2; i++) {
+                if (i == 1) db.update("DELETE FROM article_passage"); // #24에서 등록해 색인이 없는 DB
+                assertEquals(new Changes(0, 0, 4), runImport());
+                assertEquals(6, partCount());
+                assertEquals(domestic, index.search(policyToon, "포장에 표시된 QR 코드를 스캔", 1));
+                assertEquals(global, index.search(globalToon, "영어와 아랍어로 보고서 발행", 1));
+            }
+            node("/articles/0/documents/1/passages/0").put("text", "안내문을 열어 보세요.");
+            assertEquals(new Changes(0, 1, 3), runImport());
+            assertTrue(index.search(policyToon, "스캔", 1).isEmpty());
+            assertEquals(2, index.search(policyToon, "안내문", 1).getFirst().documentVersion());
+            assertEquals(0, requests.get());
+            assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM ai_usage", Integer.class));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private int partCount() {
+        return db.queryForObject("SELECT COUNT(*) FROM article_passage", Integer.class);
+    }
+
+    @Test
+    void returnsTheExpectedPassagesForTheSixAnswerableExamples() throws IOException {
+        runImport();
+        int checked = 0;
+        for (var item : resource("/contracts/rag/questions.json").path("cases")) {
+            var expected = new HashSet<String>();
+            for (var id : item.path("evidenceIds")) expected.add(id.asString());
+            if (expected.isEmpty()) continue; // 근거 부족 판단은 후보 검색 이후에 수행한다.
+            long toonId = switch (item.path("exampleToonId").asString()) {
+                case "102" -> policyToon;
+                case "101" -> globalToon;
+                default -> throw new AssertionError("알 수 없는 예시 뉴스툰");
+            };
+            var hits = index.search(toonId, item.path("question").asString(), expected.size());
+            assertEquals(expected, new HashSet<>(hits.stream().map(PassageIndex.Hit::passageId).toList()),
+                    item.path("id").asString());
+            checked++;
+        }
+        assertEquals(6, checked);
+    }
+
+    @Test
+    void removesDeletedPassagesAndRestoresPreviousIndexOnRollback() throws IOException {
+        runImport();
+        var original = index.search(policyToon, "키오스크", 3);
+        assertEquals("eu-dpp-devices", original.getFirst().passageId());
+        var supplement = node("/articles/0/documents/1");
+        supplement.withArray("passages").remove(1);
+        node("/articles/0/documents/1/passages/0").put("text", "점자 안내를 제공합니다.");
+        node("/articles/1/documents/0").put("author", "Wrong author");
+        assertThrows(IllegalArgumentException.class, this::runImport);
+        assertEquals(original, index.search(policyToon, "키오스크", 3));
+        assertTrue(index.search(policyToon, "점자", 3).isEmpty());
+
+        node("/articles/1/documents/0").put("author", "Khalid Ibrahim");
+        assertEquals(new Changes(0, 1, 3), runImport());
+        assertEquals(5, partCount());
+        assertTrue(index.search(policyToon, "키오스크", 3).isEmpty());
+        assertTrue(index.search(policyToon, "스캔", 3).isEmpty());
+        var replacement = index.search(policyToon, "점자", 1).getFirst();
+        assertEquals(original.getFirst().documentId(), replacement.documentId());
+        assertEquals(2, replacement.documentVersion());
+        assertEquals("eu-dpp-scan", replacement.passageId());
+        assertEquals(1, index.search(globalToon, "긴급", 1).getFirst().documentVersion());
+    }
+
+    @Test
+    void splitsLinesAndLongTextWithoutBreakingCitationsOrSurrogatePairs() throws IOException {
+        String longLine = "가".repeat(511) + "😀" + "도서관";
+        node("/articles/0/documents/1/passages/0").put("text", "  첫문단  \r\n\n" + longLine + "\u2028마지막");
+        runImport();
+        assertEquals(9, partCount());
+        var parts = db.queryForList("""
+                SELECT passage_text FROM article_passage WHERE passage_id = 'eu-dpp-scan' ORDER BY part_no
+                """, String.class);
+        assertEquals(List.of("첫문단", "가".repeat(511) + "😀", "도서관", "마지막"), parts);
+        var hit = index.search(policyToon, "도서관", 1).getFirst();
+        assertEquals("eu-dpp-scan", hit.passageId());
+        assertEquals(3, hit.partNo());
+        assertEquals(data.at("/articles/0/documents/1/passages/0/locator").asString(), hit.locator());
+        node("/articles/0/documents/1/passages/0").put("text", "새문단");
+        runImport();
+        assertEquals(6, partCount());
+        assertTrue(index.search(policyToon, "도서관", 1).isEmpty());
+    }
+
+    @Test
+    void skipsOutdatedVersionAndIncompatibleEncoder() throws IOException {
+        runImport();
+        db.update("UPDATE article_passage SET document_version = 2 WHERE passage_id = 'k-dpp-audience'");
+        db.update("UPDATE article_passage SET encoder = 'old' WHERE passage_id = 'gchr-support'");
+        assertTrue(index.search(policyToon, "재활용", 3).isEmpty());
+        assertTrue(index.search(globalToon, "역량", 3).isEmpty());
+        runImport();
+        assertEquals("k-dpp-audience", index.search(policyToon, "재활용", 1).getFirst().passageId());
+        assertEquals("gchr-support", index.search(globalToon, "역량", 1).getFirst().passageId());
     }
 }
