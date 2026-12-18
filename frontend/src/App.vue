@@ -4,7 +4,8 @@ import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
 import { loadReels, loadReel } from "./readerReels.js";
 import { createReactions } from "./reactions.js";
-import { useReaderChat } from "./readerChat.js";
+import { createComments } from "./comments.js";
+import { publicId, useReaderChat } from "./readerChat.js";
 import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
 import {
   CATEGORY_TABS,
@@ -31,7 +32,6 @@ import UnifiedAuthModal from "./components/UnifiedAuthModal.vue";
 const STORAGE_KEYS = {
   theme: "newstoon_editorial_theme_v2",
   votes: "newstoon_votes_v1",
-  comments: "newstoon_comments_v1",
   settings: "newstoon_settings_v1",
   variants: "newstoon_variants_v1",
 };
@@ -88,7 +88,6 @@ watch(mobileSearchOpen, async (open) => {
 // Persisted Reader State
 const settings = ref(readStorage(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
 const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
-const commentsByToon = ref(readStorage(STORAGE_KEYS.comments, INITIAL_COMMENTS));
 const notifications = ref([...INITIAL_NOTIFICATIONS]);
 const selectedNoticeIdForUser = ref(null);
 
@@ -143,13 +142,6 @@ watch(
   { deep: true }
 );
 watch(
-  commentsByToon,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.comments, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
   variantCache,
   (val) => {
     window.localStorage.setItem(STORAGE_KEYS.variants, JSON.stringify(val));
@@ -176,16 +168,19 @@ const lastFailedRemixArgs = ref(null);
 const readerToons = ref(INITIAL_TOONS);
 const feedStatus = ref("idle");
 const demo = import.meta.env.NEWSTOON_DEMO === true;
+function expireReader() {
+  userToken.value = null;
+  currentUser.value = null;
+  if (activeSection.value !== "admin") {
+    showToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+    openAuthModal("reader");
+  }
+}
 const reactions = createReactions({
-  login: requestReaderLogin, notify: showToast,
-  expired() {
-    userToken.value = null;
-    currentUser.value = null;
-    if (activeSection.value !== "admin") {
-      showToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
-      openAuthModal("reader");
-    }
-  },
+  login: requestReaderLogin, notify: showToast, expired: expireReader,
+});
+const comments = createComments({
+  login: () => openAuthModal("reader"), expired: expireReader,
 });
 const { state: reaction } = reactions;
 const bookmarkedToons = computed(() => reaction.status === "error" ? [] : reaction.saved);
@@ -200,6 +195,7 @@ function requestReaderLogin() {
 watch(userToken, token => {
   openVersion++;
   reactions.reset(demo ? null : token);
+  comments.reset(demo ? null : token);
   reactions.bookmarks();
 }, { flush: "sync" });
 
@@ -217,6 +213,9 @@ function withReactions(toon) {
   const data = reaction.byId[toon.id];
   return {
     ...toon, likesCount: data?.likesCount ?? toon.likesCount,
+    commentsCount: !demo && publicId(toon.id)
+      ? comments.state.threads[toon.id]?.total ?? "—"
+      : INITIAL_COMMENTS[toon.id]?.length ?? 0,
     liked: data?.liked ?? false, bookmarked: data?.bookmarked ?? false,
     busy: Boolean(reaction.pending[toon.id]), unavailable: Boolean(reaction.unavailable[toon.id]),
   };
@@ -286,7 +285,17 @@ const activeToonIndex = computed(() => {
 const activeToon = computed(
   () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0])
 );
-const chat = useReaderChat(() => filteredToons.value[activeToonIndex.value]?.id);
+const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
+const chat = useReaderChat(() => currentArticleId.value);
+function loadCurrentComments() {
+  if (!demo && ["reels", "chat"].includes(activeSection.value)) {
+    comments.load(currentArticleId.value);
+  }
+}
+watch([currentArticleId, userToken, activeSection], loadCurrentComments);
+watch(rightTab, tab => {
+  if (tab === "comments") loadCurrentComments();
+});
 
 const activeStyleKey = computed(
   () =>
@@ -382,6 +391,7 @@ onMounted(() => {
 onUnmounted(() => {
   openVersion++;
   reactions.reset(null);
+  comments.reset(null);
   window.removeEventListener("keydown", onKeyDown);
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer);
@@ -422,32 +432,6 @@ function handleVote(choice) {
       ? activeToon.value.poll.optionALabel
       : activeToon.value.poll.optionBLabel;
   showToast(`'${label}'에 의견이 반영되었습니다.`);
-}
-
-function handleAddComment(content) {
-  const newComment = {
-    id: `c-${Date.now()}`,
-    author: currentUser.value?.nickname || settings.value.nickname || "독자",
-    content,
-    createdAt: "방금 전",
-    isMine: true,
-    likes: 0,
-  };
-  const current = commentsByToon.value[activeToon.value.id] || [];
-  commentsByToon.value = {
-    ...commentsByToon.value,
-    [activeToon.value.id]: [newComment, ...current],
-  };
-  showToast("댓글을 남겼습니다.");
-}
-
-function handleDeleteComment(commentId) {
-  const current = commentsByToon.value[activeToon.value.id] || [];
-  commentsByToon.value = {
-    ...commentsByToon.value,
-    [activeToon.value.id]: current.filter((c) => c.id !== commentId),
-  };
-  showToast("댓글을 삭제했습니다.");
 }
 
 function handleShare() {
@@ -607,7 +591,7 @@ function handleUserAuthenticated({ token, user, isNewAccount }) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
   if (demo) activeSection.value = "profile";
-  mobileSheetOpen.value = false;
+  if (demo || rightTab.value !== "comments") mobileSheetOpen.value = false;
   showToast(
     isNewAccount
       ? `${user.nickname}님, 회원가입을 환영합니다.`
@@ -754,17 +738,13 @@ watch(activeSection, section => {
 const unreadNotifications = computed(
   () => notifications.value.filter((n) => !n.read).length
 );
-const activeComments = computed(
-  () => commentsByToon.value[activeToon.value.id] || []
-);
 const likedToons = computed(() =>
   readerToons.value.filter((t) => reaction.byId[t.id]?.liked)
 );
 const myComments = computed(() => {
   const list = [];
   for (const toon of readerToons.value) {
-    const comments = commentsByToon.value[toon.id] || [];
-    for (const c of comments) {
+    for (const c of comments.state.threads[toon.id]?.items ?? []) {
       if (c.isMine) {
         list.push({
           id: c.id,
@@ -778,11 +758,6 @@ const myComments = computed(() => {
   }
   return list;
 });
-const activeCommentsCount = computed(
-  () =>
-    activeToon.value.commentsCount +
-    activeComments.value.filter((c) => c.isMine).length
-);
 const showRightPanelOnDesktop = computed(
   () => activeSection.value === "reels" || activeSection.value === "chat"
 );
@@ -1083,7 +1058,7 @@ const showRightPanelOnDesktop = computed(
             :auto-play-seconds="settings.autoPlaySeconds"
             :is-liked="activeToon.liked"
             :is-bookmarked="activeToon.bookmarked"
-            :comments-count="activeCommentsCount"
+            :comments-count="activeToon.commentsCount"
             :user-vote="pollVotes[activeToon.id] || null"
             :style-preset="activeStylePreset"
             :custom-style-label="activeVariant?.styleLabel"
@@ -1115,7 +1090,7 @@ const showRightPanelOnDesktop = computed(
               :auto-play-seconds="settings.autoPlaySeconds"
               :is-liked="activeToon.liked"
               :is-bookmarked="activeToon.bookmarked"
-              :comments-count="activeCommentsCount"
+              :comments-count="activeToon.commentsCount"
               :user-vote="pollVotes[activeToon.id] || null"
               :style-preset="activeStylePreset"
               :custom-style-label="activeVariant?.styleLabel"
@@ -1138,7 +1113,7 @@ const showRightPanelOnDesktop = computed(
               :active-cut-index="activeCutIndex"
               :active-tab="rightTab"
               :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-              :comments="activeComments"
+              :comments="comments"
               :active-style-key="activeStyleKey"
               :active-variant="activeVariant"
               :cached-style-keys="cachedStyleKeysForActiveToon"
@@ -1148,8 +1123,6 @@ const showRightPanelOnDesktop = computed(
               :daily-custom-count="settings.dailyCustomCount"
               @select-cut="(idx) => (activeCutIndex = idx)"
               @change-tab="(tab) => (rightTab = tab)"
-              @add-comment="handleAddComment"
-              @delete-comment="handleDeleteComment"
               @retry-remix="handleRetryRemix"
               @select-preset-style="handleSelectPresetStyle"
               @run-custom-remix="handleRunCustomRemix"
@@ -1255,7 +1228,7 @@ const showRightPanelOnDesktop = computed(
         :active-cut-index="activeCutIndex"
         :active-tab="rightTab"
         :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-        :comments="activeComments"
+        :comments="comments"
         :active-style-key="activeStyleKey"
         :active-variant="activeVariant"
         :cached-style-keys="cachedStyleKeysForActiveToon"
@@ -1265,8 +1238,6 @@ const showRightPanelOnDesktop = computed(
         :daily-custom-count="settings.dailyCustomCount"
         @select-cut="(idx) => (activeCutIndex = idx)"
         @change-tab="(tab) => (rightTab = tab)"
-        @add-comment="handleAddComment"
-        @delete-comment="handleDeleteComment"
         @retry-remix="handleRetryRemix"
         @select-preset-style="handleSelectPresetStyle"
         @run-custom-remix="handleRunCustomRemix"
@@ -1291,7 +1262,7 @@ const showRightPanelOnDesktop = computed(
           :active-cut-index="activeCutIndex"
           :active-tab="rightTab"
           :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-          :comments="activeComments"
+          :comments="comments"
           :active-style-key="activeStyleKey"
           :active-variant="activeVariant"
           :cached-style-keys="cachedStyleKeysForActiveToon"
@@ -1307,8 +1278,6 @@ const showRightPanelOnDesktop = computed(
             }
           "
           @change-tab="(tab) => (rightTab = tab)"
-          @add-comment="handleAddComment"
-          @delete-comment="handleDeleteComment"
           @retry-remix="handleRetryRemix"
           @select-preset-style="handleSelectPresetStyle"
           @run-custom-remix="handleRunCustomRemix"

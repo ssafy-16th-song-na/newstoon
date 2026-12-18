@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import ArticleChat from "./ArticleChat.vue";
+import ArticleComments from "./ArticleComments.vue";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -8,7 +9,6 @@ import {
   ExternalLink,
   RefreshCw,
   SlidersHorizontal,
-  Trash2,
   X,
 } from "lucide-vue-next";
 import { CHARACTER_STYLES } from "../data/mockToons.js";
@@ -20,7 +20,7 @@ const props = defineProps({
   activeTab: { type: String, required: true },
   chat: { type: Object, required: true },
   feedStatus: { type: String, required: true },
-  comments: { type: Array, required: true },
+  comments: { type: Object, required: true },
   activeStyleKey: { type: String, required: true },
   activeVariant: { type: Object, default: undefined },
   cachedStyleKeys: { type: Array, required: true },
@@ -35,36 +35,23 @@ const emit = defineEmits([
   "selectCut",
   "changeTab",
   "refreshFeed",
-  "addComment",
-  "deleteComment",
   "retryRemix",
   "selectPresetStyle",
   "runCustomRemix",
   "closeMobileSheet",
 ]);
 
-const commentInput = ref("");
 const customPrompt = ref("");
-
-function handleCommentSubmit() {
-  if (!commentInput.value.trim()) return;
-  emit("addComment", commentInput.value.trim());
-  commentInput.value = "";
-}
 
 function handleCustomSubmit() {
   if (!customPrompt.value.trim() || props.isRemixing) return;
   emit("runCustomRemix", customPrompt.value.trim());
 }
 
-const totalComments = computed(
-  () => props.toon.commentsCount + props.comments.filter((c) => c.isMine).length
-);
-
 const tabs = computed(() => [
   { id: "chat", label: "AI 기사질문" },
   { id: "detail", label: "원문·대본" },
-  { id: "comments", label: "댓글", count: totalComments.value },
+  { id: "comments", label: "댓글", count: props.toon.commentsCount },
   { id: "custom", label: "화풍 변경" },
 ]);
 </script>
@@ -129,7 +116,10 @@ const tabs = computed(() => [
     </div>
 
     <!-- Tab Content Body -->
-    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 space-y-5">
+    <div
+      :key="activeTab === 'comments' ? toon.id : 'context'"
+      class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 space-y-5"
+    >
       <!-- TAB 1: 기사 요약 & 문맥 질문 -->
       <template v-if="activeTab === 'chat'">
         <!-- Editorial 3-Line Brief -->
@@ -277,68 +267,7 @@ const tabs = computed(() => [
       </div>
 
       <!-- TAB 3: 독자 댓글 -->
-      <div v-else-if="activeTab === 'comments'" class="flex flex-col space-y-4">
-        <form class="space-y-2" @submit.prevent="handleCommentSubmit">
-          <textarea
-            v-model="commentInput"
-            rows="2"
-            maxlength="300"
-            placeholder="기사를 읽고 든 생각을 한 줄로 남겨보세요 (최대 300자)"
-            class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#201F1C] px-3 py-2.5 text-[13px] text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none resize-none"
-          />
-          <div class="flex items-center justify-between">
-            <span class="font-mono-num text-[11px] text-[#7A7870] dark:text-[#8E8C84]">
-              {{ commentInput.length }} / 300자
-            </span>
-            <button
-              type="submit"
-              :disabled="!commentInput.trim()"
-              class="px-3.5 py-1.5 rounded-md bg-[#171717] dark:bg-[#EDEDEA] hover:bg-[#D9381E] dark:hover:bg-[#D9381E] dark:hover:text-white disabled:bg-[#DDD9CE] dark:disabled:bg-[#2E2D29] text-[#F6F5F0] dark:text-[#141413] text-[12px] font-bold transition-colors"
-            >
-              댓글 남기기
-            </button>
-          </div>
-        </form>
-
-        <div
-          v-if="comments.length === 0"
-          class="rounded-lg border border-dashed border-[#D5D2C8] dark:border-[#363530] p-8 text-center space-y-1"
-        >
-          <p class="text-[13.5px] font-bold text-[#171717] dark:text-[#EDEDEA]">
-            아직 남겨진 댓글이 없습니다
-          </p>
-          <p class="text-[12px] text-[#6E6C64] dark:text-[#8E8C84]">
-            이 기사에 대한 첫 번째 의견을 적어보세요.
-          </p>
-        </div>
-        <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
-          <div v-for="c in comments" :key="c.id" class="py-3 space-y-1.5">
-            <div class="flex items-center justify-between text-[12px]">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-[#171717] dark:text-[#EDEDEA]">
-                  {{ c.author }}
-                </span>
-                <span class="text-[#9A9890]" aria-hidden="true">·</span>
-                <span class="text-[11.5px] text-[#7A7870] dark:text-[#8E8C84]">
-                  {{ c.createdAt }}
-                </span>
-              </div>
-              <button
-                v-if="c.isMine"
-                type="button"
-                class="text-[#8E8C84] hover:text-[#D9381E] transition-colors p-1"
-                aria-label="내 댓글 삭제"
-                @click="emit('deleteComment', c.id)"
-              >
-                <Trash2 :stroke-width="1.75" class="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <p class="text-[13px] text-[#2E2D2A] dark:text-[#D7D5CE] leading-relaxed">
-              {{ c.content }}
-            </p>
-          </div>
-        </div>
-      </div>
+      <ArticleComments v-else-if="activeTab === 'comments'" :toon-id="toon.id" :comments="comments" />
 
       <!-- TAB 4: 화풍 · 말투 변경 -->
       <div v-else-if="activeTab === 'custom'" class="space-y-5">

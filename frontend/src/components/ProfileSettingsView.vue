@@ -96,10 +96,6 @@ const isSavingProfile = ref(false);
 const profileError = ref("");
 const profileSaved = ref(false);
 
-// Guest Nickname State
-const guestNicknameDraft = ref(props.settings.nickname);
-const guestNicknameSaved = ref(false);
-
 // Password Change Form State
 const currentPassword = ref("");
 const newPassword = ref("");
@@ -142,13 +138,6 @@ watch(
     }
   },
   { immediate: true }
-);
-
-watch(
-  () => props.settings.nickname,
-  (val) => {
-    guestNicknameDraft.value = val;
-  }
 );
 
 const userInitials = computed(() => {
@@ -208,16 +197,6 @@ async function handleSaveProfile() {
   } finally {
     isSavingProfile.value = false;
   }
-}
-
-function handleSaveGuestNickname() {
-  const val = guestNicknameDraft.value.trim();
-  if (!val) return;
-  emit("updateSettings", { nickname: val });
-  guestNicknameSaved.value = true;
-  window.setTimeout(() => {
-    guestNicknameSaved.value = false;
-  }, 1800);
 }
 
 async function handleChangePassword() {
@@ -429,7 +408,7 @@ async function handleDeleteAccount() {
           class="p-4 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors"
           @click="activeTab = 'activity'"
         >
-          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">작성한 댓글</p>
+          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">불러온 내 댓글</p>
           <p class="font-mono-num text-xl font-extrabold text-[#171717] dark:text-[#EDEDEA] mt-1">
             {{ myComments.length }}
           </p>
@@ -706,27 +685,6 @@ async function handleDeleteAccount() {
       <div
         class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-6"
       >
-        <form v-if="!user" class="space-y-2 pb-4 border-b border-[#E8E5DC] dark:border-[#2A2926]" @submit.prevent="handleSaveGuestNickname">
-          <label class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
-            비회원 댓글 표시 이름
-          </label>
-          <div class="flex gap-2">
-            <input
-              v-model="guestNicknameDraft"
-              type="text"
-              maxlength="20"
-              class="flex-1 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3.5 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
-            />
-            <button
-              type="submit"
-              class="px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold flex items-center gap-1 whitespace-nowrap"
-            >
-              <Check v-if="guestNicknameSaved" :stroke-width="1.75" class="w-4 h-4" />
-              <span>{{ guestNicknameSaved ? "저장됨" : "저장" }}</span>
-            </button>
-          </div>
-        </form>
-
         <div class="space-y-2">
           <label class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
             기본 선호 화풍
@@ -920,7 +878,7 @@ async function handleDeleteAccount() {
         <div class="px-5 py-3.5 border-b border-[#E8E5DC] dark:border-[#2A2926] flex items-center justify-between">
           <h2 class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
             <MessageSquare :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-            <span>내가 작성한 댓글</span>
+            <span>불러온 댓글 중 내가 쓴 글</span>
           </h2>
           <span class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
             {{ myComments.length }}건
@@ -930,7 +888,7 @@ async function handleDeleteAccount() {
           v-if="myComments.length === 0"
           class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
         >
-          아직 작성한 댓글이 없습니다.
+          불러온 댓글 중 내가 쓴 글이 없습니다.
         </div>
         <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
           <button

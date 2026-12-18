@@ -132,17 +132,29 @@ export function adminProxy(request = fetch) {
     res.status(response.status).json(data);
   }));
 
+  const comments = /^\/api\/toons\/[1-9]\d{0,18}\/comments$/;
   const reader = handle(async (req, res) => {
     const authorization = req.get("Authorization");
-    if (!/^Bearer [\w.-]+$/.test(authorization ?? "")) {
+    const publicRead = comments.test(req.path) && ["GET", "HEAD"].includes(req.method);
+    if ((!publicRead || authorization !== undefined) && !/^Bearer [\w.-]+$/.test(authorization ?? "")) {
       return res.status(401).json({ code: "AUTH_REQUIRED" });
     }
-    const response = await upstream(req.originalUrl, {
-      method: req.method, headers: { Authorization: authorization },
-    });
-    if (req.method === "HEAD") return res.status(response.status).end();
+    const headers = authorization ? { Authorization: authorization } : {};
+    const init = { method: req.method, headers };
+    if (comments.test(req.path) && req.method === "POST") {
+      if (typeof req.body?.content !== "string" || Object.keys(req.body).length !== 1) {
+        return res.status(400).json({ code: "INVALID_PARAMETER" });
+      }
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify({ content: req.body.content });
+    }
+    const response = await upstream(req.originalUrl, init);
+    if (req.method === "HEAD" || response.status === 204) return res.status(response.status).end();
     res.status(response.status).json(await response.json());
   });
+  router.get(comments, reader);
+  router.post(comments, reader);
+  router.delete(/^\/api\/comments\/[1-9]\d{0,18}$/, reader);
   router.get(/^\/api\/toons\/[1-9]\d{0,18}\/reactions$/, reader);
   router.post(/^\/api\/toons\/[1-9]\d{0,18}\/(?:like|bookmark)$/, reader);
   router.get("/api/users/me/bookmarks", reader);
