@@ -3,6 +3,7 @@ package io.newstoon;
 import io.newstoon.batch.NewsToonCreateJob;
 import io.newstoon.rag.EvidenceImporter;
 import io.newstoon.seed.SeedImporter;
+import io.newstoon.seed.VariantImporter;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -23,6 +24,10 @@ public class NewsToonApplication {
         var options = new DefaultApplicationArguments(args);
         boolean evidence = options.containsOption("import-evidence");
         boolean seed = options.containsOption("import-seed");
+        boolean variant = options.containsOption("import-variant");
+        if (variant && (evidence || seed || options.containsOption("mock-batch"))) {
+            throw new IllegalArgumentException("--import-variant는 다른 등록 또는 배치 명령과 따로 실행하세요.");
+        }
         if (evidence && (seed || options.containsOption("mock-batch"))) {
             throw new IllegalArgumentException("--import-evidence는 다른 등록 또는 배치 명령과 따로 실행하세요.");
         }
@@ -34,16 +39,15 @@ public class NewsToonApplication {
             runMock(NewsToonCreateJob.Provider.valueOf(providers.getFirst()), args);
             return;
         }
-        if (!seed && !evidence) {
+        if (!seed && !evidence && !variant) {
             SpringApplication.run(NewsToonApplication.class, args);
             return;
         }
 
-        var roots = options.getOptionValues(evidence ? "import-evidence" : "import-seed");
+        var command = variant ? "import-variant" : evidence ? "import-evidence" : "import-seed";
+        var roots = options.getOptionValues(command);
         if (roots.size() != 1 || roots.getFirst().isBlank()) {
-            throw new IllegalArgumentException(evidence
-                    ? "--import-evidence=./evidence.json 형식으로 파일 하나를 지정하세요."
-                    : "--import-seed=./seed 형식으로 루트 폴더 한 곳을 지정하세요.");
+            throw new IllegalArgumentException("--" + command + "에 경로 하나를 지정하세요.");
         }
         var application = new SpringApplication(NewsToonApplication.class);
         application.setWebApplicationType(WebApplicationType.NONE);
@@ -54,6 +58,10 @@ public class NewsToonApplication {
             }
             var output = new PrintWriter(System.out, true, StandardCharsets.UTF_8);
             var path = Path.of(roots.getFirst());
+            if (variant) {
+                output.println("variantId=" + context.getBean(VariantImporter.class).run(path));
+                return;
+            }
             if (evidence) {
                 var changes = context.getBean(EvidenceImporter.class).run(path);
                 output.printf("근거 자료 신규 %d건 · 갱신 %d건 · 변경 없음 %d건%n",
