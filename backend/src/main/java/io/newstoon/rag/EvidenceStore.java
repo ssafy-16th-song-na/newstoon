@@ -18,9 +18,11 @@ import java.util.Objects;
 public class EvidenceStore {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final EvidenceMapper mapper;
+    private final PassageIndex index;
 
-    EvidenceStore(EvidenceMapper mapper) {
+    EvidenceStore(EvidenceMapper mapper, PassageIndex index) {
         this.mapper = mapper;
+        this.index = index;
     }
 
     public record Stored(long documentId, long articleId, String sourceRevision, long version, Document document) {}
@@ -89,6 +91,8 @@ public class EvidenceStore {
                 throw new IllegalStateException("자료가 이미 변경됐습니다.");
             }
         }
+        // 기존 DB도 같은 파일을 다시 등록하면 자료 버전을 올리지 않고 색인을 채운다.
+        index.replace(articleId, evidence.documents());
         return new Changes(inserted, changes.size() - inserted, evidence.documents().size() - changes.size());
     }
 
