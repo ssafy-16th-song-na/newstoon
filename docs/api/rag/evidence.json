@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "articles": [
+    {
+      "exampleToonId": "102",
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977599",
+      "sourceRevision": "14",
+      "documents": [
+        {
+          "id": "k-dpp",
+          "kind": "ARTICLE",
+          "title": "2036년 폐기물 순환이용률 82.1%로…매립률은 절반으로 낮춘다",
+          "publisher": "기후에너지환경부",
+          "author": null,
+          "publishedDate": "2026-12-09",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977599",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-18",
+          "passages": [
+            {
+              "id": "k-dpp-audience",
+              "locator": "지속가능한 순환 체계…전주기 제도 혁신 중 ‘한국형 디지털제품여권’ 문단",
+              "text": "한국형 디지털제품여권(K-DPP) 도입 계획은 정보를 쓰는 사람에 따라 제공할 내용을 구분한다. 소비자는 제품의 수명과 환경성을, 수리·재활용 업체는 핵심 부품이 있는 곳과 제품을 해체하는 방법을 확인할 수 있도록 할 계획이다."
+            }
+          ]
+        },
+        {
+          "id": "eu-dpp",
+          "kind": "SUPPLEMENT",
+          "title": "Frequently Asked Questions on the Digital Product Passport (DPP)",
+          "publisher": "European Commission",
+          "author": null,
+          "publishedDate": null,
+          "language": "EN",
+          "url": "https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/explore-our-faqs_en",
+          "updatedOn": "2026-12-18",
+          "passages": [
+            {
+              "id": "eu-dpp-scan",
+              "locator": "Consumers · 14. How can consumers access the DPP?",
+              "text": "유럽연합 집행위원회는 소비자가 제품이나 포장, 동봉 문서에 표시된 코드를 스캔해 디지털제품여권(DPP)을 열 수 있다고 안내한다. QR 코드는 그 예시 중 하나다."
+            },
+            {
+              "id": "eu-dpp-devices",
+              "locator": "Consumers · 15. What if a consumer does not own a smartphone?",
+              "text": "EU의 디지털제품여권 안내에 따르면 스마트폰이 없어도 온라인 쇼핑 중 노트북으로 여권을 열 수 있다. 일부 매장에서는 전용 기기나 키오스크로 확인할 수도 있다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "exampleToonId": "101",
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/?p=861534",
+      "sourceRevision": null,
+      "documents": [
+        {
+          "id": "rajab",
+          "kind": "ARTICLE",
+          "title": "Bahrain’s Nabeel Rajab: Milestones in a remarkable human rights career and a transnational legacy",
+          "publisher": "Global Voices",
+          "author": "Khalid Ibrahim",
+          "publishedDate": "2026-12-08",
+          "language": "EN",
+          "url": "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/",
+          "license": {
+            "code": "CC_BY",
+            "url": "https://creativecommons.org/licenses/by/3.0/"
+          },
+          "updatedOn": "2026-12-18",
+          "passages": [
+            {
+              "id": "rajab-role",
+              "locator": "Establishment of the Gulf Centre for Human Rights (GCHR) · 첫 문단",
+              "text": "나빌 라자브(Nabeel Rajab)는 2011년 걸프 인권센터(GCHR)의 공식 설립을 주도했고, 같은 해 초대 사무국장(executive director)을 맡았다."
+            }
+          ]
+        },
+        {
+          "id": "gchr",
+          "kind": "SUPPLEMENT",
+          "title": "Our Purpose",
+          "publisher": "Gulf Centre for Human Rights",
+          "author": null,
+          "publishedDate": null,
+          "language": "EN",
+          "url": "https://www.gc4hr.org/our-purpose/",
+          "updatedOn": "2026-12-18",
+          "passages": [
+            {
+              "id": "gchr-outreach",
+              "locator": "Connecting the Gulf Region to international communities",
+              "text": "걸프 인권센터(GCHR)는 영어와 아랍어로 보고서와 호소문을 발행한다. 국제사회에 걸프 지역의 인권 상황을 알리는 자료다."
+            },
+            {
+              "id": "gchr-support",
+              "locator": "Connecting the Gulf Region to international communities",
+              "text": "걸프 인권센터(GCHR)는 인권 활동가에게 역량 강화 교육과 긴급 지원을 제공한다. 활동가가 전문가와 토론할 기회도 만든다."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
