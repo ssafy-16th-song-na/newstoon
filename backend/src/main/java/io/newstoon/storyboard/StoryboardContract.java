@@ -16,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.util.List;
 
 import static io.newstoon.storyboard.StoryboardDocument.*;
 import static io.newstoon.storyboard.StoryboardException.Reason.*;
@@ -48,6 +49,20 @@ public final class StoryboardContract {
         return presets;
     }
 
+    public List<Style> styles() {
+        return presets.styles();
+    }
+
+    public List<CharacterPreset> characters() {
+        return presets.characters();
+    }
+
+    public Request variantRequest(Article article, Style style, List<CharacterPreset> characters) {
+        Request request = new Request(StoryboardPresets.source(article), style, characters);
+        requestJson(request);
+        return request;
+    }
+
     String systemPrompt() {
         return systemPrompt;
     }
@@ -60,7 +75,7 @@ public final class StoryboardContract {
         return json.writeValueAsString(input);
     }
 
-    StoryboardDocument parse(Request request, String response) {
+    public StoryboardDocument parse(Request request, String response) {
         if (response == null || response.isBlank()) {
             throw invalid();
         }

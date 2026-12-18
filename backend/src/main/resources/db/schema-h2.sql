@@ -103,6 +103,30 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'ACTIVE' N
     CHECK (status IN ('ACTIVE', 'SUSPENDED'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version BIGINT DEFAULT 0 NOT NULL CHECK (auth_version >= 0);
 
+-- 기본 newstoon_cut을 교체하지 않는다. 검증된 네 컷과 이미지 묶음을 한 행으로 확정한다.
+CREATE TABLE IF NOT EXISTS newstoon_variant (
+    generation_id VARCHAR(36) PRIMARY KEY,
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    source_revision VARCHAR(100),
+    prompt_version VARCHAR(64) NOT NULL,
+    style_key VARCHAR(32) NOT NULL,
+    cache_key CHAR(64) NOT NULL,
+    owner_id BIGINT REFERENCES users(user_id) ON DELETE CASCADE,
+    generation_source VARCHAR(16) NOT NULL CHECK (generation_source IN ('PREGENERATED', 'LOCAL')),
+    cuts_json CLOB NOT NULL CHECK (CHAR_LENGTH(TRIM(cuts_json)) > 0),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (toon_id, cache_key),
+    CHECK ((style_key = 'CUSTOM' AND owner_id IS NOT NULL AND generation_source = 'LOCAL')
+        OR (style_key <> 'CUSTOM' AND owner_id IS NULL))
+);
+
+CREATE TABLE IF NOT EXISTS variant_daily (
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    usage_day DATE NOT NULL,
+    used_count INTEGER NOT NULL CHECK (used_count BETWEEN 1 AND 3),
+    PRIMARY KEY (user_id, usage_day)
+);
+
 CREATE TABLE IF NOT EXISTS user_like (
     like_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,

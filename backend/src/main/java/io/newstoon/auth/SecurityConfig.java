@@ -18,7 +18,7 @@ import java.security.NoSuchAlgorithmException;
 class SecurityConfig {
     private static final String[] PUBLIC_READS = {
             "/api/toons", "/api/toons/", "/api/toons/{toonId}", "/api/toons/{toonId}/comments",
-            "/images/toons/*/*",
+            "/images/toons/*/*", "/api/styles", "/api/toons/{toonId}/variants", "/images/variants/*/*",
             "/api/notices", "/api/notices/", "/api/notices/{noticeId}"
     };
 
