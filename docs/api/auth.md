@@ -27,7 +27,7 @@ Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST 본문은 UT
 - 가입과 내 정보 조회는 예시의 `user` 객체만 반환한다. `userId`는 문자열이다.
 - 이메일은 앞뒤 공백을 제거하고 소문자로 저장한다. 전체 254자, @ 앞 64자 이내로 입력한다. 닉네임은 앞뒤 공백을 뺀 2~20자다.
 - 비밀번호는 앞뒤 공백을 제외하고 8자 이상이어야 한다. BCrypt에 넘기는 원본은 공백을 포함해 UTF-8 72바이트 이하여야 한다. 로그인도 가입과 같은 원본을 전송한다.
-- 공개 가입의 권한은 `USER`다. 요청에 `role`을 넣으면 거절한다. 별도 관리자 가입 경로나 공통 초기 비밀번호는 없다.
+- 공개 가입의 권한은 `USER`, 상태는 `ACTIVE`다. 요청에 `role`이나 `status`를 넣으면 거절한다. 별도 관리자 가입 경로나 공통 초기 비밀번호는 없다.
 
 ## 로컬에서 확인하기
 
@@ -62,8 +62,9 @@ Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
 | 401 | `INVALID_CREDENTIALS` | 로그인 입력을 다시 확인한다. 미가입과 암호 불일치는 같은 응답이다. |
 | 401 | `AUTH_REQUIRED` | 로그인 화면을 연다. |
 | 401 | `TOKEN_EXPIRED`, `INVALID_TOKEN` | 저장한 토큰을 지우고 다시 로그인한다. |
+| 403 | `ACCOUNT_SUSPENDED` | 로그인 시 비밀번호가 일치하지만 이용이 정지된 계정이다. 관리자 문의를 안내한다. |
 | 403 | `ACCESS_DENIED` | 현재 권한으로 이용할 수 없다고 안내한다. |
 
 [Spring Security 설정](../../backend/src/main/java/io/newstoon/auth/SecurityConfig.java)은 세션 쿠키를 사용하지 않는다. `/api/admin/**`와 `/api/batch/**`는 관리자에게만 허용한다. [배치 이력 조회](batch-executions.md)와 [수동 실행·재실행](batch-run.md)에는 관리자 토큰을 보낸다.
 
-[JWT 발급과 검증](../../backend/src/main/java/io/newstoon/auth/AccessTokens.java)은 단일 로컬 서버를 기준으로 한다. 시작할 때마다 서명 키를 새로 만들고 토큰은 30분 후 만료된다. 각 인증 요청에서 계정과 현재 권한을 다시 확인한다. 서버가 재시작됐거나 계정이 삭제됐거나 발급 당시 권한과 달라지면 기존 토큰을 거절한다. 별도 갱신 토큰이나 서버 측 로그아웃 목록은 없다.
+[JWT 발급과 검증](../../backend/src/main/java/io/newstoon/auth/AccessTokens.java)은 단일 로컬 서버를 기준으로 한다. 시작할 때마다 서명 키를 새로 만들고 토큰은 30분 후 만료된다. 각 인증 요청에서 계정의 이용 상태, 토큰 버전과 현재 권한을 다시 확인한다. [회원 이용 정지](admin-members.md) 시 다음 요청부터 기존 토큰은 401 `INVALID_TOKEN`으로 거절한다. 정지 해제 후에도 새로 로그인해야 한다. 서버가 재시작됐거나 계정이 삭제됐거나 발급 당시 권한과 달라지면 기존 토큰을 거절한다. 별도 갱신 토큰이나 서버 측 로그아웃 목록은 없다.

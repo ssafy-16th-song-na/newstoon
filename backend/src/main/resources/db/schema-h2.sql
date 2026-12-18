@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 기존 로컬 DB의 회원도 정상 상태로 시작한다. 정지 해제 후에도 이전 토큰은 다시 사용할 수 없다.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'ACTIVE' NOT NULL
+    CHECK (status IN ('ACTIVE', 'SUSPENDED'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version BIGINT DEFAULT 0 NOT NULL CHECK (auth_version >= 0);
+
 -- 기사 저장이 롤백되어도 외부 호출 기록은 보존한다. 생성 중에는 article_id가 없을 수 있다.
 CREATE TABLE IF NOT EXISTS ai_usage (
     attempt_id VARCHAR(36) PRIMARY KEY,

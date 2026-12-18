@@ -15,6 +15,7 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,6 +23,7 @@ import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -132,6 +134,47 @@ class DatabaseLifecycleTest {
             assertEquals("USER", reader.role());
             assertEquals("test-hash", reader.passwordHash());
             assertFalse(reader.toString().contains("test-hash"));
+        }
+    }
+
+    @Test
+    void existingMembersStartActiveAndKeepSuspensionAfterRestart(@TempDir Path dir) throws SQLException {
+        var path = dir.resolve("members");
+        try (var db = DriverManager.getConnection("jdbc:h2:file:" + path, "sa", "");
+             var statement = db.createStatement()) {
+            // #18 적용 전 회원 테이블이 이미 있는 로컬 DB를 재현한다.
+            statement.execute("""
+                    CREATE TABLE users (
+                        user_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                        email VARCHAR_IGNORECASE(254) NOT NULL UNIQUE,
+                        password_hash VARCHAR(255) NOT NULL,
+                        nickname VARCHAR(100) NOT NULL,
+                        role VARCHAR(16) NOT NULL DEFAULT 'USER',
+                        preferred_style_key VARCHAR(100),
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """);
+            statement.execute("INSERT INTO users(email, password_hash, nickname) VALUES ('old@example.org', 'hash', '기존 독자')");
+        }
+        String[] args = {"--spring.profiles.active=local", "--NEWSTOON_DB_PATH=" + path};
+        try (var first = start(args)) {
+            var users = first.getBean(UserMapper.class);
+            var account = users.findByEmail("old@example.org").orElseThrow();
+            assertEquals(UserMapper.Status.ACTIVE, account.status());
+            assertEquals(0, account.authVersion());
+            assertEquals(account.profile(), users.findActiveProfile(account.userId(), 0).orElseThrow());
+            var db = first.getBean(JdbcTemplate.class);
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> db.update("UPDATE users SET status = 'UNKNOWN'"));
+            assertEquals(1, db.update("UPDATE users SET status = 'SUSPENDED', auth_version = 1"));
+        }
+        try (var restarted = start(args)) {
+            var users = restarted.getBean(UserMapper.class);
+            var account = users.findByEmail("old@example.org").orElseThrow();
+            assertEquals("기존 독자", account.nickname());
+            assertEquals(UserMapper.Status.SUSPENDED, account.status());
+            assertEquals(1, account.authVersion());
+            assertTrue(users.findActiveProfile(account.userId(), 1).isEmpty());
         }
     }
 

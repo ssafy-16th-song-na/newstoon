@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
@@ -33,6 +34,9 @@ final class AuthController {
         String nickname = text(body, "nickname").strip();
         if (body.has("role")) {
             return invalid("role", "가입할 때 권한을 지정할 수 없습니다.");
+        }
+        if (body.has("status")) {
+            return invalid("status", "가입할 때 이용 상태를 지정할 수 없습니다.");
         }
         if (!validEmail(email)) {
             return invalid("email", "이메일 주소를 확인해 주세요.");
@@ -103,6 +107,12 @@ final class AuthController {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<AuthError> malformed() {
         return invalid(null, "JSON 요청 본문을 확인해 주세요.");
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    ResponseEntity<AuthError> suspended() {
+        return ResponseEntity.status(403).body(
+                new AuthError("ACCOUNT_SUSPENDED", "이용이 정지된 계정입니다. 관리자에게 문의해 주세요.", null));
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

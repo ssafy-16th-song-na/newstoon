@@ -52,10 +52,10 @@ final class AccessTokens {
         return decoder;
     }
 
-    String issue(Profile user, Instant issuedAt) {
+    String issue(Profile user, long authVersion, Instant issuedAt) {
         Instant start = issuedAt.truncatedTo(ChronoUnit.SECONDS);
         var claims = JwtClaimsSet.builder().issuer(ISSUER).audience(List.of(AUDIENCE))
-                .subject(user.userId()).claim("role", user.role())
+                .subject(user.userId()).claim("role", user.role()).claim("auth_version", authVersion)
                 .issuedAt(start).expiresAt(start.plus(LIFETIME)).build();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
@@ -68,8 +68,11 @@ final class AccessTokens {
         } catch (NumberFormatException ex) {
             throw new InvalidBearerTokenException("회원 ID를 확인할 수 없습니다.");
         }
-        // 승격 이전의 사용자 토큰에 관리자 권한을 부여하거나 강등된 권한을 계속 쓰지 않는다.
-        var profile = users.findProfile(id)
+        // 토큰 발급과 정지가 같은 초에 일어나도 상태 변경 이전의 토큰을 거절한다.
+        if (!(jwt.getClaim("auth_version") instanceof Long version)) {
+            throw new InvalidBearerTokenException("다시 로그인해 주세요.");
+        }
+        var profile = users.findActiveProfile(id, version)
                 .filter(user -> user.role().equals(jwt.getClaimAsString("role")))
                 .orElseThrow(() -> new InvalidBearerTokenException("다시 로그인해 주세요."));
         return new JwtAuthenticationToken(jwt, profile,

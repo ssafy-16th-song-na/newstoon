@@ -52,11 +52,13 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 토큰은 30분간 유효합니다. 로컬 서버를 다시 시작하면 새로 로그인하세요. 공개 피드·상세와 이미지는 비회원도 조회할 수 있습니다. Vue의 기존 Express 로그인 화면을 연결하는 작업은 #15에서 진행합니다.
 
+관리자는 [회원 관리 API](docs/api/admin-members.md)에서 닉네임과 이메일을 검색하고 권한·상태별로 회원을 조회할 수 있습니다. 일반 회원을 정지하면 다음 인증 요청부터 기존 토큰을 거절합니다. 정지 해제 후에는 새로 로그인해야 합니다.
+
 ### 로컬 DB와 테스트
 
 `backend/`에서 실행하면 기본 `local` 프로필이 `backend/data/newstoon.mv.db`를 만듭니다. 같은 작업 디렉터리에서 재시작하면 기존 데이터를 다시 엽니다. IntelliJ의 작업 디렉터리도 `backend/`로 맞추거나, 두 실행 환경의 `NEWSTOON_DB_PATH`에 같은 절대 경로를 지정하세요. 예를 들어 `C:/dev/newstoon/data/newstoon`처럼 파일 확장자를 생략합니다. 같은 파일은 한 프로세스에서만 여세요.
 
-- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블과 뉴스툰의 생성 출처·대본·배치 실행 ID 열을 추가합니다. Spring Batch의 실행 이력은 같은 DB의 `BATCH_*` 테이블에 따로 남습니다. 기존 행의 출처는 확인되지 않은 채로 유지합니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
+- [H2 초기화 SQL](backend/src/main/resources/db/schema-h2.sql)은 없는 테이블과 뉴스툰의 생성 출처·대본·배치 실행 ID 열, 회원의 이용 상태·토큰 버전 열을 추가합니다. Spring Batch의 실행 이력은 같은 DB의 `BATCH_*` 테이블에 따로 남습니다. 기존 행의 출처는 확인되지 않은 채로 유지합니다. 새 DB가 필요하면 다른 파일 경로로 실행하세요. 기존 테이블의 열을 바꿀 때는 별도 변경 SQL이 필요합니다.
 - [MyBatis 매퍼와 저장소](backend/src/main/java/io/newstoon/persistence/)에서 원문을 저장한 뒤 `NewsToonRepository.save`로 뉴스툰과 네 컷을 함께 저장합니다. 한 컷이라도 저장에 실패하면 뉴스툰과 컷을 모두 되돌리고, 먼저 저장해 둔 원문으로 재시도할 수 있습니다.
 - `backend/`에서 `.\mvnw.cmd verify`를 실행하면 테스트용 Spring 컨텍스트마다 독립된 H2 메모리 DB를 사용합니다. [데이터 복원](backend/src/test/java/io/newstoon/persistence/DatabaseLifecycleTest.java)과 [GMS 중단 복구](backend/src/test/java/io/newstoon/ai/GmsRunRecoveryTest.java) 테스트는 임시 디렉터리에서 파일 DB를 닫고 다시 엽니다.
 
