@@ -35,24 +35,24 @@ public final class FeedService {
         this.panels = panels;
     }
 
-    Page page(String category, int page, int size) {
+    Page page(String category, int page, int size, Long bookmarkedBy) {
         // 등록 후 파일이 빠진 작품을 전체 건수와 페이지 경계에서도 제외한다.
-        var visible = published(category, null).toList();
+        var visible = published(category, null, bookmarkedBy).toList();
         long offset = (long) page * size;
         var items = visible.stream().skip(offset).limit(size).map(rows -> response(rows, false)).toList();
         return new Page(items, page, size, visible.size(), offset + size < visible.size());
     }
 
     public boolean isPublished(long id) {
-        return published("ALL", id).findAny().isPresent();
+        return published("ALL", id, null).findAny().isPresent();
     }
 
     Optional<Toon> detail(long id) {
-        return published("ALL", id).findFirst().map(rows -> response(rows, true));
+        return published("ALL", id, null).findFirst().map(rows -> response(rows, true));
     }
 
-    private Stream<List<Row>> published(String category, Long id) {
-        var grouped = mapper.find(category, id).stream()
+    private Stream<List<Row>> published(String category, Long id, Long bookmarkedBy) {
+        var grouped = mapper.find(category, id, bookmarkedBy).stream()
                 .collect(Collectors.groupingBy(Row::toonId, LinkedHashMap::new, Collectors.toList()));
         return grouped.values().stream().filter(rows ->
                 panels.isComplete(rows.stream().map(Row::imageUrl).toList()));

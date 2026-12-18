@@ -54,6 +54,10 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 [관리자 회원 관리](http://127.0.0.1:3000/admin/members)에서 닉네임이나 이메일로 검색하고 권한과 이용 상태를 필터링합니다. 일반 회원을 정지하면 다음 인증 요청부터 기존 토큰을 거절합니다. 정지 해제 후에는 새로 로그인해야 합니다. [API와 화면 확인 절차](docs/api/admin-members.md)를 참고하세요.
 
+### 좋아요와 저장함
+
+로그인한 회원은 Spring Boot에서 `POST /api/toons/{toonId}/like`와 `POST /api/toons/{toonId}/bookmark`로 좋아요와 북마크를 각각 추가하거나 취소합니다. `GET /api/toons/{toonId}/reactions`는 내 상태와 전체 좋아요 수를, `GET /api/users/me/bookmarks`는 최근에 저장한 공개 기사부터 반환합니다. [응답 예시와 검증 절차](docs/api/reactions.md)를 참고하세요. 현재 Vue의 좋아요와 저장함은 브라우저 로컬 데이터를 사용합니다.
+
 ### 공지 관리와 홈 조회
 
 [공지 관리](http://127.0.0.1:3000/admin/notices)에서 새 공지를 작성하면 기본으로 임시저장됩니다. **게시**를 누르면 독자의 **오늘의 지면**과 공지 목록에 나타납니다. 홈과 릴스에는 공개된 고정 공지 중 가장 최근에 작성한 한 건을 배너로 표시합니다. 숨김 처리하면 [공개 목록과 상세](docs/api/notices.md)에서 제외됩니다.
