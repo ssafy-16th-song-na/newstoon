@@ -1,14 +1,12 @@
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, ref } from "vue";
+import ArticleChat from "./ArticleChat.vue";
 import {
   AlertCircle,
   ArrowUpRight,
   CheckCircle2,
   ExternalLink,
-  MessageSquare,
   RefreshCw,
-  RotateCcw,
-  Send,
   SlidersHorizontal,
   Trash2,
   X,
@@ -20,10 +18,8 @@ const props = defineProps({
   activeCuts: { type: Array, required: true },
   activeCutIndex: { type: Number, required: true },
   activeTab: { type: String, required: true },
-  chatMessages: { type: Array, required: true },
-  isChatLoading: { type: Boolean, required: true },
-  chatError: { type: String, default: null },
-  lastFailedChatMessage: { type: String, default: null },
+  chat: { type: Object, required: true },
+  feedStatus: { type: String, required: true },
   comments: { type: Array, required: true },
   activeStyleKey: { type: String, required: true },
   activeVariant: { type: Object, default: undefined },
@@ -38,8 +34,7 @@ const props = defineProps({
 const emit = defineEmits([
   "selectCut",
   "changeTab",
-  "sendChat",
-  "resetChat",
+  "refreshFeed",
   "addComment",
   "deleteComment",
   "retryRemix",
@@ -48,26 +43,8 @@ const emit = defineEmits([
   "closeMobileSheet",
 ]);
 
-const chatInput = ref("");
 const commentInput = ref("");
 const customPrompt = ref("");
-const chatEndRef = ref(null);
-
-watch(
-  () => [props.chatMessages.length, props.isChatLoading, props.activeTab],
-  async () => {
-    if (props.activeTab === "chat") {
-      await nextTick();
-      chatEndRef.value?.scrollIntoView({ behavior: "smooth" });
-    }
-  }
-);
-
-function handleChatSubmit() {
-  if (!chatInput.value.trim() || props.isChatLoading) return;
-  emit("sendChat", chatInput.value.trim());
-  chatInput.value = "";
-}
 
 function handleCommentSubmit() {
   if (!commentInput.value.trim()) return;
@@ -199,119 +176,16 @@ const tabs = computed(() => [
           </div>
         </section>
 
-        <!-- Context Q&A Thread -->
-        <section class="space-y-3 flex flex-col">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <MessageSquare :stroke-width="1.75" class="w-4 h-4 text-[#171717] dark:text-[#EDEDEA]" />
-              <h2 class="text-[13.5px] font-bold text-[#171717] dark:text-[#EDEDEA]">
-                기사 내용 바로 묻기
-              </h2>
-            </div>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84] hover:bg-[#F2F0E9] dark:hover:bg-[#262522] hover:text-[#171717] dark:hover:text-[#EDEDEA] transition-colors"
-              title="대화 초기화"
-              @click="emit('resetChat')"
-            >
-              <RotateCcw :stroke-width="1.75" class="w-3.5 h-3.5" />
-              <span>초기화</span>
+        <ArticleChat v-if="feedStatus === 'ready'" :chat="chat" :source-url="toon.sourceUrl" />
+        <section v-else class="space-y-2 text-[13px] leading-relaxed">
+          <p role="status" v-if="feedStatus === 'loading'">공개 기사를 불러오고 있습니다.</p>
+          <template v-else>
+            <p role="status">{{ feedStatus === "error" ? "공개 기사를 불러오지 못했습니다." : "공개된 기사가 없습니다." }}
+              지금 보는 예시에서는 질문을 보낼 수 없습니다.</p>
+            <button type="button" class="font-bold underline underline-offset-4" @click="emit('refreshFeed')">
+              공개 기사 다시 불러오기
             </button>
-          </div>
-
-          <div
-            class="rounded-lg border border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#161513] overflow-hidden flex flex-col"
-          >
-            <div class="p-3.5 space-y-3 max-h-[300px] overflow-y-auto scrollbar-thin">
-              <div v-for="msg in chatMessages" :key="msg.id" class="flex items-start gap-2.5">
-                <span
-                  :class="[
-                    'w-5 h-5 rounded text-[11px] font-mono-num font-bold flex items-center justify-center shrink-0 mt-0.5',
-                    msg.role === 'user'
-                      ? 'bg-[#171717] text-[#F6F5F0] dark:bg-[#EDEDEA] dark:text-[#141413]'
-                      : 'bg-[#D9381E] text-white',
-                  ]"
-                >
-                  {{ msg.role === "user" ? "Q" : "A" }}
-                </span>
-                <div
-                  :class="[
-                    'flex-1 rounded-md px-3 py-2 text-[13px] leading-relaxed whitespace-pre-line',
-                    msg.role === 'user'
-                      ? 'bg-[#FFFFFF] dark:bg-[#22211E] border border-[#E5E2D9] dark:border-[#302F2B] text-[#171717] dark:text-[#EDEDEA]'
-                      : 'bg-[#F2F0E9] dark:bg-[#262522] text-[#222220] dark:text-[#E2E0D8]',
-                  ]"
-                >
-                  {{ msg.text }}
-                </div>
-              </div>
-
-              <!-- Skeleton Loading State -->
-              <div v-if="isChatLoading" class="flex items-start gap-2.5 animate-pulse">
-                <span class="w-5 h-5 rounded bg-[#D9381E]/40 shrink-0 mt-0.5" />
-                <div class="flex-1 rounded-md bg-[#EFECE4] dark:bg-[#262522] p-3 space-y-2">
-                  <div class="h-3 w-4/5 rounded bg-[#DDD9CE] dark:bg-[#35342F]" />
-                  <div class="h-3 w-3/5 rounded bg-[#DDD9CE] dark:bg-[#35342F]" />
-                </div>
-              </div>
-
-              <!-- Actionable Error Recovery State -->
-              <div
-                v-if="chatError"
-                class="rounded-md border border-[#D9381E]/40 bg-[#D9381E]/5 p-3 space-y-2"
-              >
-                <div class="flex items-start gap-2 text-[12px] text-[#B82D16] dark:text-[#F07A65]">
-                  <AlertCircle :stroke-width="1.75" class="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{{ chatError }}</span>
-                </div>
-                <button
-                  v-if="lastFailedChatMessage"
-                  type="button"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-[11.5px] font-semibold"
-                  @click="emit('sendChat', lastFailedChatMessage)"
-                >
-                  <RefreshCw :stroke-width="1.75" class="w-3 h-3" />
-                  <span>같은 질문 다시 시도</span>
-                </button>
-              </div>
-              <div ref="chatEndRef" />
-            </div>
-
-            <!-- Suggested Follow-up Questions -->
-            <div class="px-3.5 pb-2.5 flex flex-wrap gap-1.5">
-              <button
-                v-for="q in toon.quickQuestions"
-                :key="q"
-                type="button"
-                :disabled="isChatLoading"
-                class="px-2.5 py-1 rounded-md text-[11.5px] font-medium bg-[#FFFFFF] dark:bg-[#201F1C] text-[#464540] dark:text-[#C5C3BB] border border-[#DDD9CE] dark:border-[#32312C] hover:border-[#171717] dark:hover:border-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA] transition-colors disabled:opacity-50"
-                @click="emit('sendChat', q)"
-              >
-                {{ q }}
-              </button>
-            </div>
-
-            <!-- Question Composer -->
-            <form
-              class="p-2.5 border-t border-[#E5E2D9] dark:border-[#2A2926] bg-[#FFFFFF] dark:bg-[#1A1917] flex items-center gap-2"
-              @submit.prevent="handleChatSubmit"
-            >
-              <input
-                v-model="chatInput"
-                type="text"
-                placeholder="기사 속 조건이나 용어를 물어보세요..."
-                class="flex-1 bg-[#F6F5F0] dark:bg-[#242320] text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] text-[13px] px-3 py-2 rounded-md border border-transparent focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
-              />
-              <button
-                type="submit"
-                :disabled="!chatInput.trim() || isChatLoading"
-                class="w-9 h-9 rounded-md bg-[#171717] dark:bg-[#EDEDEA] hover:bg-[#D9381E] dark:hover:bg-[#D9381E] dark:hover:text-white disabled:bg-[#DDD9CE] dark:disabled:bg-[#2E2D29] text-[#F6F5F0] dark:text-[#141413] flex items-center justify-center transition-colors shrink-0"
-                aria-label="질문 보내기"
-              >
-                <Send :stroke-width="1.75" class="w-4 h-4" />
-              </button>
-            </form>
-          </div>
+          </template>
         </section>
       </template>
 
@@ -322,8 +196,10 @@ const tabs = computed(() => [
             <span class="font-bold text-[#D9381E]">{{ toon.categoryLabel }}</span>
             <span aria-hidden="true">·</span>
             <span class="font-mono-num">{{ toon.publishedAt }}</span>
-            <span aria-hidden="true">·</span>
-            <span class="font-mono-num">조회 {{ toon.viewsCount.toLocaleString() }}</span>
+            <template v-if="toon.viewsCount != null">
+              <span aria-hidden="true">·</span>
+              <span class="font-mono-num">조회 {{ toon.viewsCount.toLocaleString() }}</span>
+            </template>
           </div>
           <h2 class="font-editorial text-[17px] font-bold leading-snug text-[#171717] dark:text-[#EDEDEA]">
             {{ toon.title }}
