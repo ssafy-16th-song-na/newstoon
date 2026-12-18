@@ -10,10 +10,8 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_TOONS,
 } from "./data/mockToons.js";
-import {
-  INITIAL_NOTICES,
-  PUBLISHER_STATS,
-} from "./data/adminData.js";
+import { PUBLISHER_STATS } from "./data/adminData.js";
+import { useHomeNotices } from "./notices.js";
 import NewsToonLogo from "./components/NewsToonLogo.vue";
 import SidebarNav from "./components/SidebarNav.vue";
 import MobileBottomNav from "./components/MobileBottomNav.vue";
@@ -35,7 +33,6 @@ const STORAGE_KEYS = {
   comments: "newstoon_comments_v1",
   settings: "newstoon_settings_v1",
   variants: "newstoon_variants_v1",
-  notices: "newstoon_notices_v1",
 };
 
 function readStorage(key, fallback) {
@@ -94,9 +91,7 @@ const bookmarkedIds = ref(readStorage(STORAGE_KEYS.bookmarks, ["toon-youth-housi
 const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const commentsByToon = ref(readStorage(STORAGE_KEYS.comments, INITIAL_COMMENTS));
 const notifications = ref([...INITIAL_NOTIFICATIONS]);
-const notices = ref(readStorage(STORAGE_KEYS.notices, INITIAL_NOTICES));
 const selectedNoticeIdForUser = ref(null);
-const dismissedNoticeBannerId = ref(null);
 
 // Unified Auth Modal State (Role toggle: "reader" | "admin")
 const authModalOpen = ref(false);
@@ -173,13 +168,6 @@ watch(
   variantCache,
   (val) => {
     window.localStorage.setItem(STORAGE_KEYS.variants, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
-  notices,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.notices, JSON.stringify(val));
   },
   { deep: true }
 );
@@ -779,99 +767,25 @@ function handleResetFilters() {
   searchQuery.value = "";
 }
 
-function formatTodayDotDate() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}.${m}.${d}`;
-}
-
-// Notice Handlers (User + Admin synchronized)
 function handleOpenUserNotices(noticeId = null) {
   selectedNoticeIdForUser.value = noticeId;
   activeSection.value = "notices";
   mobileSheetOpen.value = false;
 }
 
-function handleViewNotice(noticeId) {
-  notices.value = notices.value.map((n) =>
-    n.id === noticeId ? { ...n, views: n.views + 1 } : n
-  );
-}
+const {
+  preview: noticePreview, count: publishedNoticesCount, dismissed: dismissedBanner,
+  change: noticeChange, refresh: refreshNotices,
+} = useHomeNotices();
 
-function handleCreateNotice(payload) {
-  const newNotice = {
-    id: `notice-${Date.now()}`,
-    ...payload,
-    createdAt: formatTodayDotDate(),
-    views: 0,
-  };
-  notices.value = [newNotice, ...notices.value];
-  if (newNotice.isPinned && newNotice.status === "PUBLISHED") {
-    dismissedNoticeBannerId.value = null;
-  }
-  showToast(
-    newNotice.status === "PUBLISHED"
-      ? "공지사항을 등록하고 사용자 화면에 게시했습니다."
-      : "공지사항을 임시저장했습니다."
-  );
-}
-
-function handleUpdateNotice(id, payload) {
-  notices.value = notices.value.map((n) =>
-    n.id === id ? { ...n, ...payload } : n
-  );
-  showToast("공지사항을 수정했습니다.");
-}
-
-function handleDeleteNotice(id) {
-  notices.value = notices.value.filter((n) => n.id !== id);
-  if (selectedNoticeIdForUser.value === id) {
-    selectedNoticeIdForUser.value = null;
-  }
-  showToast("공지사항을 삭제했습니다.");
-}
-
-function handleTogglePinNotice(id) {
-  let pinnedNow = false;
-  notices.value = notices.value.map((n) => {
-    if (n.id !== id) return n;
-    pinnedNow = !n.isPinned;
-    return { ...n, isPinned: pinnedNow };
-  });
-  if (pinnedNow) {
-    dismissedNoticeBannerId.value = null;
-  }
-  showToast(pinnedNow ? "상단 고정 공지로 설정했습니다." : "상단 고정을 해제했습니다.");
-}
-
-function handleTogglePublishNotice(id) {
-  let publishedNow = false;
-  notices.value = notices.value.map((n) => {
-    if (n.id !== id) return n;
-    publishedNow = n.status !== "PUBLISHED";
-    return { ...n, status: publishedNow ? "PUBLISHED" : "DRAFT" };
-  });
-  showToast(
-    publishedNow
-      ? "공지를 사용자 화면에 게시했습니다."
-      : "공지를 임시저장(숨김) 상태로 변경했습니다."
-  );
-}
+watch(activeSection, section => {
+  if (section !== "notices") selectedNoticeIdForUser.value = null;
+  if (section === "home" || section === "reels") refreshNotices();
+});
 
 const unreadNotifications = computed(
   () => notifications.value.filter((n) => !n.read).length
 );
-const publishedNoticesCount = computed(
-  () => notices.value.filter((n) => n.status === "PUBLISHED").length
-);
-const topPinnedNotice = computed(() => {
-  const pinned = notices.value
-    .filter((n) => n.status === "PUBLISHED" && n.isPinned)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return pinned[0] || null;
-});
 const activeComments = computed(
   () => commentsByToon.value[activeToon.value.id] || []
 );
@@ -1123,26 +1037,26 @@ const showRightPanelOnDesktop = computed(
       <div
         v-if="
           (activeSection === 'reels' || activeSection === 'home') &&
-          topPinnedNotice &&
-          dismissedNoticeBannerId !== topPinnedNotice.id
+          noticePreview.banner
         "
         class="px-4 lg:px-6 py-2 border-b border-[#E2DFD6] dark:border-[#2A2926] bg-[#FFFFFF] dark:bg-[#1C1B19] flex items-center justify-between gap-3 shrink-0"
       >
         <button
           type="button"
           class="flex items-center gap-2 min-w-0 text-left group"
-          @click="handleOpenUserNotices(topPinnedNotice.id)"
+          @click="handleOpenUserNotices(noticePreview.banner.id)"
         >
           <Megaphone :stroke-width="1.75" class="w-3.5 h-3.5 text-[#D9381E] shrink-0" />
           <span class="text-[11.5px] font-bold text-[#D9381E] shrink-0">공지</span>
           <span
             class="text-[12.5px] text-[#2E2D2A] dark:text-[#D7D5CE] group-hover:text-[#D9381E] transition-colors truncate"
           >
-            {{ topPinnedNotice.title }}
+            {{ noticePreview.banner.title }}
           </span>
         </button>
         <div class="flex items-center gap-2 shrink-0">
           <button
+            v-if="activeSection !== 'home' || !noticePreview.items.length"
             type="button"
             class="text-[11.5px] font-semibold text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA] whitespace-nowrap"
             @click="handleOpenUserNotices(null)"
@@ -1153,7 +1067,7 @@ const showRightPanelOnDesktop = computed(
             type="button"
             class="text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA] p-0.5"
             aria-label="공지 배너 닫기"
-            @click="dismissedNoticeBannerId = topPinnedNotice.id"
+            @click="dismissedBanner = noticePreview.key"
           >
             <X :stroke-width="1.75" class="w-3.5 h-3.5" />
           </button>
@@ -1298,6 +1212,8 @@ const showRightPanelOnDesktop = computed(
         <!-- BROADSHEET HOME VIEW -->
         <HomeFeedView
           v-else-if="activeSection === 'home'"
+          :notices="noticePreview.items"
+          @open-notice="handleOpenUserNotices"
           :toons="filteredToons"
           :liked-ids="likedIds"
           :bookmarked-ids="bookmarkedIds"
@@ -1347,16 +1263,15 @@ const showRightPanelOnDesktop = computed(
         <!-- USER-FACING NOTICES VIEW -->
         <NoticesView
           v-else-if="activeSection === 'notices'"
-          :notices="notices"
           :initial-notice-id="selectedNoticeIdForUser"
-          @view-notice="handleViewNotice"
+          :change="noticeChange"
+          @refresh-home="refreshNotices"
           @clear-initial-notice="selectedNoticeIdForUser = null"
         />
 
         <!-- ADMIN CONSOLE VIEW (AUTHENTICATED ADMIN ONLY) -->
         <AdminDashboardView
           v-else-if="activeSection === 'admin' && isAdminAuthenticated"
-          :notices="notices"
           :route="route"
           :publisher-stats="PUBLISHER_STATS"
           :toons-count="INITIAL_TOONS.length"
@@ -1365,11 +1280,6 @@ const showRightPanelOnDesktop = computed(
           @navigate="navigateAdmin"
           @unauthorized="requireAdmin"
           @failed-count="failedBatchesCount = $event"
-          @create-notice="handleCreateNotice"
-          @update-notice="handleUpdateNotice"
-          @delete-notice="handleDeleteNotice"
-          @toggle-pin-notice="handleTogglePinNotice"
-          @toggle-publish-notice="handleTogglePublishNotice"
           @open-user-notices="handleOpenUserNotices(null)"
           @admin-logout="handleAdminLogout"
         />

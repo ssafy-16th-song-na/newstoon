@@ -61,4 +61,5 @@ frontend_build:
     - pnpm test:feed
     - pnpm test:batch
     - pnpm test:members
+    - pnpm test:notices
     - pnpm build
