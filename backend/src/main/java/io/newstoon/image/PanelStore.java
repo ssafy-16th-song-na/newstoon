@@ -159,6 +159,10 @@ public final class PanelStore {
                 return false;
             }
         }
+        return hasCompleteSet(id);
+    }
+
+    public boolean hasCompleteSet(String id) {
         try {
             read(id, NAMES.getFirst());
             return true;
@@ -179,7 +183,7 @@ public final class PanelStore {
         }
     }
 
-    byte[] read(String id, String name) throws IOException {
+    public byte[] read(String id, String name) throws IOException {
         if (!id.matches("[A-Za-z0-9_-]+") || !NAMES.contains(name)) {
             throw new IOException();
         }
