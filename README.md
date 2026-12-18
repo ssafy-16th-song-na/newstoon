@@ -78,6 +78,8 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 [기사별 근거 검색](docs/api/rag/README.md#기사별-근거-검색)은 공개 피드와 같은 기준으로 뉴스툰을 확인하고, 그 기사에 연결된 문단과 출처를 함께 반환합니다. `backend/`에서 `.\mvnw.cmd "-Dtest=ArticleRetrievalTest" test`로 기사 전환이나 출처 갱신 후 다른 자료가 섞이지 않는지 확인합니다.
 
+[기사별 질문 API](docs/api/rag/chat.md)는 비회원과 회원 모두 `POST /api/toons/{toonId}/chat`으로 사용할 수 있습니다. `{"question":"키오스크"}`처럼 질문만 보내면 공개된 현재 기사에 연결한 자료를 발췌하고 인용 링크를 반환합니다. 근거가 부족하면 인용 목록을 비웁니다. 개발·시연 모두 외부 AI 호출 없이 동작합니다. 기존 Express 질문 화면의 전환은 #28에서 진행합니다.
+
 ### 생성 전 기사 판정
 
 수집한 `Article`을 [ArticleEligibility](backend/src/main/java/io/newstoon/collection/ArticleEligibility.java)의 `evaluate(article)`에 넘깁니다. 대본과 이미지를 생성하기 전에 [판정 결과](backend/src/main/java/io/newstoon/collection/ArticleDecision.java)를 확인하세요.
@@ -168,7 +170,7 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 | 용도 | 현재 적용 범위 | 전용 설정과 기본값 |
 | --- | --- | --- |
 | `STORYBOARD` | 한국어 4컷 대본, JSON 객체 응답 | 입력 16,384, 출력 2,048토큰 |
-| `CHAT` | 문답 설정과 대화 이력 검사. RAG 연동은 #27 | 입력 16,384, 출력 2,048토큰 |
+| `CHAT` | 외부 모델용 설정과 대화 이력 검사. 기사별 로컬 문답은 사용하지 않음 | 입력 16,384, 출력 2,048토큰 |
 | `IMAGE` | 본편 4컷 생성 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
 | `EMBEDDING` | 외부 모델의 문단별 입력 검사 전용. [로컬 문단 색인](docs/api/rag/storage.md)은 이 설정을 사용하지 않음 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
 

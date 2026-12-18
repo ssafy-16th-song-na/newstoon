@@ -24,12 +24,18 @@ public class ArticleRetrieval {
         this.index = index;
     }
 
+    static final class InvalidQuestion extends IllegalArgumentException {
+        InvalidQuestion() {
+            super("질문을 1~300자로 입력하세요.");
+        }
+    }
+
     /** 비공개·미등록은 Optional.empty(), 공개됐지만 관련 문단이 없으면 빈 목록이다. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Optional<List<Hit>> search(long toonId, String question) {
-        if (question == null || question.isBlank()
+        if (question == null || question.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))
                 || question.codePointCount(0, question.length()) > MAX_QUESTION_LENGTH) {
-            throw new IllegalArgumentException("질문을 1~300자로 입력하세요.");
+            throw new InvalidQuestion();
         }
         if (!feed.isPublished(toonId)) return Optional.empty();
 
