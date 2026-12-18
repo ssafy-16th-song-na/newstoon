@@ -76,6 +76,8 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 [자료 등록과 갱신 안내](docs/api/rag/storage.md)에 따라 기사 등록 후 같은 로컬 DB에서 `java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-evidence=../docs/api/rag/evidence.json`을 실행합니다. 공급원·수집 키와 수정 차수가 일치해야 합니다. 등록 시 문단도 함께 색인합니다. #24에서 등록한 자료는 최신 자료 파일을 한 번 더 등록하면 문서 버전을 유지한 채 색인을 만들 수 있습니다. `backend/`에서 `.\mvnw.cmd "-Dtest=LocalEmbeddingTest,EvidenceStoreTest" test`로 중복 등록, 문단 교체, 검색을 확인합니다.
 
+[기사별 근거 검색](docs/api/rag/README.md#기사별-근거-검색)은 공개 피드와 같은 기준으로 뉴스툰을 확인하고, 그 기사에 연결된 문단과 출처를 함께 반환합니다. `backend/`에서 `.\mvnw.cmd "-Dtest=ArticleRetrievalTest" test`로 기사 전환이나 출처 갱신 후 다른 자료가 섞이지 않는지 확인합니다.
+
 ### 생성 전 기사 판정
 
 수집한 `Article`을 [ArticleEligibility](backend/src/main/java/io/newstoon/collection/ArticleEligibility.java)의 `evaluate(article)`에 넘깁니다. 대본과 이미지를 생성하기 전에 [판정 결과](backend/src/main/java/io/newstoon/collection/ArticleDecision.java)를 확인하세요.

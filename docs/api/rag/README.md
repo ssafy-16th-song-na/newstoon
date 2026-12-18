@@ -59,4 +59,25 @@
 .\mvnw.cmd -B -ntp "-Dtest=RagEvidenceTest,FeedContractTest" test
 ```
 
-[검증 코드](../../../backend/src/test/java/io/newstoon/RagEvidenceTest.java)는 피드 출처·수집 키, 문서와 문단의 고유성, 질문 길이, 기사별 인용 범위와 교차 질문 쌍을 확인한다. 원문 대조와 기대 답변의 의미 평가는 위 표를 기준으로 사람이 확인한다. [기사별 자료 등록과 문단 색인](storage.md)은 #24와 #25에서 지원한다. 로컬 색인은 질문과 기대 답변을 읽지 않는다. 기사별 검색 결과에 출처를 연결하고 실제 문답에 쓰는 작업은 #26과 #27에서 진행한다.
+[검증 코드](../../../backend/src/test/java/io/newstoon/RagEvidenceTest.java)는 피드 출처·수집 키, 문서와 문단의 고유성, 질문 길이, 기사별 인용 범위와 교차 질문 쌍을 확인한다. 원문 대조와 기대 답변의 의미 평가는 위 표를 기준으로 사람이 확인한다. [기사별 자료 등록과 문단 색인](storage.md)은 #24와 #25에서 지원한다. 로컬 색인은 질문과 기대 답변을 읽지 않는다. 답변 생성과 HTTP 응답은 #27에서 다룬다.
+
+## 기사별 근거 검색
+
+[ArticleRetrieval.search(toonId, question)](../../../backend/src/main/java/io/newstoon/rag/ArticleRetrieval.java)는 현재 보고 있는 뉴스툰의 실제 DB 번호와 질문만 받는다. 예를 들어 “EU가 안내한 디지털제품여권은 어디에 있는 코드를 스캔해서 여나요? QR 코드도 쓸 수 있나요?”를 정책 기사에서 검색하면 `eu-dpp-scan` 문단과 유럽연합 집행위원회 FAQ 링크가 나온다. 같은 질문을 나빌 라자브 기사에서 검색하면 후보가 없다.
+
+| 입력과 상태 | 내부 반환값 |
+| --- | --- |
+| 질문이 누락됐거나 공백뿐이거나 원래 입력이 300자를 초과함 | `IllegalArgumentException`. 유니코드 코드 포인트로 센다. |
+| 미등록 또는 [공개 피드 기준](../README.md)을 충족하지 못한 뉴스툰 | `Optional.empty()` |
+| 공개됐지만 자료가 없거나 관련 문단이 없음 | `Optional.of(List.of())` |
+| 공개된 뉴스툰에 관련 문단이 있음 | 유사도순으로 최대 3개를 담은 목록을 `Optional`로 반환한다. |
+
+- [공개 여부 확인](../../../backend/src/main/java/io/newstoon/feed/FeedService.java)과 검색을 같은 읽기 트랜잭션에서 처리한다. [조회 쿼리](../../../backend/src/main/java/io/newstoon/rag/PassageMapper.java)는 기사와 자료를 먼저 한정한다. 같은 문단 ID가 다른 기사에 있어도 그 자료에서 출처를 가져오지 않는다.
+- 각 결과는 문서 ID와 버전, 문단 ID, 조각 번호, 인용 위치, 본문, 유사도와 `source`를 담는다. `source`에는 자료 키, 원문·추가 자료 구분, 제목, 제공처, 링크, 갱신일이 들어간다.
+- 시연용 기본값은 최고 점수의 70% 이상이면서 코사인 유사도 0.10 이상이다. 앞뒤 공백을 제외하고 두 글자 이하인 검색어는 긴 문단에서 점수가 낮아질 수 있어 절대 하한을 적용하지 않는다. 유사도가 0인 문단은 항상 제외한다. 이 점수로 답변의 정확성이나 근거 충족 여부를 판단할 수는 없다.
+
+`backend/`에서 아래 [통합 테스트](../../../backend/src/test/java/io/newstoon/seed/ArticleRetrievalTest.java)를 실행한다. 임시 H2와 합성 뉴스툰을 사용한다. 질문 6개의 문단과 출처, 교차 질문 2개의 빈 결과를 대조한다. 별도 사례에서는 두 기사에 동일한 자료 키와 문단 ID를 부여하고 문구가 더 비슷한 다른 기사로 넘어가지 않는지 확인한다.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=ArticleRetrievalTest" test
+```
