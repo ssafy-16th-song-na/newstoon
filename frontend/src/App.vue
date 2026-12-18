@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { useReelNavigation } from "./reelNavigation.js";
 import { createVariants } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
@@ -125,9 +126,8 @@ watch(
 
 // Active Toon & Playback State
 const activeToonId = ref(INITIAL_TOONS[0].id);
-const activeCutIndex = ref(1);
-const viewMode = ref(settings.value.defaultViewMode);
-const isPlaying = ref(true);
+const { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate } =
+  useReelNavigation(settings.value.defaultViewMode);
 
 // Right Panel & Mobile Sheet
 const rightTab = ref("chat");
@@ -254,6 +254,8 @@ const activeToon = computed(
   () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0])
 );
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
+// Search and category changes can replace the visible article without a stepper click.
+watch(currentArticleId, () => { activeCutIndex.value = 0; });
 const chat = useReaderChat(() => currentArticleId.value);
 function loadCurrentComments() {
   if (!demo && ["reels", "chat"].includes(activeSection.value)) {
@@ -304,36 +306,9 @@ function handleNextToon() {
 
 // Desktop keyboard navigation
 function onKeyDown(e) {
-  if (activeSection.value !== "reels") return;
-  const target = e.target;
-  if (
-    target &&
-    (target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      (target.tagName === "BUTTON" && e.key === " ") ||
-      target.isContentEditable)
-  ) {
-    return;
-  }
-  if (e.key === "ArrowDown") {
-    e.preventDefault();
-    handleNextToon();
-  } else if (e.key === "ArrowUp") {
-    e.preventDefault();
-    handlePrevToon();
-  } else if (e.key === "ArrowRight") {
-    e.preventDefault();
-    activeCutIndex.value = (activeCutIndex.value + 1) % activeCuts.value.length;
-  } else if (e.key === "ArrowLeft") {
-    e.preventDefault();
-    activeCutIndex.value =
-      activeCutIndex.value > 0
-        ? activeCutIndex.value - 1
-        : activeCuts.value.length - 1;
-  } else if (e.key === " ") {
-    e.preventDefault();
-    isPlaying.value = !isPlaying.value;
-  }
+  if (publishedId || !["reels", "chat"].includes(activeSection.value) ||
+      authModalOpen.value || mobileSheetOpen.value || !currentArticleId.value) return;
+  navigate(e, handlePrevToon, handleNextToon);
 }
 
 onMounted(() => {
@@ -498,7 +473,7 @@ function handleOpenPanelTab(tab) {
 function handleUpdateSettings(partial) {
   settings.value = { ...settings.value, ...partial };
   if (partial.defaultViewMode) {
-    viewMode.value = partial.defaultViewMode;
+    changeViewMode(partial.defaultViewMode);
   }
 }
 
@@ -877,10 +852,10 @@ const showRightPanelOnDesktop = computed(
             :user-vote="pollVotes[activeToon.id] || null"
             :style-preset="activeStylePreset"
             :custom-style-label="activeVariant?.styleLabel"
-            @select-cut="(idx) => (activeCutIndex = idx)"
+            @select-cut="selectCut"
             @prev-toon="handlePrevToon"
             @next-toon="handleNextToon"
-            @change-view-mode="(mode) => (viewMode = mode)"
+            @change-view-mode="changeViewMode"
             @toggle-play="isPlaying = !isPlaying"
             @toggle-like="handleToggleLike(activeToon.id)"
             @toggle-bookmark="handleToggleBookmark(activeToon.id)"
@@ -909,10 +884,10 @@ const showRightPanelOnDesktop = computed(
               :user-vote="pollVotes[activeToon.id] || null"
               :style-preset="activeStylePreset"
               :custom-style-label="activeVariant?.styleLabel"
-              @select-cut="(idx) => (activeCutIndex = idx)"
+              @select-cut="selectCut"
               @prev-toon="handlePrevToon"
               @next-toon="handleNextToon"
-              @change-view-mode="(mode) => (viewMode = mode)"
+              @change-view-mode="changeViewMode"
               @toggle-play="isPlaying = !isPlaying"
               @toggle-like="handleToggleLike(activeToon.id)"
               @toggle-bookmark="handleToggleBookmark(activeToon.id)"
@@ -930,7 +905,7 @@ const showRightPanelOnDesktop = computed(
               :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
               :comments="comments"
               :variants="variants" :preferred-style="settings.preferredStyle"
-              @select-cut="(idx) => (activeCutIndex = idx)"
+              @select-cut="selectCut"
               @change-tab="(tab) => (rightTab = tab)"
             />
           </div>
@@ -1036,7 +1011,7 @@ const showRightPanelOnDesktop = computed(
         :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
         :comments="comments"
         :variants="variants" :preferred-style="settings.preferredStyle"
-        @select-cut="(idx) => (activeCutIndex = idx)"
+        @select-cut="selectCut"
         @change-tab="(tab) => (rightTab = tab)"
       />
     </aside>
@@ -1064,7 +1039,7 @@ const showRightPanelOnDesktop = computed(
           is-mobile-sheet
           @select-cut="
             (idx) => {
-              activeCutIndex = idx;
+              selectCut(idx);
               mobileSheetOpen = false;
             }
           "

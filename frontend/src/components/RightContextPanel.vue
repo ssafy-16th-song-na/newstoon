@@ -99,7 +99,7 @@ const tabs = computed(() => [
 
     <!-- Tab Content Body -->
     <div
-      :key="['comments', 'custom'].includes(activeTab) ? activeTab + toon.id : 'context'"
+      :key="['comments', 'custom', 'detail'].includes(activeTab) ? activeTab + toon.id : 'context'"
       class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 space-y-5"
     >
       <!-- TAB 1: 기사 요약 & 문맥 질문 -->
@@ -186,10 +186,13 @@ const tabs = computed(() => [
         >
           <div class="space-y-0.5 min-w-0">
             <p class="text-[13px] font-bold text-[#171717] dark:text-[#EDEDEA] truncate">
-              {{ toon.sourceName }}
+              {{ toon.sourceAuthor ? toon.sourceAuthor + ' · ' : '' }}{{ toon.sourceName }}
             </p>
             <p class="text-[11.5px] text-[#1F6E43] dark:text-[#5AB37D] font-medium">
-              {{ toon.licenseType }} · 원문 출처 확인
+              <a v-if="toon.licenseUrl" :href="toon.licenseUrl" target="_blank" rel="noopener noreferrer"
+                class="underline underline-offset-2">{{ toon.licenseType }}</a>
+              <span v-else>{{ toon.licenseType }}</span>
+              · {{ toon.adaptation || '원문 출처 확인' }}
             </p>
           </div>
           <a
@@ -213,6 +216,7 @@ const tabs = computed(() => [
               v-for="(cut, idx) in activeCuts"
               :key="cut.cutOrder"
               type="button"
+              :aria-current="idx === activeCutIndex ? 'step' : undefined"
               :class="[
                 'w-full text-left py-3 px-2 transition-colors',
                 idx === activeCutIndex
@@ -233,9 +237,10 @@ const tabs = computed(() => [
                 </span>
               </div>
               <p class="text-[13px] text-[#171717] dark:text-[#EDEDEA] leading-snug">
-                <strong class="font-semibold">{{ cut.speakerName }}:</strong>
-                {{ " " + cut.primaryDialogue }}
+                <strong v-if="cut.speakerName" class="font-semibold">{{ cut.speakerName }}</strong>
+                {{ cut.primaryDialogue }}
               </p>
+              <p v-if="cut.note" class="mt-1 text-xs text-[#65635c] dark:text-stone-400">{{ cut.note }}</p>
               <p
                 v-if="cut.secondaryDialogue"
                 class="text-[12.5px] text-[#575650] dark:text-[#A4A29A] mt-0.5 leading-snug"

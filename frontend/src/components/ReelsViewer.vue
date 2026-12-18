@@ -119,12 +119,13 @@ function cutFill(idx) {
       <!-- Top Progress Strip & Editorial Kicker -->
       <header class="px-4 pt-3 pb-2.5 border-b border-[#E8E5DC] dark:border-[#2A2926] shrink-0 space-y-2.5">
         <!-- 4-cut progress indicator -->
-        <div class="grid grid-cols-4 gap-1.5" role="tablist" aria-label="4컷 진행 상태">
+        <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="4컷 진행 상태">
           <button
             v-for="(c, idx) in cuts"
             :key="c.cutOrder"
             type="button"
             :aria-label="`${c.cutOrder}컷으로 이동`"
+            :aria-current="idx === activeCutIndex ? 'step' : undefined"
             class="h-1 rounded bg-[#E6E3DA] dark:bg-[#2F2E2A] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D9381E]"
             @click="emit('selectCut', idx)"
           >
@@ -165,6 +166,7 @@ function cutFill(idx) {
                   ? 'bg-[#FFFFFF] dark:bg-[#171614] text-[#171717] dark:text-[#EDEDEA] shadow-xs'
                   : 'text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
               ]"
+              :aria-pressed="viewMode === 'reels'"
               @click="emit('changeViewMode', 'reels')"
             >
               <SquarePlay :stroke-width="1.75" class="w-3.5 h-3.5" />
@@ -178,6 +180,7 @@ function cutFill(idx) {
                   ? 'bg-[#FFFFFF] dark:bg-[#171614] text-[#171717] dark:text-[#EDEDEA] shadow-xs'
                   : 'text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
               ]"
+              :aria-pressed="viewMode === 'grid'"
               @click="emit('changeViewMode', 'grid')"
             >
               <Grid2x2 :stroke-width="1.75" class="w-3.5 h-3.5" />
@@ -193,7 +196,6 @@ function cutFill(idx) {
           :cuts="cuts"
           :active-cut-index="activeCutIndex"
           :view-mode="viewMode"
-          :is-playing="isPlaying"
           :style-preset="stylePreset"
           :custom-style-label="customStyleLabel"
           @select-cut="(idx) => emit('selectCut', idx)"
@@ -289,7 +291,7 @@ function cutFill(idx) {
             <Share2 :stroke-width="1.75" class="w-4 h-4" />
           </button>
 
-          <button
+          <button v-if="viewMode === 'reels'"
             type="button"
             class="w-9 h-9 rounded-md flex items-center justify-center text-[#575650] dark:text-[#A4A29A] hover:bg-[#EFECE4] dark:hover:bg-[#252420] transition-colors"
             :aria-label="isPlaying ? '자동 전환 멈춤' : '자동 전환 재생'"

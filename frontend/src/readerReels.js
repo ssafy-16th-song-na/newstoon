@@ -12,22 +12,44 @@ export function toBookmarkCard({ id, title, thumbnailUrl, category, source }) {
   };
 }
 
+const beats = ["SETUP", "DEVELOPMENT", "TURN", "RESOLUTION"];
+
+// Both readers use the story panels only. Keep the original detail response intact.
+export function toReelCuts({ cuts, thumbnailUrl }) {
+  const folder = /^\/images\/toons\/[a-zA-Z0-9_-]+\//.exec(thumbnailUrl)?.[0];
+  if (!folder || thumbnailUrl !== folder + "01.jpg" || !Array.isArray(cuts) || cuts.length !== 4) {
+    throw new Error("네 컷과 대표 이미지를 확인해 주세요.");
+  }
+  const ordered = [...cuts].sort((a, b) => a.cutOrder - b.cutOrder);
+  return ordered.map((cut, i) => {
+    if (cut.cutOrder !== i + 1 || cut.beat !== beats[i] ||
+        cut.imageUrl !== folder + "0" + (i + 1) + ".jpg" ||
+        ![cut.altText, cut.captionText].every(t => typeof t === "string" && t.trim())) {
+      throw new Error("컷 순서와 이미지, 대사를 확인해 주세요.");
+    }
+    return {
+      ...cut, sceneBanner: cut.altText, primaryDialogue: cut.captionText,
+      speakerName: cut.speakerName ?? "",
+    };
+  });
+}
+
 export async function loadReel(id, request = fetch, signal = AbortSignal.timeout(15000)) {
   if (!publicId(id)) throw new Error();
   const response = await request("/api/toons/" + id, { signal });
   if (!response.ok) throw new Error();
-  const { id: detailId, title, summary, category, source, cuts } = await response.json();
-  if (detailId !== id || !Array.isArray(cuts) || cuts.length !== 4 ||
-      !/^https?:\/\//i.test(source.url)) throw new Error();
+  const detail = await response.json();
+  const { title, summary, category, source } = detail;
+  if (detail.id !== id || !/^https?:\/\//i.test(source?.url)) throw new Error();
   return {
     id, title, subtitle: summary, category, categoryLabel: categories[category] ?? category,
     sourceName: source.publisher, sourceUrl: source.url, sourceLang: source.language,
     licenseType: source.license.code, publishedAt: source.publishedDate,
+    sourceAuthor: source.author, adaptation: source.adaptation,
+    licenseUrl: /^https?:\/\//i.test(source.license.url) ? source.license.url : null,
     fullArticleContext: source.title, aiSummaryTitle: "기사 요약", aiSummaryPoints: [summary],
     likesCount: null, commentsCount: 0, hashtags: [],
-    cuts: cuts.map(cut => ({
-      ...cut, sceneBanner: cut.altText, primaryDialogue: cut.captionText, speakerName: cut.speakerName ?? "",
-    })),
+    cuts: toReelCuts(detail),
   };
 }
 
