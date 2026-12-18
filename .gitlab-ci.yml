@@ -65,4 +65,5 @@ frontend_build:
     - pnpm test:chat
     - pnpm test:reactions
     - pnpm test:comments
+    - pnpm test:variants
     - pnpm build

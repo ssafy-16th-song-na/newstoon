@@ -2,7 +2,7 @@
 
 **Vue 3.5 + Vite 8 + JavaScript + Node.js 24 + pnpm 11** 프론트엔드를 로컬에서 실행하고, 별도 백엔드 REST API 서버와 연동하는 방법을 안내합니다.
 
-> 공개 피드와 기사 질문은 `.env`나 외부 AI 키 없이 동작합니다. 기존 화풍 변경은 별도 기능입니다.
+> 공개 피드, 기사 질문과 사전 제작 화풍 조회는 `.env`나 외부 AI 키 없이 동작합니다.
 
 ---
 
@@ -68,9 +68,11 @@ pnpm dev
 | 관리자 인증 | `POST` | `/api/admin/auth/logout` | 관리자 로그아웃 |
 | 공개 피드 | `GET` | `/api/toons`, `/api/toons/{toonId}` | 목록 및 공개본 |
 | 기사 질문 | `POST` | `/api/toons/{toonId}/chat` | 질문 하나에 대한 발췌와 출처 |
-| AI 기능 | `POST` | `/api/remix` | 4컷 만화 화풍 변경(리믹스) |
+| 화풍 | `GET` | `/api/styles`, `/api/toons/{toonId}/variants` | [등장인물과 준비된 프리셋 조회](../docs/api/variants.md#화면-확인) |
+| 화풍 | `POST` | `/api/toons/{toonId}/variants` | 독자 로그인 후 저장본 조회 또는 로컬 생성 |
+| 화풍 | `GET` | `/images/variants/{variantId}/01.jpg`~`04.jpg` | 직접 입력 이미지는 작성자만 조회 |
 
-> 실제 공개본이 없거나 연결에 실패하면 화면에서 기존 예시 기사로 전환합니다. 이때와 `pnpm dev:feed`를 사용할 때는 예시 기사에 질문을 보낼 수 없습니다.
+> 실제 공개본이 없거나 연결에 실패하면 화면에서 기존 예시 기사로 전환합니다. 이때와 `pnpm dev:feed`를 사용할 때는 예시 기사에 질문이나 화풍 요청을 보낼 수 없습니다.
 
 ---
 
