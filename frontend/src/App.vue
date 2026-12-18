@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
-import { loadReels } from "./readerReels.js";
+import { loadReels, loadReel } from "./readerReels.js";
+import { createReactions } from "./reactions.js";
 import { useReaderChat } from "./readerChat.js";
 import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
 import {
@@ -29,8 +30,6 @@ import UnifiedAuthModal from "./components/UnifiedAuthModal.vue";
 
 const STORAGE_KEYS = {
   theme: "newstoon_editorial_theme_v2",
-  likes: "newstoon_likes_v1",
-  bookmarks: "newstoon_bookmarks_v1",
   votes: "newstoon_votes_v1",
   comments: "newstoon_comments_v1",
   settings: "newstoon_settings_v1",
@@ -88,8 +87,6 @@ watch(mobileSearchOpen, async (open) => {
 
 // Persisted Reader State
 const settings = ref(readStorage(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
-const likedIds = ref(readStorage(STORAGE_KEYS.likes, []));
-const bookmarkedIds = ref(readStorage(STORAGE_KEYS.bookmarks, ["toon-youth-housing"]));
 const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const commentsByToon = ref(readStorage(STORAGE_KEYS.comments, INITIAL_COMMENTS));
 const notifications = ref([...INITIAL_NOTIFICATIONS]);
@@ -139,20 +136,6 @@ watch(
   { deep: true }
 );
 watch(
-  likedIds,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.likes, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
-  bookmarkedIds,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
   pollVotes,
   (val) => {
     window.localStorage.setItem(STORAGE_KEYS.votes, JSON.stringify(val));
@@ -192,12 +175,59 @@ const lastFailedRemixArgs = ref(null);
 
 const readerToons = ref(INITIAL_TOONS);
 const feedStatus = ref("idle");
+const demo = import.meta.env.NEWSTOON_DEMO === true;
+const reactions = createReactions({
+  login: requestReaderLogin, notify: showToast,
+  expired() {
+    userToken.value = null;
+    currentUser.value = null;
+    if (activeSection.value !== "admin") {
+      showToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+      openAuthModal("reader");
+    }
+  },
+});
+const { state: reaction } = reactions;
+const bookmarkedToons = computed(() => reaction.status === "error" ? [] : reaction.saved);
+let openVersion = 0;
+
+function requestReaderLogin() {
+  if (demo) return showToast("좋아요와 저장은 일반 실행에서 이용할 수 있습니다.");
+  showToast("로그인하면 좋아요와 저장을 이용할 수 있습니다.");
+  openAuthModal("reader");
+}
+
+watch(userToken, token => {
+  openVersion++;
+  reactions.reset(demo ? null : token);
+  reactions.bookmarks();
+}, { flush: "sync" });
+
+watch(activeToonId, id => {
+  if (userToken.value && activeSection.value === "reels") reactions.sync(id);
+});
+
+watch([userToken, readerToons, activeSection], () => {
+  if (userToken.value && ["home", "reels", "chat", "profile"].includes(activeSection.value)) {
+    for (const toon of readerToons.value) reactions.sync(toon.id);
+  }
+});
+
+function withReactions(toon) {
+  const data = reaction.byId[toon.id];
+  return {
+    ...toon, likesCount: data?.likesCount ?? toon.likesCount,
+    liked: data?.liked ?? false, bookmarked: data?.bookmarked ?? false,
+    busy: Boolean(reaction.pending[toon.id]), unavailable: Boolean(reaction.unavailable[toon.id]),
+  };
+}
 
 async function refreshFeed() {
   if (feedStatus.value === "loading") return;
   feedStatus.value = "loading";
   try {
     const reels = await loadReels();
+    if (feedStatus.value !== "loading") return;
     if (!reels.length) {
       feedStatus.value = "empty";
       return;
@@ -208,7 +238,7 @@ async function refreshFeed() {
     activeCutIndex.value = 0;
     feedStatus.value = "ready";
   } catch {
-    feedStatus.value = "error";
+    if (feedStatus.value === "loading") feedStatus.value = "error";
   }
 }
 
@@ -245,7 +275,7 @@ const filteredToons = computed(() => {
           c.primaryDialogue.toLowerCase().includes(q)
       )
     );
-  });
+  }).map(withReactions);
 });
 
 const activeToonIndex = computed(() => {
@@ -254,7 +284,7 @@ const activeToonIndex = computed(() => {
 });
 
 const activeToon = computed(
-  () => filteredToons.value[activeToonIndex.value] || readerToons.value[0]
+  () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0])
 );
 const chat = useReaderChat(() => filteredToons.value[activeToonIndex.value]?.id);
 
@@ -350,6 +380,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  openVersion++;
+  reactions.reset(null);
   window.removeEventListener("keydown", onKeyDown);
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer);
@@ -376,21 +408,11 @@ function handleTouchEnd(e) {
 
 // Actions
 function handleToggleLike(toonId) {
-  if (likedIds.value.includes(toonId)) {
-    likedIds.value = likedIds.value.filter((id) => id !== toonId);
-  } else {
-    likedIds.value = [...likedIds.value, toonId];
-  }
+  reactions.sync(toonId, "like");
 }
 
 function handleToggleBookmark(toonId) {
-  const exists = bookmarkedIds.value.includes(toonId);
-  showToast(exists ? "저장함에서 뺐습니다." : "저장함에 보관했습니다.");
-  if (exists) {
-    bookmarkedIds.value = bookmarkedIds.value.filter((id) => id !== toonId);
-  } else {
-    bookmarkedIds.value = [...bookmarkedIds.value, toonId];
-  }
+  reactions.sync(toonId, "bookmark");
 }
 
 function handleVote(choice) {
@@ -405,7 +427,7 @@ function handleVote(choice) {
 function handleAddComment(content) {
   const newComment = {
     id: `c-${Date.now()}`,
-    author: settings.value.nickname || "독자",
+    author: currentUser.value?.nickname || settings.value.nickname || "독자",
     content,
     createdAt: "방금 전",
     isMine: true,
@@ -581,10 +603,10 @@ function handleUserAuthenticated({ token, user, isNewAccount }) {
   userToken.value = token;
   currentUser.value = user;
   closeAuth();
-  if (user?.nickname) {
+  if (demo && user?.nickname) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
-  activeSection.value = "profile";
+  if (demo) activeSection.value = "profile";
   mobileSheetOpen.value = false;
   showToast(
     isNewAccount
@@ -597,7 +619,7 @@ async function handleUserLogout() {
   const token = userToken.value;
   userToken.value = null;
   currentUser.value = null;
-  if (token) {
+  if (demo && token) {
     fetch("/api/user/auth/logout", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
@@ -636,10 +658,23 @@ function handleSelectSection(section) {
   mobileSheetOpen.value = false;
 }
 
-function handleOpenToonInReels(toonId, openChat = false) {
-  if (!readerToons.value.some(toon => toon.id === toonId)) {
-    showToast("현재 목록에서 기사를 찾을 수 없습니다.");
-    return;
+async function handleOpenToonInReels(toonId, openChat = false) {
+  const version = ++openVersion;
+  if (activeSection.value === "bookmarks" || !readerToons.value.some(toon => toon.id === toonId)) {
+    try {
+      const reel = await loadReel(toonId);
+      if (version !== openVersion) return;
+      const current = feedStatus.value === "ready" ? readerToons.value : [];
+      readerToons.value = current.some(toon => toon.id === toonId)
+        ? current.map(toon => toon.id === toonId ? reel : toon)
+        : [...current, reel];
+      feedStatus.value = "ready";
+    } catch {
+      if (version !== openVersion) return;
+      showToast("기사를 열 수 없습니다. 저장함을 다시 확인해 주세요.");
+      reactions.bookmarks();
+      return;
+    }
   }
   selectedCategory.value = "ALL";
   searchQuery.value = "";
@@ -709,6 +744,8 @@ const {
 } = useHomeNotices();
 
 watch(activeSection, section => {
+  openVersion++;
+  if (section === "bookmarks" || section === "profile") reactions.bookmarks();
   if (section !== "admin" && feedStatus.value === "idle" && !publishedId) refreshFeed();
   if (section !== "notices") selectedNoticeIdForUser.value = null;
   if (section === "home" || section === "reels") refreshNotices();
@@ -720,11 +757,8 @@ const unreadNotifications = computed(
 const activeComments = computed(
   () => commentsByToon.value[activeToon.value.id] || []
 );
-const bookmarkedToons = computed(() =>
-  readerToons.value.filter((t) => bookmarkedIds.value.includes(t.id))
-);
 const likedToons = computed(() =>
-  readerToons.value.filter((t) => likedIds.value.includes(t.id))
+  readerToons.value.filter((t) => reaction.byId[t.id]?.liked)
 );
 const myComments = computed(() => {
   const list = [];
@@ -1047,8 +1081,8 @@ const showRightPanelOnDesktop = computed(
             :is-playing="isPlaying"
             :is-remixing="isRemixing"
             :auto-play-seconds="settings.autoPlaySeconds"
-            :is-liked="likedIds.includes(activeToon.id)"
-            :is-bookmarked="bookmarkedIds.includes(activeToon.id)"
+            :is-liked="activeToon.liked"
+            :is-bookmarked="activeToon.bookmarked"
             :comments-count="activeCommentsCount"
             :user-vote="pollVotes[activeToon.id] || null"
             :style-preset="activeStylePreset"
@@ -1079,8 +1113,8 @@ const showRightPanelOnDesktop = computed(
               :is-playing="isPlaying"
               :is-remixing="isRemixing"
               :auto-play-seconds="settings.autoPlaySeconds"
-              :is-liked="likedIds.includes(activeToon.id)"
-              :is-bookmarked="bookmarkedIds.includes(activeToon.id)"
+              :is-liked="activeToon.liked"
+              :is-bookmarked="activeToon.bookmarked"
               :comments-count="activeCommentsCount"
               :user-vote="pollVotes[activeToon.id] || null"
               :style-preset="activeStylePreset"
@@ -1130,8 +1164,7 @@ const showRightPanelOnDesktop = computed(
           :show-example-keywords="feedStatus !== 'ready'"
           @open-notice="handleOpenUserNotices"
           :toons="filteredToons"
-          :liked-ids="likedIds"
-          :bookmarked-ids="bookmarkedIds"
+          @toggle-like="handleToggleLike"
           @open-toon-in-reels="handleOpenToonInReels"
           @toggle-bookmark="handleToggleBookmark"
           @reset-filters="handleResetFilters"
@@ -1142,8 +1175,13 @@ const showRightPanelOnDesktop = computed(
         <BookmarksView
           v-else-if="activeSection === 'bookmarks'"
           :bookmarked-toons="bookmarkedToons"
+          :status="reaction.status"
+          :pending="reaction.pending"
+          :demo="demo"
+          @login="requestReaderLogin"
+          @retry="reactions.bookmarks"
           @open-toon-in-reels="(id) => handleOpenToonInReels(id, false)"
-          @remove-bookmark="handleToggleBookmark"
+          @remove-bookmark="(id) => reactions.sync(id, 'remove')"
           @explore-reels="activeSection = 'reels'"
         />
 
@@ -1159,10 +1197,12 @@ const showRightPanelOnDesktop = computed(
         <ProfileSettingsView
           v-else-if="activeSection === 'profile'"
           :user="currentUser"
-          :user-token="userToken"
+          :user-token="demo ? userToken : null"
           :settings="settings"
           :liked-toons="likedToons"
           :bookmarked-toons="bookmarkedToons"
+          :bookmark-status="reaction.status"
+          @retry-bookmarks="reactions.bookmarks"
           :my-comments="myComments"
           :is-dark="isDark"
           @update-settings="handleUpdateSettings"

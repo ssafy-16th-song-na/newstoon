@@ -63,4 +63,5 @@ frontend_build:
     - pnpm test:members
     - pnpm test:notices
     - pnpm test:chat
+    - pnpm test:reactions
     - pnpm build

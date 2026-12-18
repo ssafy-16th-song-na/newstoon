@@ -53,19 +53,15 @@ pnpm dev
 
 ## 4. 프론트엔드 연동 REST API 목록
 
-현재 프론트엔드에서 `fetch("/api/...")`로 호출하는 엔드포인트입니다. 백엔드 REST API 구현 시 경로와 응답 형식을 맞추거나 프론트엔드 호출부를 변경해 연동하세요.
+기본 실행에서 독자는 Spring Boot에 가입하고 로그인합니다. 로그인 상태는 탭 메모리에만 남습니다. `pnpm dev:feed`는 기존 Express 예시 계정으로 프로필 편집·비밀번호 변경·탈퇴를 시험하는 모드입니다. 실제 좋아요와 저장함은 `pnpm dev`에서 [화면 확인 절차](../docs/api/reactions.md#화면-확인)를 따르세요.
 
 | 구분 | Method | Endpoint | 용도 |
 | :--- | :--- | :--- | :--- |
-| 독자 인증 | `POST` | `/api/user/auth/register` | 독자 회원가입 |
-| 독자 인증 | `POST` | `/api/user/auth/login` | 독자 로그인 (Bearer 토큰 발급) |
-| 독자 인증 | `POST` | `/api/user/auth/logout` | 독자 로그아웃 |
-| 마이페이지 | `PATCH` | `/api/user/profile` | 개인정보 및 읽기 환경 수정 |
-| 마이페이지 | `PUT` | `/api/user/password` | 비밀번호 변경 |
-| 마이페이지 | `DELETE` | `/api/user/account` | 회원 탈퇴 |
-| 관리자 인증 | `GET` | `/api/admin/auth/status` | 관리자 초기 설정 여부 확인 |
-| 관리자 인증 | `POST` | `/api/admin/auth/setup` | 최초 관리자 계정 설정 |
-| 관리자 인증 | `POST` | `/api/admin/auth/login` | 관리자 로그인 (Bearer 토큰 발급) |
+| 독자 인증 | `POST` | `/api/auth/signup`, `/api/auth/login` | 회원가입 후 로그인 |
+| 기사 반응 | `GET` | `/api/toons/{toonId}/reactions` | 내 반응과 좋아요 수 |
+| 기사 반응 | `POST` | `/api/toons/{toonId}/like`, `/api/toons/{toonId}/bookmark` | 좋아요 또는 저장 전환 |
+| 저장함 | `GET` | `/api/users/me/bookmarks` | 최근 저장한 공개 기사부터 조회 |
+| 관리자 인증 | `POST` | `/api/admin/auth/login` | 관리자 세션 발급 |
 | 관리자 인증 | `GET` | `/api/admin/verify` | 관리자 세션 검증 |
 | 관리자 인증 | `POST` | `/api/admin/auth/logout` | 관리자 로그아웃 |
 | 공개 피드 | `GET` | `/api/toons`, `/api/toons/{toonId}` | 목록 및 공개본 |

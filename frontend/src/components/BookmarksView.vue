@@ -1,9 +1,12 @@
 <script setup>
 defineProps({
   bookmarkedToons: { type: Array, required: true },
+  status: { type: String, required: true },
+  pending: { type: Object, required: true },
+  demo: Boolean,
 });
 
-const emit = defineEmits(["openToonInReels", "removeBookmark", "exploreReels"]);
+const emit = defineEmits(["openToonInReels", "removeBookmark", "exploreReels", "login", "retry"]);
 </script>
 
 <template>
@@ -19,13 +22,27 @@ const emit = defineEmits(["openToonInReels", "removeBookmark", "exploreReels"]);
           나중에 다시 확인하려고 스크랩한 4컷 기사 목록입니다.
         </p>
       </div>
-      <span class="font-mono-num text-xs font-bold text-[#575650] dark:text-[#A4A29A]">
+      <span v-if="status === 'ready'" class="font-mono-num text-xs font-bold text-[#575650] dark:text-[#A4A29A]">
         {{ bookmarkedToons.length }}편
       </span>
     </div>
 
+    <div v-if="status === 'idle'" class="py-12 text-center space-y-3">
+      <p v-if="demo">저장함은 일반 실행에서 이용할 수 있습니다.</p>
+      <template v-else>
+        <p>로그인하면 저장한 기사를 여기에서 다시 볼 수 있습니다.</p>
+        <button type="button" class="rounded-md px-4 py-2 bg-[#171717] text-white text-sm" @click="emit('login')">
+          로그인 · 회원가입
+        </button>
+      </template>
+    </div>
+    <p v-else-if="status === 'loading'" role="status" class="py-12 text-center">저장한 기사를 불러오는 중입니다.</p>
+    <div v-else-if="status === 'error'" role="alert" class="py-12 text-center space-y-3">
+      <p>저장함을 불러오지 못했습니다.</p>
+      <button type="button" class="underline" @click="emit('retry')">다시 시도</button>
+    </div>
     <div
-      v-if="bookmarkedToons.length === 0"
+      v-else-if="bookmarkedToons.length === 0"
       class="rounded-lg border border-dashed border-[#D5D2C8] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1C1B19] p-12 text-center space-y-3"
     >
       <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
@@ -54,7 +71,8 @@ const emit = defineEmits(["openToonInReels", "removeBookmark", "exploreReels"]);
           @click="emit('openToonInReels', toon.id)"
         >
           <img
-            :src="toon.cuts[0].imageUrl"
+            :src="toon.thumbnailUrl"
+            loading="lazy"
             :alt="toon.title"
             referrerpolicy="no-referrer"
             class="w-full h-full object-cover"
@@ -86,7 +104,8 @@ const emit = defineEmits(["openToonInReels", "removeBookmark", "exploreReels"]);
             </button>
             <button
               type="button"
-              class="text-[#7A7870] hover:text-[#D9381E]"
+              :disabled="pending[toon.id]"
+              class="text-[#7A7870] hover:text-[#D9381E] disabled:opacity-50"
               @click="emit('removeBookmark', toon.id)"
             >
               저장 해제

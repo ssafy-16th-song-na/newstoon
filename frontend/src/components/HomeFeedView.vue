@@ -1,25 +1,18 @@
 <script setup>
 import { computed } from "vue";
-import {
-  ArrowUpRight,
-  Bookmark,
-  Globe,
-  Heart,
-  MessageSquare,
-  Play,
-} from "lucide-vue-next";
+import { ArrowUpRight, Globe, Play } from "lucide-vue-next";
+import FeedReactions from "./FeedReactions.vue";
 
 const props = defineProps({
   notices: { type: Array, default: () => [] },
   toons: { type: Array, required: true },
   showExampleKeywords: Boolean,
-  likedIds: { type: Array, required: true },
-  bookmarkedIds: { type: Array, required: true },
 });
 
 const emit = defineEmits([
   "openNotice",
   "openToonInReels",
+  "toggleLike",
   "toggleBookmark",
   "resetFilters",
   "quickSearch",
@@ -166,7 +159,7 @@ const domesticList = computed(() =>
             </li>
           </ul>
         </div>
-
+        <FeedReactions :toon="featured" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
         <div class="flex items-center gap-2 pt-2">
           <button
             type="button"
@@ -233,35 +226,7 @@ const domesticList = computed(() =>
                 {{ toon.subtitle }}
               </p>
 
-              <div class="flex items-center gap-4 pt-1 text-[11.5px] text-[#7A7870] dark:text-[#8E8C84]">
-                <span class="font-mono-num inline-flex items-center gap-1">
-                  <Heart
-                    :stroke-width="1.75"
-                    :class="['w-3.5 h-3.5', likedIds.includes(toon.id) ? 'text-[#D9381E] fill-current' : '']"
-                  />
-                  {{ (toon.likesCount + (likedIds.includes(toon.id) ? 1 : 0)).toLocaleString() }}
-                </span>
-                <span class="font-mono-num inline-flex items-center gap-1">
-                  <MessageSquare :stroke-width="1.75" class="w-3.5 h-3.5" />
-                  {{ toon.commentsCount }}
-                </span>
-                <button
-                  type="button"
-                  :class="[
-                    'inline-flex items-center gap-1 font-medium transition-colors',
-                    bookmarkedIds.includes(toon.id)
-                      ? 'text-[#171717] dark:text-[#EDEDEA] font-bold'
-                      : 'hover:text-[#171717] dark:hover:text-[#EDEDEA]',
-                  ]"
-                  @click="emit('toggleBookmark', toon.id)"
-                >
-                  <Bookmark
-                    :stroke-width="1.75"
-                    :class="['w-3.5 h-3.5', bookmarkedIds.includes(toon.id) ? 'fill-current' : '']"
-                  />
-                  <span>{{ bookmarkedIds.includes(toon.id) ? "저장됨" : "저장" }}</span>
-                </button>
-              </div>
+              <FeedReactions :toon="toon" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
             </div>
 
             <button
@@ -320,6 +285,7 @@ const domesticList = computed(() =>
             <p class="text-[12.5px] text-[#575650] dark:text-[#A4A29A] leading-relaxed">
               {{ globalToon.subtitle }}
             </p>
+            <FeedReactions :toon="globalToon" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
             <button
               type="button"
               class="inline-flex items-center gap-1 text-xs font-bold text-[#D9381E] pt-1 hover:underline"

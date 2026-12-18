@@ -51,7 +51,7 @@ Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
 
 ## 프론트엔드 연동과 만료 처리
 
-1. [관리자 콘솔](admin-console.md)은 Express에서 Spring Boot 로그인 API를 호출하고 관리자 권한을 확인한다. 독자 화면은 기존 Express 세션을 사용하며 #15에서 Spring Boot 인증을 연결한다.
+1. [관리자 콘솔](admin-console.md)은 Express에서 Spring Boot 로그인 API를 호출하고 관리자 권한을 확인한다. 일반 실행에서 Vue 독자 화면은 같은 출처의 Express를 통해 Spring Boot에 가입·로그인한다. 독자 토큰은 탭 메모리에만 유지하며 로그아웃·만료 시 반응과 저장함을 함께 비운다. 기존 Express 가입 계정은 예시 모드에서만 사용하며 자동 이전하지 않는다.
 2. 보호 요청에만 `Authorization: Bearer <accessToken>`을 보낸다. 가입·로그인, 공개 피드·상세와 본편 이미지, [공개 공지](notices.md)는 토큰 없이 요청한다. 관리자 로그아웃 시 Express에서 토큰을 제거하고 브라우저 세션 쿠키를 지운다.
 3. 인증 오류가 발생하면 `code`를 기준으로 처리한다. 예를 들어 중복 가입은 `{"code":"DUPLICATE_EMAIL","message":"이미 가입된 이메일입니다.","field":"email"}`로 반환된다. 특정 입력 항목과 무관한 경우 `field`는 null이다.
 

@@ -100,7 +100,6 @@ const countB = computed(
 const totalVotes = computed(() => Math.max(1, countA.value + countB.value));
 const pctA = computed(() => Math.round((countA.value / totalVotes.value) * 100));
 const pctB = computed(() => 100 - pctA.value);
-const displayedLikes = computed(() => props.toon.likesCount + (props.isLiked ? 1 : 0));
 
 function cutFill(idx) {
   if (idx < props.activeCutIndex) return 100;
@@ -216,10 +215,12 @@ function cutFill(idx) {
                 : 'text-[#464540] dark:text-[#B5B3AB] hover:bg-[#EFECE4] dark:hover:bg-[#252420]',
             ]"
             aria-label="좋아요"
+            :aria-pressed="isLiked"
+            :disabled="toon.busy"
             @click="emit('toggleLike')"
           >
             <Heart :stroke-width="1.75" :class="['w-4 h-4', isLiked ? 'fill-current' : '']" />
-            <span class="font-mono-num">{{ formatCompactCount(displayedLikes) }}</span>
+            <span class="font-mono-num">{{ toon.unavailable ? '다시 확인' : toon.likesCount == null ? '좋아요' : formatCompactCount(toon.likesCount) }}</span>
           </button>
 
           <button
@@ -241,13 +242,15 @@ function cutFill(idx) {
                 : 'text-[#464540] dark:text-[#B5B3AB] hover:bg-[#EFECE4] dark:hover:bg-[#252420]',
             ]"
             aria-label="저장함에 보관"
+            :aria-pressed="isBookmarked"
+            :disabled="toon.busy"
             @click="emit('toggleBookmark')"
           >
             <Bookmark
               :stroke-width="1.75"
               :class="['w-4 h-4', isBookmarked ? 'fill-current' : '']"
             />
-            <span class="hidden sm:inline">{{ isBookmarked ? "저장됨" : "저장" }}</span>
+            <span class="hidden sm:inline">{{ toon.unavailable ? '다시 확인' : isBookmarked ? "저장됨" : "저장" }}</span>
           </button>
         </div>
 

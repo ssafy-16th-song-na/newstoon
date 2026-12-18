@@ -118,6 +118,35 @@ export function adminProxy(request = fetch) {
   router.patch(noticeFlag, forward);
   router.delete(noticeItem, forward);
 
+  // Reader requests use only the caller's Bearer token, never the admin session.
+  router.post(["/api/auth/signup", "/api/auth/login"], handle(async (req, res) => {
+    const { email, password, nickname } = req.body ?? {};
+    const body = req.path === "/api/auth/signup" ? { email, password, nickname } : { email, password };
+    const response = await upstream(req.path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (req.path === "/api/auth/login" && response.ok && data.user?.role !== "USER") {
+      return res.status(403).json({ code: "READER_REQUIRED", message: "관리자 계정은 관리자 로그인을 이용해 주세요." });
+    }
+    res.status(response.status).json(data);
+  }));
+
+  const reader = handle(async (req, res) => {
+    const authorization = req.get("Authorization");
+    if (!/^Bearer [\w.-]+$/.test(authorization ?? "")) {
+      return res.status(401).json({ code: "AUTH_REQUIRED" });
+    }
+    const response = await upstream(req.originalUrl, {
+      method: req.method, headers: { Authorization: authorization },
+    });
+    if (req.method === "HEAD") return res.status(response.status).end();
+    res.status(response.status).json(await response.json());
+  });
+  router.get(/^\/api\/toons\/[1-9]\d{0,18}\/reactions$/, reader);
+  router.post(/^\/api\/toons\/[1-9]\d{0,18}\/(?:like|bookmark)$/, reader);
+  router.get("/api/users/me/bookmarks", reader);
+
   // Public detail GET counts a view. Preserve HEAD for visibility checks.
   router.get(publicNotices, handle(async (req, res) => {
     const response = await upstream(req.originalUrl, { method: req.method });
