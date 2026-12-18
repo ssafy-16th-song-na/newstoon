@@ -1,0 +1,116 @@
+import { randomBytes } from "node:crypto";
+import { Router } from "express";
+
+const boot = "http://127.0.0.1:8080";
+const cookie = "nt_admin";
+const cookieOptions = { path: "/api", httpOnly: true, sameSite: "strict" };
+
+// Only these routes may carry a server-held Spring access token.
+const adminGet = /^\/api\/(?:admin\/(?:verify|batch\/executions(?:\/[1-9]\d{0,18})?)|batch\/options)$/;
+const adminPost = /^\/api\/batch\/(?:run|executions\/[1-9]\d{0,18}\/retry)$/;
+const detail = /^\/api\/toons\/[1-9]\d{0,18}$/;
+const panel = /^\/images\/toons\/[a-zA-Z0-9_-]+\/0[1-4]\.jpg$/;
+
+export function adminProxy(request = fetch) {
+  const router = Router();
+  const sessions = new Map();
+  const failures = new Map();
+
+  function upstream(path, init = {}) {
+    return request(boot + path, { ...init, signal: AbortSignal.timeout(12000), redirect: "error" });
+  }
+
+  function handle(handler) {
+    return async (req, res) => {
+      res.set("Cache-Control", "no-store");
+      try {
+        await handler(req, res);
+      } catch {
+        res.status(502).json({ code: "BOOT_UNAVAILABLE" });
+      }
+    };
+  }
+
+  function sessionId(req) {
+    return req.headers.cookie?.match(/(?:^|;\s*)nt_admin=([a-f0-9]{64})(?:;|$)/)?.[1];
+  }
+
+  function forget(req, res) {
+    sessions.delete(sessionId(req));
+    res.clearCookie(cookie, cookieOptions);
+  }
+
+  router.use(["/api/admin", "/api/batch"], (req, res, next) => {
+    if (req.get("X-NewsToon-Admin") !== "1" ||
+        (req.get("Origin") && req.get("Origin") !== req.protocol + "://" + req.get("host"))) {
+      return res.status(403).json({ code: "ACCESS_DENIED" });
+    }
+    next();
+  });
+
+  router.post("/api/admin/auth/login", handle(async (req, res) => {
+    const now = Date.now();
+    for (const [key, value] of sessions) if (value.until <= now) sessions.delete(key);
+    for (const [ip, value] of failures) if (value.until <= now) failures.delete(ip);
+    const attempts = failures.get(req.ip) ?? { count: 0, until: now + 600000 };
+    if (attempts.count >= 10) return res.status(429).json({ code: "TOO_MANY_ATTEMPTS" });
+    const { email, password } = req.body ?? {};
+    const response = await upstream("/api/auth/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (response.status >= 500) throw new Error();
+    const data = await response.json();
+    if (!response.ok || data.user?.role !== "ADMIN") {
+      attempts.count++;
+      failures.set(req.ip, attempts);
+      return res.status(401).json({ code: "ADMIN_LOGIN_FAILED" });
+    }
+    if (!data.accessToken || !data.user.email || !(data.expiresIn > 0)) throw new Error();
+    failures.delete(req.ip);
+    sessions.delete(sessionId(req));
+    const id = randomBytes(32).toString("hex");
+    const until = now + data.expiresIn * 1000;
+    sessions.set(id, { token: data.accessToken, until });
+    res.cookie(cookie, id, { ...cookieOptions, secure: req.secure });
+    res.json({ adminEmail: data.user.email });
+  }));
+
+  router.post("/api/admin/auth/logout", (req, res) => {
+    forget(req, res);
+    res.sendStatus(204);
+  });
+
+  const forward = handle(async (req, res) => {
+    const session = sessions.get(sessionId(req));
+    if (!session || session.until <= Date.now()) {
+      if (session) forget(req, res);
+      return res.status(401).json({ code: "AUTH_REQUIRED" });
+    }
+    const headers = { Authorization: "Bearer " + session.token };
+    const init = { method: req.method, headers };
+    if (req.method === "POST") {
+      headers["Content-Type"] = "application/json";
+      if (req.get("Idempotency-Key")) headers["Idempotency-Key"] = req.get("Idempotency-Key");
+      init.body = JSON.stringify(req.body);
+    }
+    const response = await upstream(req.originalUrl, init);
+    if ([401, 403].includes(response.status)) forget(req, res);
+    res.status(response.status).json(await response.json());
+  });
+  router.get(adminGet, forward);
+  router.post(adminPost, forward);
+
+  router.get(detail, handle(async (req, res) => {
+    const response = await upstream(req.path);
+    res.status(response.status).json(await response.json());
+  }));
+  router.get(panel, handle(async (req, res) => {
+    const response = await upstream(req.path);
+    if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/jpeg")) {
+      return res.sendStatus(404);
+    }
+    res.type("jpeg").send(Buffer.from(await response.arrayBuffer()));
+  }));
+  return router;
+}
