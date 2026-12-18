@@ -58,6 +58,8 @@ pnpm dev
 | 구분 | Method | Endpoint | 용도 |
 | :--- | :--- | :--- | :--- |
 | 독자 인증 | `POST` | `/api/auth/signup`, `/api/auth/login` | 회원가입 후 로그인 |
+| 댓글 | `GET`, `POST` | `/api/toons/{toonId}/comments` | [비회원도 조회 가능, 회원만 작성](../docs/api/comments.md#화면-확인) |
+| 댓글 | `DELETE` | `/api/comments/{commentId}` | 본인 글 확인 후 삭제 |
 | 기사 반응 | `GET` | `/api/toons/{toonId}/reactions` | 내 반응과 좋아요 수 |
 | 기사 반응 | `POST` | `/api/toons/{toonId}/like`, `/api/toons/{toonId}/bookmark` | 좋아요 또는 저장 전환 |
 | 저장함 | `GET` | `/api/users/me/bookmarks` | 최근 저장한 공개 기사부터 조회 |

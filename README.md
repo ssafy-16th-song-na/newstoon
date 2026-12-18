@@ -60,7 +60,7 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 ### 한 줄 댓글
 
-공개 기사별로 `GET /api/toons/{toonId}/comments`를 호출하면 비회원도 최신 댓글부터 읽을 수 있습니다. 로그인한 회원은 같은 주소에 `POST`로 1~300자 한 줄 댓글을 등록하고 본인 댓글만 `DELETE /api/comments/{commentId}`로 삭제할 수 있습니다. [요청 예시와 권한별 결과](docs/api/comments.md)를 참고하세요. 릴스 댓글 패널 연동은 #32에서 진행합니다.
+공개 기사별로 `GET /api/toons/{toonId}/comments`를 호출하면 비회원도 최신 댓글부터 읽을 수 있습니다. 로그인한 회원은 같은 주소에 `POST`로 1~300자 한 줄 댓글을 등록하고 본인 댓글만 `DELETE /api/comments/{commentId}`로 삭제할 수 있습니다. [요청 예시와 권한별 결과](docs/api/comments.md)를 참고하세요. 릴스 오른쪽 **댓글** 탭에서 [기사 전환과 작성·삭제 결과](docs/api/comments.md#화면-확인)를 확인할 수 있습니다.
 
 ### 공지 관리와 홈 조회
 
@@ -266,7 +266,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기
