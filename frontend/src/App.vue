@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
+import { loadReels } from "./readerReels.js";
+import { useReaderChat } from "./readerChat.js";
 import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
 import {
   CATEGORY_TABS,
@@ -188,19 +190,27 @@ const isRemixing = ref(false);
 const remixError = ref(null);
 const lastFailedRemixArgs = ref(null);
 
-// Chat State with Retry Memory
-function initChatMap() {
-  const map = {};
-  for (const t of INITIAL_TOONS) {
-    map[t.id] = [...t.initialChat];
-  }
-  return map;
-}
+const readerToons = ref(INITIAL_TOONS);
+const feedStatus = ref("idle");
 
-const chatByToon = ref(initChatMap());
-const isChatLoading = ref(false);
-const chatError = ref(null);
-const lastFailedChatMessage = ref(null);
+async function refreshFeed() {
+  if (feedStatus.value === "loading") return;
+  feedStatus.value = "loading";
+  try {
+    const reels = await loadReels();
+    if (!reels.length) {
+      feedStatus.value = "empty";
+      return;
+    }
+    readerToons.value = reels;
+    notifications.value = notifications.value.filter(n => !n.toonId || reels.some(t => t.id === n.toonId));
+    activeToonId.value = reels[0].id;
+    activeCutIndex.value = 0;
+    feedStatus.value = "ready";
+  } catch {
+    feedStatus.value = "error";
+  }
+}
 
 // Quiet Toast Feedback
 const toastMessage = ref(null);
@@ -219,7 +229,7 @@ function showToast(msg) {
 // Filtered Toons
 const filteredToons = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  return INITIAL_TOONS.filter((t) => {
+  return readerToons.value.filter((t) => {
     if (selectedCategory.value !== "ALL" && t.category !== selectedCategory.value) {
       return false;
     }
@@ -244,8 +254,9 @@ const activeToonIndex = computed(() => {
 });
 
 const activeToon = computed(
-  () => filteredToons.value[activeToonIndex.value] || INITIAL_TOONS[0]
+  () => filteredToons.value[activeToonIndex.value] || readerToons.value[0]
 );
+const chat = useReaderChat(() => filteredToons.value[activeToonIndex.value]?.id);
 
 const activeStyleKey = computed(
   () =>
@@ -288,8 +299,6 @@ function goToToonByIndex(nextIdx) {
     (nextIdx + filteredToons.value.length) % filteredToons.value.length;
   activeToonId.value = filteredToons.value[wrapped].id;
   activeCutIndex.value = 0;
-  chatError.value = null;
-  lastFailedChatMessage.value = null;
   remixError.value = null;
   lastFailedRemixArgs.value = null;
 }
@@ -336,6 +345,7 @@ function onKeyDown(e) {
 }
 
 onMounted(() => {
+  if (!publishedId && activeSection.value !== "admin") refreshFeed();
   window.addEventListener("keydown", onKeyDown);
 });
 
@@ -419,97 +429,13 @@ function handleDeleteComment(commentId) {
 }
 
 function handleShare() {
-  const shareText = `[뉴스툰] ${activeToon.value.title} - ${window.location.href}`;
+  const toon = activeToon.value;
+  const url = feedStatus.value === "ready" ? location.origin + "/toons/" + toon.id : location.href;
+  const shareText = `[뉴스툰] ${toon.title} - ${url}`;
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(shareText).catch(() => {});
   }
   showToast("기사 주소를 복사했습니다.");
-}
-
-// Context Q&A API Call
-async function handleSendChat(text) {
-  const toon = activeToon.value;
-  const currentHistory = chatByToon.value[toon.id] || toon.initialChat;
-  const isRetry = lastFailedChatMessage.value === text;
-  const updatedHistory = isRetry
-    ? currentHistory
-    : [
-        ...currentHistory,
-        {
-          id: `u-${Date.now()}`,
-          role: "user",
-          text,
-          timestamp: "방금 전",
-        },
-      ];
-
-  if (!isRetry) {
-    chatByToon.value = {
-      ...chatByToon.value,
-      [toon.id]: updatedHistory,
-    };
-  }
-
-  isChatLoading.value = true;
-  chatError.value = null;
-  lastFailedChatMessage.value = null;
-
-  try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        toon: {
-          title: toon.title,
-          subtitle: toon.subtitle,
-          categoryLabel: toon.categoryLabel,
-          sourceName: toon.sourceName,
-          licenseType: toon.licenseType,
-          aiSummaryPoints: toon.aiSummaryPoints,
-          fullArticleContext: toon.fullArticleContext,
-          cuts: activeCuts.value,
-        },
-        styleName: activeVariant.value?.styleLabel || activeStylePreset.value.displayName,
-        history: currentHistory.map((m) => ({ role: m.role, text: m.text })),
-        message: text,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "답변을 불러오지 못했습니다.");
-    }
-
-    const aiMsg = {
-      id: `a-${Date.now()}`,
-      role: "assistant",
-      text: data.reply,
-      timestamp: "방금 전",
-    };
-    chatByToon.value = {
-      ...chatByToon.value,
-      [toon.id]: [...updatedHistory, aiMsg],
-    };
-  } catch (err) {
-    const msg =
-      err instanceof Error
-        ? err.message
-        : "서버와 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.";
-    chatError.value = msg;
-    lastFailedChatMessage.value = text;
-  } finally {
-    isChatLoading.value = false;
-  }
-}
-
-function handleResetChat() {
-  chatByToon.value = {
-    ...chatByToon.value,
-    [activeToon.value.id]: [...activeToon.value.initialChat],
-  };
-  chatError.value = null;
-  lastFailedChatMessage.value = null;
-  showToast("대화를 처음 상태로 되돌렸습니다.");
 }
 
 // Style Remix API Call
@@ -711,6 +637,10 @@ function handleSelectSection(section) {
 }
 
 function handleOpenToonInReels(toonId, openChat = false) {
+  if (!readerToons.value.some(toon => toon.id === toonId)) {
+    showToast("현재 목록에서 기사를 찾을 수 없습니다.");
+    return;
+  }
   selectedCategory.value = "ALL";
   searchQuery.value = "";
   activeToonId.value = toonId;
@@ -779,6 +709,7 @@ const {
 } = useHomeNotices();
 
 watch(activeSection, section => {
+  if (section !== "admin" && feedStatus.value === "idle" && !publishedId) refreshFeed();
   if (section !== "notices") selectedNoticeIdForUser.value = null;
   if (section === "home" || section === "reels") refreshNotices();
 });
@@ -789,18 +720,15 @@ const unreadNotifications = computed(
 const activeComments = computed(
   () => commentsByToon.value[activeToon.value.id] || []
 );
-const activeChat = computed(
-  () => chatByToon.value[activeToon.value.id] || activeToon.value.initialChat
-);
 const bookmarkedToons = computed(() =>
-  INITIAL_TOONS.filter((t) => bookmarkedIds.value.includes(t.id))
+  readerToons.value.filter((t) => bookmarkedIds.value.includes(t.id))
 );
 const likedToons = computed(() =>
-  INITIAL_TOONS.filter((t) => likedIds.value.includes(t.id))
+  readerToons.value.filter((t) => likedIds.value.includes(t.id))
 );
 const myComments = computed(() => {
   const list = [];
-  for (const toon of INITIAL_TOONS) {
+  for (const toon of readerToons.value) {
     const comments = commentsByToon.value[toon.id] || [];
     for (const c of comments) {
       if (c.isMine) {
@@ -832,7 +760,7 @@ const showRightPanelOnDesktop = computed(
     <!-- LEFT DESKTOP SIDEBAR -->
     <SidebarNav
       :active-section="activeSection"
-      :bookmarks-count="bookmarkedIds.length"
+      :bookmarks-count="bookmarkedToons.length"
       :unread-notifications="unreadNotifications"
       :notices-count="publishedNoticesCount"
       :failed-batches-count="failedBatchesCount"
@@ -890,9 +818,9 @@ const showRightPanelOnDesktop = computed(
         <!-- Right Header Controls -->
         <div class="flex items-center gap-2 sm:gap-3 shrink-0">
           <span class="hidden xl:inline text-[12px] text-[#6E6C64] dark:text-[#8E8C84]">
-            오늘 발행
+            불러온 기사
             <strong class="font-mono-num text-[#171717] dark:text-[#EDEDEA]">
-              {{ INITIAL_TOONS.length }}
+              {{ readerToons.length }}
             </strong>
             편
           </span>
@@ -1015,21 +943,12 @@ const showRightPanelOnDesktop = computed(
           class="hidden xl:flex items-center gap-2 text-[12px] text-[#6E6C64] dark:text-[#8E8C84] truncate min-w-0"
         >
           <span class="font-bold text-[#D9381E] shrink-0">주요 이슈</span>
-          <button
-            type="button"
-            class="hover:text-[#171717] dark:hover:text-[#EDEDEA] transition-colors truncate"
-            @click="handleOpenToonInReels('toon-youth-housing')"
-          >
-            청년 주택 지원 완화
-          </button>
-          <span aria-hidden="true">/</span>
-          <button
-            type="button"
-            class="hover:text-[#171717] dark:hover:text-[#EDEDEA] transition-colors truncate"
-            @click="handleOpenToonInReels('toon-guardian-climate')"
-          >
-            영국·EU 기후 협약
-          </button>
+          <template v-for="(item, index) in readerToons.slice(0, 2)" :key="item.id">
+            <span v-if="index" aria-hidden="true">/</span>
+            <button type="button" class="hover:underline truncate" @click="handleOpenToonInReels(item.id)">
+              {{ item.title }}
+            </button>
+          </template>
         </div>
       </div>
 
@@ -1094,10 +1013,10 @@ const showRightPanelOnDesktop = computed(
                 검색어와 일치하는 4컷 기사가 없습니다
               </p>
               <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-                아래 추천 키워드를 누르거나 전체 목록으로 돌아가 보세요.
+                검색어를 바꾸거나 전체 목록으로 돌아가 보세요.
               </p>
             </div>
-            <div class="flex flex-wrap justify-center gap-1.5">
+            <div v-if="feedStatus !== 'ready'" class="flex flex-wrap justify-center gap-1.5">
               <button
                 v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
                 :key="kw"
@@ -1184,10 +1103,7 @@ const showRightPanelOnDesktop = computed(
               :active-cuts="activeCuts"
               :active-cut-index="activeCutIndex"
               :active-tab="rightTab"
-              :chat-messages="activeChat"
-              :is-chat-loading="isChatLoading"
-              :chat-error="chatError"
-              :last-failed-chat-message="lastFailedChatMessage"
+              :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
               :comments="activeComments"
               :active-style-key="activeStyleKey"
               :active-variant="activeVariant"
@@ -1198,8 +1114,6 @@ const showRightPanelOnDesktop = computed(
               :daily-custom-count="settings.dailyCustomCount"
               @select-cut="(idx) => (activeCutIndex = idx)"
               @change-tab="(tab) => (rightTab = tab)"
-              @send-chat="handleSendChat"
-              @reset-chat="handleResetChat"
               @add-comment="handleAddComment"
               @delete-comment="handleDeleteComment"
               @retry-remix="handleRetryRemix"
@@ -1213,6 +1127,7 @@ const showRightPanelOnDesktop = computed(
         <HomeFeedView
           v-else-if="activeSection === 'home'"
           :notices="noticePreview.items"
+          :show-example-keywords="feedStatus !== 'ready'"
           @open-notice="handleOpenUserNotices"
           :toons="filteredToons"
           :liked-ids="likedIds"
@@ -1274,7 +1189,7 @@ const showRightPanelOnDesktop = computed(
           v-else-if="activeSection === 'admin' && isAdminAuthenticated"
           :route="route"
           :publisher-stats="PUBLISHER_STATS"
-          :toons-count="INITIAL_TOONS.length"
+          :toons-count="readerToons.length"
           :admin-email="adminEmail || ''"
           :failed-batch-count="failedBatchesCount"
           @navigate="navigateAdmin"
@@ -1291,7 +1206,7 @@ const showRightPanelOnDesktop = computed(
 
     <!-- DESKTOP RIGHT CONTEXT PANEL -->
     <aside
-      v-if="showRightPanelOnDesktop"
+      v-if="showRightPanelOnDesktop && filteredToons.length"
       class="hidden lg:block w-[388px] xl:w-[412px] shrink-0 h-screen sticky top-0"
     >
       <RightContextPanel
@@ -1299,10 +1214,7 @@ const showRightPanelOnDesktop = computed(
         :active-cuts="activeCuts"
         :active-cut-index="activeCutIndex"
         :active-tab="rightTab"
-        :chat-messages="activeChat"
-        :is-chat-loading="isChatLoading"
-        :chat-error="chatError"
-        :last-failed-chat-message="lastFailedChatMessage"
+        :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
         :comments="activeComments"
         :active-style-key="activeStyleKey"
         :active-variant="activeVariant"
@@ -1313,8 +1225,6 @@ const showRightPanelOnDesktop = computed(
         :daily-custom-count="settings.dailyCustomCount"
         @select-cut="(idx) => (activeCutIndex = idx)"
         @change-tab="(tab) => (rightTab = tab)"
-        @send-chat="handleSendChat"
-        @reset-chat="handleResetChat"
         @add-comment="handleAddComment"
         @delete-comment="handleDeleteComment"
         @retry-remix="handleRetryRemix"
@@ -1340,10 +1250,7 @@ const showRightPanelOnDesktop = computed(
           :active-cuts="activeCuts"
           :active-cut-index="activeCutIndex"
           :active-tab="rightTab"
-          :chat-messages="activeChat"
-          :is-chat-loading="isChatLoading"
-          :chat-error="chatError"
-          :last-failed-chat-message="lastFailedChatMessage"
+          :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
           :comments="activeComments"
           :active-style-key="activeStyleKey"
           :active-variant="activeVariant"
@@ -1360,8 +1267,6 @@ const showRightPanelOnDesktop = computed(
             }
           "
           @change-tab="(tab) => (rightTab = tab)"
-          @send-chat="handleSendChat"
-          @reset-chat="handleResetChat"
           @add-comment="handleAddComment"
           @delete-comment="handleDeleteComment"
           @retry-remix="handleRetryRemix"
@@ -1375,7 +1280,7 @@ const showRightPanelOnDesktop = computed(
     <!-- MOBILE BOTTOM TAB BAR -->
     <MobileBottomNav
       :active-section="activeSection"
-      :bookmarks-count="bookmarkedIds.length"
+      :bookmarks-count="bookmarkedToons.length"
       @select-section="handleSelectSection"
     />
 

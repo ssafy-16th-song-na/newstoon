@@ -12,6 +12,7 @@ import {
 const props = defineProps({
   notices: { type: Array, default: () => [] },
   toons: { type: Array, required: true },
+  showExampleKeywords: Boolean,
   likedIds: { type: Array, required: true },
   bookmarkedIds: { type: Array, required: true },
 });
@@ -27,7 +28,7 @@ const emit = defineEmits([
 const featured = computed(() => props.toons[0]);
 const others = computed(() => props.toons.slice(1));
 const globalToon = computed(
-  () => others.value.find((t) => t.category === "GLOBAL") || others.value[0]
+  () => others.value.find((t) => t.category === "GLOBAL")
 );
 const domesticList = computed(() =>
   others.value.filter((t) => t.id !== globalToon.value?.id)
@@ -73,10 +74,10 @@ const domesticList = computed(() =>
           찾으시는 조건의 기사가 아직 없습니다
         </p>
         <p class="text-sm text-[#6E6C64] dark:text-[#8E8C84]">
-          다른 검색어로 찾아보거나 오늘 발행된 주요 키워드를 눌러보세요.
+          검색어를 바꾸거나 전체 지면으로 돌아가 보세요.
         </p>
       </div>
-      <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+      <div v-if="showExampleKeywords" class="flex flex-wrap items-center justify-center gap-2 pt-1">
         <button
           v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
           :key="kw"
@@ -288,7 +289,7 @@ const domesticList = computed(() =>
             class="flex items-center gap-1.5 text-xs font-bold text-[#171717] dark:text-[#EDEDEA] pb-2 border-b border-[#DDD9CE] dark:border-[#2A2926]"
           >
             <Globe :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-            <span>해외 외신 데스크 · The Guardian</span>
+            <span>해외 외신 데스크 · {{ globalToon.sourceName }}</span>
           </div>
 
           <button

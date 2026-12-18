@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import express from "express";
+import { effectScope, ref } from "vue";
+import { adminProxy } from "../adminProxy.js";
+import { askArticle, useReaderChat, validQuestion } from "../src/readerChat.js";
+import { loadReels } from "../src/readerReels.js";
+import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
+import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
+
+const big = "9223372036854775807";
+const source = {
+  kind: "ARTICLE", number: 1, title: "기사", publisher: "발행처", locator: "첫 문단", url: "https://example.org/news",
+};
+const answer = {
+  toonId: big, answerType: "LOCAL", status: "ANSWERED", answer: "요약 [1]", citations: [source],
+};
+
+function session(t, ask) {
+  const scope = effectScope();
+  const id = ref(big);
+  t.after(() => scope.stop());
+  return { id, ...scope.run(() => useReaderChat(() => id.value, ask)) };
+}
+
+test("공개 피드 순서와 문자열 ID를 보존하고 다른 ID의 상세와 모의 목록은 제외한다", async () => {
+  const cards = [{ id: big }, { id: "2" }, { id: globalToon.id }];
+  const reels = await loadReels(async path => {
+    if (path === "/api/toons?size=5") return Response.json({ items: cards });
+    if (path.endsWith(big)) return Response.json({ ...policy, id: big });
+    return Response.json(globalToon);
+  });
+  assert.deepEqual(reels.map(t => t.id), [big, globalToon.id]);
+  assert.equal(reels[0].sourceUrl, policy.source.url);
+  assert.equal(reels[1].cuts[0].primaryDialogue, globalToon.cuts[0].captionText);
+  const mock = Response.json({ items: cards }, { headers: { "X-NewsToon-Mock": "1" } });
+  assert.deepEqual(await loadReels(async () => mock), []);
+  await assert.rejects(loadReels(async () => new Response(null, { status: 503 })));
+});
+
+test("유니코드 300자 경계와 공백, 예시 ID, 연속 전송을 검사한다", async t => {
+  assert.ok(validQuestion("😀".repeat(300)));
+  assert.equal(validQuestion("😀".repeat(301)), false);
+  const delay = Promise.withResolvers();
+  const ask = t.mock.fn(() => delay.promise);
+  const { state, send, id } = session(t, ask);
+  await send("  ");
+  await send("가".repeat(301));
+  id.value = "toon-example";
+  await send("질문");
+  assert.equal(ask.mock.callCount(), 0);
+  id.value = big;
+  const pending = send(" 질문 ");
+  assert.equal(state.loading, true);
+  await send("중복");
+  assert.equal(ask.mock.callCount(), 1);
+  assert.equal(ask.mock.calls[0].arguments[1], "질문");
+  delay.resolve({ text: "답변" });
+  await pending;
+  assert.equal(state.loading, false);
+});
+
+test("성공과 근거 부족을 구분하고 잘못된 출처, 다른 기사, 알 수 없는 응답은 거절한다", async () => {
+  const read = data => askArticle(big, "질문", undefined, async () => Response.json({ ...answer, ...data }));
+  const sources = [source, { ...source, number: 2, kind: "SUPPLEMENT", url: "https://example.org/more" }];
+  const result = await read({ answer: "발췌 [1] [2]", citations: sources });
+  assert.equal(result.label, "로컬 발췌");
+  assert.deepEqual(result.citations, sources);
+  assert.deepEqual(await read({ status: "INSUFFICIENT_EVIDENCE", answer: "자료 부족", citations: [] }),
+    { text: "자료 부족", label: "근거 부족", citations: [] });
+  for (const data of [
+    { toonId: "2" }, { status: "UNKNOWN" }, { answerType: "EXAMPLE" }, { citations: [] },
+    { status: "INSUFFICIENT_EVIDENCE" }, { citations: [{ ...source, number: 2 }] },
+    { citations: [{ ...source, url: "javascript:alert(1)" }] },
+    { citations: [{ ...source, url: "https://person@example.org" }] },
+  ]) await assert.rejects(read(data));
+});
+
+test("A→B→A 전환과 초기화 후 도착한 성공·오류가 새 질문을 덮어쓰지 않는다", async t => {
+  const delays = [];
+  const { state, send, reset, id } = session(t, (_, question, signal) => {
+    const delay = Promise.withResolvers();
+    delays.push({ ...delay, signal });
+    return delay.promise;
+  });
+  const first = send("A");
+  state.input = "작성 중인 다른 질문";
+  id.value = "2";
+  assert.ok(delays[0].signal.aborted);
+  assert.equal(state.input, "");
+  assert.equal(state.loading, false);
+  const second = send("B");
+  id.value = big;
+  const latest = send("새 질문");
+  delays[0].resolve({ text: "지난 답" });
+  delays[1].reject(new Error());
+  await Promise.all([first, second]);
+  assert.equal(state.error, "");
+  assert.equal(state.loading, true);
+  assert.deepEqual(state.messages.map(m => m.text), ["새 질문"]);
+  reset();
+  assert.ok(delays[2].signal.aborted);
+  delays[2].resolve({ text: "초기화 전의 답" });
+  await latest;
+  assert.deepEqual(state.messages, []);
+  assert.equal(state.loading, false);
+});
+
+test("실패 후 같은 질문을 재시도해도 한 번만 표시하며 기사마다 완료한 대화만 복원한다", async t => {
+  let status = 502;
+  const { state, send, id } = session(t, async () => {
+    if (status) throw Object.assign(new Error(), { status });
+    return { text: "발췌 [1]", citations: [source] };
+  });
+  await send("질문");
+  assert.ok(state.error);
+  assert.equal(state.failed, "질문");
+  status = 0;
+  await send(state.failed);
+  assert.deepEqual(state.messages.map(m => m.text), ["질문", "발췌 [1]"]);
+  id.value = "2";
+  assert.deepEqual(state.messages, []);
+  status = 404;
+  await send("비공개");
+  assert.match(state.error, /공개/);
+  assert.equal(state.failed, "");
+  id.value = big;
+  assert.equal(state.error, "");
+  assert.deepEqual(state.messages[1].citations, [source]);
+});
+
+test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본문·대화 추가를 거절한다", async t => {
+  const calls = [];
+  const proxy = adminProxy(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/2/chat")) return Response.json({ code: "TOON_NOT_FOUND" }, { status: 404 });
+    return Response.json(url.endsWith("/chat") ? answer : { items: [] });
+  });
+  const server = express().use(express.json(), proxy).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const request = (path, init) => fetch(base + path, {
+    ...init, headers: { ...init.headers, authorization: "Bearer mock", cookie: "nt_admin=mock" },
+  });
+  await loadReels(request);
+  assert.equal(calls[0].url, "http://127.0.0.1:8080/api/toons?size=5");
+  assert.equal(calls[0].options.headers, undefined);
+  const result = await askArticle(big, "질문", undefined, request);
+  assert.deepEqual(result.citations, [source]);
+  assert.equal(calls[1].url, "http://127.0.0.1:8080/api/toons/" + big + "/chat");
+  assert.deepEqual(calls[1].options.headers, { "Content-Type": "application/json" });
+  assert.deepEqual(JSON.parse(calls[1].options.body), { question: "질문" });
+  await assert.rejects(askArticle("2", "질문", undefined, request), { status: 404 });
+  const init = {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: "질문", history: [], toon: {} }),
+  };
+  assert.equal((await request("/api/toons/1/chat", init)).status, 400);
+  assert.equal((await request("/api/toons/toon-local/chat", init)).status, 404);
+  assert.equal(calls.length, 3);
+});

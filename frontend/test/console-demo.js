@@ -73,7 +73,7 @@ app.post("/api/batch/executions/:id/retry", (req, res) => {
   const next = record("PUBLISHED", row.generation.provider, "GMS", req.params.id);
   res.status(202).json({ executionId: next.executionId });
 });
-app.get("/api/toons/" + sample.id, (_, res) => res.json(sample));
+app.get("/api/toons/" + sample.id, (_, res) => res.set("X-NewsToon-Mock", "1").json(sample));
 app.get("/images/toons/101-v1/:file", (req, res) => {
   const number = Number.parseInt(req.params.file, 10);
   res.type("svg").send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600">

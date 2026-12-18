@@ -313,7 +313,7 @@ function cutFill(idx) {
         </div>
 
         <!-- Crisp Editorial Opinion Poll -->
-        <div
+        <div v-if="toon.poll"
           class="rounded-md bg-[#F6F5F0] dark:bg-[#23221F] border border-[#E5E2D9] dark:border-[#302F2B] p-2.5 space-y-2"
         >
           <div class="flex items-center justify-between gap-2 text-[12px]">

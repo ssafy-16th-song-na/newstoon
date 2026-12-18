@@ -1,8 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 
+import { useReaderChat } from "../readerChat.js";
+import ArticleChat from "./ArticleChat.vue";
+
 const props = defineProps({ id: { type: String, required: true } });
 const toon = ref(null);
+const chat = useReaderChat(() => toon.value?.id);
 const error = ref("");
 const index = ref(0);
 const cut = computed(() => toon.value?.cuts[index.value - 1]);
@@ -16,6 +20,7 @@ onMounted(async () => {
       throw new Error();
     }
     toon.value = data;
+    if (response.headers.get("X-NewsToon-Mock")) toon.value.mock = true;
   } catch {
     error.value = "공개본을 불러올 수 없습니다. 게시 상태와 서버 연결을 확인해 주세요.";
   }
@@ -52,6 +57,7 @@ onMounted(async () => {
         {{ index === 0 ? "표지" : index === 5 ? "마무리와 출처" : index + " / 4" }}
         <button class="border rounded-md px-4 py-2 disabled:opacity-40" :disabled="index === 5" @click="index++">다음</button>
       </div>
+      <ArticleChat v-if="!toon.mock" :chat="chat" :source-url="toon.source.url" />
     </template>
   </main>
 </template>

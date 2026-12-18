@@ -14,6 +14,7 @@ const publicNotices = /^\/api\/notices(?:\/[1-9]\d{0,18})?$/;
 const noticeItem = /^\/api\/admin\/notices\/[1-9]\d{0,18}$/;
 const noticeFlag = /^\/api\/admin\/notices\/[1-9]\d{0,18}\/(?:pin|status)$/;
 const detail = /^\/api\/toons\/[1-9]\d{0,18}$/;
+const articleChat = /^\/api\/toons\/[1-9]\d{0,18}\/chat$/;
 const panel = /^\/images\/toons\/[a-zA-Z0-9_-]+\/0[1-4]\.jpg$/;
 
 export function adminProxy(request = fetch) {
@@ -121,6 +122,21 @@ export function adminProxy(request = fetch) {
   router.get(publicNotices, handle(async (req, res) => {
     const response = await upstream(req.originalUrl, { method: req.method });
     if (req.method === "HEAD") return res.status(response.status).end();
+    res.status(response.status).json(await response.json());
+  }));
+  // Public feed and questions never forward browser credentials or an admin session.
+  router.get("/api/toons", handle(async (req, res) => {
+    const response = await upstream(req.originalUrl);
+    res.status(response.status).json(await response.json());
+  }));
+  router.post(articleChat, handle(async (req, res) => {
+    if (typeof req.body?.question !== "string" || Object.keys(req.body).length !== 1) {
+      return res.status(400).json({ code: "INVALID_PARAMETER", field: "question" });
+    }
+    const response = await upstream(req.path, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: req.body.question }),
+    });
     res.status(response.status).json(await response.json());
   }));
   router.get(detail, handle(async (req, res) => {
