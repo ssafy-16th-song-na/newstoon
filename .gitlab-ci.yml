@@ -62,4 +62,5 @@ frontend_build:
     - pnpm test:batch
     - pnpm test:members
     - pnpm test:notices
+    - pnpm test:chat
     - pnpm build
