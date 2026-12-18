@@ -50,13 +50,13 @@ pnpm dev
 
 Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/login`으로 JWT를 받습니다. `GET /api/auth/me`로 내 정보를 확인하고 `GET /api/admin/verify`로 관리자 권한을 확인합니다. [요청·응답과 로컬 확인 방법](docs/api/auth.md)에 오류 코드와 프론트엔드 연동 절차를 정리했습니다.
 
-토큰은 30분간 유효합니다. 로컬 서버를 다시 시작하면 새로 로그인하세요. 공개 피드·상세, 이미지와 공지는 비회원도 조회할 수 있습니다. Vue의 기존 Express 로그인 화면을 연결하는 작업은 #15에서 진행합니다.
+토큰은 30분간 유효합니다. 로컬 서버를 다시 시작하면 새로 로그인하세요. 공개 피드·상세, 이미지와 공지는 비회원도 조회할 수 있습니다. `pnpm dev`에서 독자로 로그인하면 토큰은 현재 탭의 메모리에만 남습니다. 새로고침 후 다시 로그인하면 반응과 저장함을 불러옵니다.
 
 [관리자 회원 관리](http://127.0.0.1:3000/admin/members)에서 닉네임이나 이메일로 검색하고 권한과 이용 상태를 필터링합니다. 일반 회원을 정지하면 다음 인증 요청부터 기존 토큰을 거절합니다. 정지 해제 후에는 새로 로그인해야 합니다. [API와 화면 확인 절차](docs/api/admin-members.md)를 참고하세요.
 
 ### 좋아요와 저장함
 
-로그인한 회원은 Spring Boot에서 `POST /api/toons/{toonId}/like`와 `POST /api/toons/{toonId}/bookmark`로 좋아요와 북마크를 각각 추가하거나 취소합니다. `GET /api/toons/{toonId}/reactions`는 내 상태와 전체 좋아요 수를, `GET /api/users/me/bookmarks`는 최근에 저장한 공개 기사부터 반환합니다. [응답 예시와 검증 절차](docs/api/reactions.md)를 참고하세요. 현재 Vue의 좋아요와 저장함은 브라우저 로컬 데이터를 사용합니다.
+로그인한 회원은 Spring Boot에서 `POST /api/toons/{toonId}/like`와 `POST /api/toons/{toonId}/bookmark`로 좋아요와 북마크를 각각 추가하거나 취소합니다. `GET /api/toons/{toonId}/reactions`는 내 상태와 전체 좋아요 수를, `GET /api/users/me/bookmarks`는 최근에 저장한 공개 기사부터 반환합니다. [응답 예시와 검증 절차](docs/api/reactions.md)를 참고하세요. 릴스와 지면에서 좋아요와 저장을 누르고, 저장함의 **다시 읽기**로 해당 기사 첫 컷을 엽니다. 예시 전용 `pnpm dev:feed`에서는 서버 반응을 지원하지 않습니다.
 
 ### 공지 관리와 홈 조회
 
@@ -262,7 +262,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기
