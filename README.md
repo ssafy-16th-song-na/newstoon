@@ -27,6 +27,8 @@ Spring AI 2.0.x가 지원하는 Spring Boot 4.1 계열을 사용합니다. Sprin
 
 ## 로컬 실행
 
+[1차 기능 통합 검증](docs/local-integration.md)에서 국내외 예시 등록, 관리자 배치 실행, 독자 기능과 출처 확인, 로컬 자료 복원 순서를 확인할 수 있습니다.
+
 Java 21과 Node.js 24, pnpm 11이 필요합니다. Windows PowerShell에서 백엔드와 프론트엔드를 각각 실행합니다.
 
 ```powershell
