@@ -6,6 +6,8 @@ import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.SpecificationVersion;
 import io.newstoon.NewsToonApplication;
 import io.newstoon.ai.GenerationPolicy;
+import io.newstoon.batch.NewsToonCreateJob;
+import io.newstoon.batch.NewsToonCreateJob.Provider;
 import io.newstoon.collection.ArticleEligibility;
 import io.newstoon.image.PanelImages;
 import io.newstoon.image.PanelStore;
@@ -29,9 +31,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -114,6 +118,57 @@ class FeedApiTest {
         }
         var files = app.getBean(PanelStore.class).storePrepared(images);
         return app.getBean(NewsToonPublisher.class).publish(decision, document, "IT", GenerationPolicy.Source.GMS, files);
+    }
+
+    @Test
+    void duplicateSeedAndMockJobsPreserveBothPublicToons() throws Exception {
+        registerBoth();
+        var original = publicFeed();
+        var repeat = app.getBean(SeedImporter.class).run(seed);
+        assertEquals(2, repeat.count(SeedImporter.Status.SKIPPED), repeat.entries()::toString);
+        assertTrue(repeat.entries().stream().allMatch(entry -> "DUPLICATE".equals(entry.detail())));
+        assertEquals(original, publicFeed());
+
+        var job = app.getBean(NewsToonCreateJob.class);
+        var date = LocalDate.of(2026, 12, 9);
+        // 임시 업로드 루트에서만 MOCK 전용 폴더 생성을 막는다.
+        var blocker = Files.createFile(uploads.resolve("mock"));
+        var failure = job.run(Provider.POLICY_BRIEFING, date, GenerationPolicy.Mode.MOCK).getExecutionContext();
+        assertEquals("FAILED", failure.getString("result"));
+        assertEquals("images", failure.getString("failedStep"));
+        assertEquals("STORAGE_FAILED", failure.getString("reason"));
+        assertEquals(original, publicFeed());
+        Files.delete(blocker);
+
+        for (var provider : Provider.values()) {
+            var result = job.run(provider, date, GenerationPolicy.Mode.MOCK).getExecutionContext();
+            assertEquals("MOCK_COMPLETED", result.getString("result"));
+            assertEquals(original, publicFeed());
+        }
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM ai_usage", Integer.class));
+    }
+
+    private record PublicFeed(JsonNode page, List<JsonNode> details, List<ByteBuffer> images) { }
+
+    private PublicFeed publicFeed() throws Exception {
+        var page = get("", 200);
+        assertEquals(2, page.get("totalElements").asInt());
+        var details = new ArrayList<JsonNode>();
+        var images = new ArrayList<ByteBuffer>();
+        for (var card : page.get("items")) {
+            var detail = get("/" + card.get("id").asString(), 200);
+            details.add(detail);
+            assertEquals(card.get("source"), detail.get("source"));
+            assertEquals(4, detail.get("cuts").size());
+            for (var cut : detail.get("cuts")) {
+                var image = request(cut.get("imageUrl").asString());
+                assertEquals(200, image.statusCode());
+                assertEquals("image/jpeg", image.headers().firstValue("Content-Type").orElseThrow());
+                images.add(ByteBuffer.wrap(image.body()));
+            }
+        }
+        assertEquals(8, images.size());
+        return new PublicFeed(page, details, images);
     }
 
     @Test
