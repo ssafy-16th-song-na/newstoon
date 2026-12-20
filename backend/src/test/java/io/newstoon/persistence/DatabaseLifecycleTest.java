@@ -162,8 +162,13 @@ class DatabaseLifecycleTest {
             var account = users.findByEmail("old@example.org").orElseThrow();
             assertEquals(UserMapper.Status.ACTIVE, account.status());
             assertEquals(0, account.authVersion());
+            assertNull(account.ageGroup());
             assertEquals(account.profile(), users.findActiveProfile(account.userId(), 0).orElseThrow());
             var db = first.getBean(JdbcTemplate.class);
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> db.update("UPDATE users SET age_group = '60s'"));
+            assertEquals(1, users.updateAgeGroup(account.userId(), 0, "50p"));
+            assertEquals(0, users.updateAgeGroup(account.userId(), 1, null));
             assertThrows(DataIntegrityViolationException.class,
                     () -> db.update("UPDATE users SET status = 'UNKNOWN'"));
             assertEquals(1, db.update("UPDATE users SET status = 'SUSPENDED', auth_version = 1"));
@@ -174,6 +179,8 @@ class DatabaseLifecycleTest {
             assertEquals("기존 독자", account.nickname());
             assertEquals(UserMapper.Status.SUSPENDED, account.status());
             assertEquals(1, account.authVersion());
+            assertEquals("50p", account.ageGroup());
+            assertEquals(0, users.updateAgeGroup(account.userId(), 1, null));
             assertTrue(users.findActiveProfile(account.userId(), 1).isEmpty());
         }
     }

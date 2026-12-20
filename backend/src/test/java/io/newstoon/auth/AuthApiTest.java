@@ -67,7 +67,8 @@ class AuthApiTest {
     @Test
     void signupLoginAndMeReturnOnlyPublicFieldsWithoutSession() throws Exception {
         var reader = signup();
-        assertEquals(5, reader.size());
+        assertEquals(6, reader.size());
+        assertTrue(reader.path("ageGroup").isNull());
         var account = users.findByEmail(EMAIL).orElseThrow();
         assertEquals(Long.toString(account.userId()), reader.path("userId").asString());
         assertEquals(EMAIL, reader.path("email").asString());
@@ -87,6 +88,58 @@ class AuthApiTest {
         assertEquals("새독자", get(ME, token, 200).path("nickname").asString());
         assertCode("AUTH_REQUIRED", get(ME, null, 401));
         assertCode("INVALID_CREDENTIALS", post(LOGIN, Map.of("email", EMAIL, "password", PASSWORD.strip()), 401));
+    }
+
+    @Test
+    void ageGroupCanBeSelectedChangedAndClearedWithoutRenewingTheToken() throws Exception {
+        var original = signup();
+        var token = login();
+        for (String group : List.of("10s", "20s", "30s", "40s", "50p", "50p")) {
+            var updated = patchAge(token, JSON.writeValueAsString(Map.of("ageGroup", group)), 200);
+            assertEquals(group, updated.get("ageGroup").asString());
+            assertEquals(original.get("userId"), updated.get("userId"));
+            assertEquals(updated, get(ME, token, 200));
+        }
+        var loggedIn = post(LOGIN, Map.of("email", EMAIL, "password", PASSWORD), 200);
+        assertEquals("50p", loggedIn.at("/user/ageGroup").asString());
+        assertEquals(original, patchAge(token, "{\"ageGroup\":null}", 200));
+        assertEquals(original, patchAge(token, "{\"ageGroup\":null}", 200));
+        assertEquals(original, get(ME, loggedIn.get("accessToken").asString(), 200));
+        assertNull(users.findByEmail(EMAIL).orElseThrow().ageGroup());
+    }
+
+    @Test
+    void malformedSelectionCannotEraseThePreviousAnswer() throws Exception {
+        signup();
+        var token = login();
+        var saved = patchAge(token, "{\"ageGroup\":\"20s\"}", 200);
+        for (String body : List.of("{}", "[]", "null", "{", " ", "{\"ageGroup\":20}",
+                "{\"ageGroup\":true}", "{\"ageGroup\":[]}", "{\"ageGroup\":\"\"}",
+                "{\"ageGroup\":\"20S\"}", "{\"ageGroup\":\" 20s\"}", "{\"ageGroup\":\"50s\"}",
+                "{\"ageGroup\":\"20s\",\"ageGroup\":null}", "{\"ageGroup\":null} {}",
+                "{\"role\":\"ADMIN\",\"ageGroup\":null}", "{\"ageGroup\":null,\"userId\":\"1\"}")) {
+            assertCode("INVALID_PARAMETER", patchAge(token, body, 400));
+        }
+        assertEquals(saved, get(ME, token, 200));
+    }
+
+    @Test
+    void selectionBelongsOnlyToTheActiveAuthenticatedAccount() throws Exception {
+        signup();
+        var token = login();
+        String other = "other@example.org";
+        var otherUser = post(SIGNUP, Map.of("email", other, "password", PASSWORD, "nickname", "다른독자"), 201);
+        String otherToken = post(LOGIN, Map.of("email", other, "password", PASSWORD), 200)
+                .get("accessToken").asString();
+        String value = "{\"ageGroup\":\"30s\"}";
+        assertCode("AUTH_REQUIRED", patchAge(null, value, 401));
+        assertCode("INVALID_TOKEN", patchAge("invalid", value, 401));
+        assertNull(users.findByEmail(EMAIL).orElseThrow().ageGroup());
+        patchAge(token, value, 200);
+        assertEquals(otherUser, get(ME, otherToken, 200));
+        db.update("UPDATE users SET status = 'SUSPENDED', auth_version = auth_version + 1 WHERE email = ?", EMAIL);
+        assertCode("INVALID_TOKEN", patchAge(token, "{\"ageGroup\":null}", 401));
+        assertEquals("30s", users.findByEmail(EMAIL).orElseThrow().ageGroup());
     }
 
     @Test
@@ -207,10 +260,18 @@ class AuthApiTest {
         return send(path, null, bearer, status);
     }
 
+    private JsonNode patchAge(String bearer, String body, int status) throws Exception {
+        return send("PATCH", ME + "/age-group", body, bearer, status);
+    }
+
     private JsonNode send(String path, String body, String bearer, int status) throws Exception {
+        return send(body == null ? "GET" : "POST", path, body, bearer, status);
+    }
+
+    private JsonNode send(String method, String path, String body, String bearer, int status) throws Exception {
         var request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(10));
         if (body != null) {
-            request.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
+            request.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(body));
         }
         if (bearer != null) request.header("Authorization", "Bearer " + bearer);
         var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
