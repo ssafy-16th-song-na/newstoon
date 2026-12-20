@@ -198,6 +198,18 @@ export function adminProxy(request = fetch) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(req.body);
     }
+    if (req.path === "/api/users/me/notifications" || req.path === "/api/users/me/notifications/read") {
+      res.set("Cache-Control", "no-store");
+      if (req.originalUrl !== req.path) return res.status(400).json({ code: "INVALID_PARAMETER" });
+      if (req.method === "POST") {
+        if (!Array.isArray(req.body?.ids) || Object.keys(req.body).length !== 1 ||
+            !req.body.ids.every(id => typeof id === "string" && /^(toon|notice)-[1-9]\d{0,18}$/.test(id))) {
+          return res.status(400).json({ code: "INVALID_PARAMETER" });
+        }
+        headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify({ ids: req.body.ids });
+      }
+    }
     if (["/api/users/me/profile", "/api/users/me/password", "/api/users/me/account"].includes(req.path)) {
       res.set("Cache-Control", "no-store");
       if (req.originalUrl !== req.path) return res.status(400).json({ code: "INVALID_PARAMETER" });
@@ -230,6 +242,8 @@ export function adminProxy(request = fetch) {
   router.get(/^\/api\/toons\/[1-9]\d{0,18}\/reactions$/, reader);
   router.post(/^\/api\/toons\/[1-9]\d{0,18}\/(?:like|bookmark)$/, reader);
   router.get("/api/users/me/bookmarks", reader);
+  router.get("/api/users/me/notifications", reader);
+  router.post("/api/users/me/notifications/read", reader);
   router.get("/api/users/me/profile", reader);
   router.patch("/api/users/me/profile", reader);
   router.post("/api/users/me/password", reader);

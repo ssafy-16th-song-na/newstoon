@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { createInbox } from "./readerNotifications.js";
 import { createPoll } from "./readerPoll.js";
 import { sessionExpiry } from "./readerSession.js";
 import { useReelNavigation } from "./reelNavigation.js";
@@ -109,7 +110,7 @@ watch(mobileSearchOpen, async (open) => {
 // Persisted Reader State
 const settings = ref(readStorage(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
 const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
-const notifications = ref([...INITIAL_NOTIFICATIONS]);
+const sampleNotifications = ref([...INITIAL_NOTIFICATIONS]);
 const selectedNoticeIdForUser = ref(null);
 
 // Unified Auth Modal State (Role toggle: "reader" | "admin")
@@ -167,6 +168,12 @@ function expireReader() {
     openAuthModal("reader");
   }
 }
+const inbox = createInbox({ expired: expireReader, notify: showToast });
+const notifications = computed(() => demo ? sampleNotifications.value : inbox.state.items);
+let inboxTimer;
+function refreshInbox() {
+  if (!demo && userToken.value && document.visibilityState === "visible") inbox.refresh();
+}
 const viewEvents = createViewEvents();
 const profileAge = createProfileAge({
   expired: expireReader,
@@ -190,6 +197,7 @@ function requestReaderLogin() {
 
 watch(userToken, token => {
   expiry.cancel();
+  if (!demo) inbox.reset(token);
   openVersion++;
   viewEvents.setReader(token);
   profileAge.reset();
@@ -235,7 +243,7 @@ async function refreshFeed() {
       return;
     }
     readerToons.value = reels;
-    notifications.value = notifications.value.filter(n => !n.toonId || reels.some(t => t.id === n.toonId));
+    if (demo) sampleNotifications.value = sampleNotifications.value.filter(n => !n.toonId || reels.some(t => t.id === n.toonId));
     activeToonId.value = reels[0].id;
     activeCutIndex.value = 0;
     feedStatus.value = demo ? "sample" : "ready";
@@ -362,12 +370,17 @@ function onKeyDown(e) {
 
 onMounted(() => {
   if (!publishedId && activeSection.value !== "admin") refreshFeed();
+  inboxTimer = window.setInterval(refreshInbox, 60000);
+  document.addEventListener("visibilitychange", refreshInbox);
   window.addEventListener("popstate", restoreFeed);
   window.addEventListener("online", viewEvents.retryPending);
   window.addEventListener("keydown", onKeyDown);
 });
 
 onUnmounted(() => {
+  window.clearInterval(inboxTimer);
+  document.removeEventListener("visibilitychange", refreshInbox);
+  inbox.reset(null);
   expiry.cancel();
   openVersion++;
   reactions.reset(null);
@@ -467,6 +480,7 @@ async function handleUserLogout() {
 
 function handleUserProfileUpdated(updatedUser) {
   currentUser.value = updatedUser;
+  refreshInbox();
   if (demo && updatedUser?.nickname) {
     settings.value = { ...settings.value, nickname: updatedUser.nickname };
   }
@@ -547,18 +561,20 @@ function handleUpdateSettings(partial) {
   }
 }
 
-function handleMarkAllRead() {
-  notifications.value = notifications.value.map((n) => ({ ...n, read: true }));
+async function handleMarkAllRead() {
+  if (demo) {
+    sampleNotifications.value = sampleNotifications.value.map(n => ({ ...n, read: true }));
+  } else if (!await inbox.mark()) return;
   showToast("모든 알림을 읽음으로 표시했습니다.");
 }
 
-function handleClickNotification(n) {
-  notifications.value = notifications.value.map((item) =>
-    item.id === n.id ? { ...item, read: true } : item
-  );
-  if (n.toonId) {
-    handleOpenToonInReels(n.toonId, false);
-  }
+async function handleClickNotification(n) {
+  if (demo) {
+    sampleNotifications.value = sampleNotifications.value.map(item =>
+      item.id === n.id ? { ...item, read: true } : item);
+  } else if (!await inbox.mark(n) || activeSection.value !== "notifications") return;
+  if (n.toonId) handleOpenToonInReels(n.toonId, false);
+  else if (n.noticeId) handleOpenUserNotices(n.noticeId);
 }
 
 function handleSelectCategory(catKey) {
@@ -590,6 +606,7 @@ const {
 watch(activeSection, section => {
   if (section === "reels") resetSlides();
   openVersion++;
+  if (section === "notifications") refreshInbox();
   if (section === "bookmarks" || section === "profile") reactions.bookmarks();
   if (section !== "admin" && feedStatus.value === "idle" && !publishedId) refreshFeed();
   if (section !== "notices") selectedNoticeIdForUser.value = null;
@@ -1045,6 +1062,10 @@ const showRightPanelOnDesktop = computed(
         <NotificationsView
           v-else-if="activeSection === 'notifications'"
           :notifications="notifications"
+          :status="demo ? 'ready' : inbox.state.status"
+          :enabled="demo || inbox.state.enabled"
+          @login="openAuthModal('reader')"
+          @retry="inbox.refresh"
           @mark-all-read="handleMarkAllRead"
           @click-notification="handleClickNotification"
         />
