@@ -68,4 +68,5 @@ frontend_build:
     - pnpm test:reactions
     - pnpm test:comments
     - pnpm test:variants
+    - node --test test/demo.test.js
     - pnpm build
