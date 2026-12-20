@@ -41,7 +41,7 @@ const domesticList = computed(() =>
         </span>
       </div>
       <span class="font-mono-num text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-        2026.12.10
+        {{ featured?.publishedAt?.replaceAll("-", ".") ?? "" }}
       </span>
     </div>
 
