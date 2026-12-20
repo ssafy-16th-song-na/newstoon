@@ -148,6 +148,17 @@ CREATE TABLE IF NOT EXISTS view_event (
 
 CREATE INDEX IF NOT EXISTS ix_view_event_time ON view_event(event_type, occurred_at, toon_id);
 
+-- KST 시작일별 건수를 저장하고 기간 도달률은 합산한 뒤 계산한다.
+CREATE TABLE IF NOT EXISTS daily_view_statistics (
+    start_date DATE NOT NULL,
+    source_provider VARCHAR(32) NOT NULL,
+    category VARCHAR(16) NOT NULL,
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    starts BIGINT NOT NULL CHECK (starts > 0),
+    finishes BIGINT NOT NULL CHECK (finishes >= 0 AND finishes <= starts),
+    PRIMARY KEY (start_date, source_provider, category, toon_id)
+);
+
 CREATE TABLE IF NOT EXISTS user_like (
     like_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,

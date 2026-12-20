@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -25,7 +26,9 @@ import static io.newstoon.batch.NewsToonCreateJob.NAME;
 
 @Service
 final class BatchLaunchService implements SmartInitializingSingleton {
+    private static final List<String> JOBS = List.of(NAME, DailyViewStatisticsJob.NAME);
     private final NewsToonCreateJob job;
+    private final DailyViewStatisticsJob statistics;
     private final JobRepository jobs;
     private final BatchExecutionMapper mapper;
     private final GmsRunGuard guard;
@@ -33,8 +36,9 @@ final class BatchLaunchService implements SmartInitializingSingleton {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("toon-batch").factory());
 
     BatchLaunchService(NewsToonCreateJob job, JobRepository jobs, BatchExecutionMapper mapper,
-                       GmsRunGuard guard) throws Exception {
+                       GmsRunGuard guard, DailyViewStatisticsJob statistics) throws Exception {
         this.job = job;
+        this.statistics = statistics;
         this.jobs = jobs;
         this.mapper = mapper;
         this.guard = guard;
@@ -47,9 +51,9 @@ final class BatchLaunchService implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         // 로컬 H2 파일은 한 프로세스만 연다. 서버가 요청을 받기 전, 비정상 종료된 실행의 상태만 정리한다.
-        Long interrupted = mapper.running(NAME);
-        if (interrupted != null) {
-            operator.recover(jobs.getJobExecution(interrupted));
+        for (String name : JOBS) {
+            Long interrupted = mapper.running(name);
+            if (interrupted != null) operator.recover(jobs.getJobExecution(interrupted));
         }
     }
 
@@ -93,6 +97,21 @@ final class BatchLaunchService implements SmartInitializingSingleton {
         return Receipt.of(job.launch(operator, provider, date, mode, key, null));
     }
 
+    synchronized Receipt aggregate(LocalDate date, String key) throws JobExecutionException {
+        if (key != null) {
+            Long existing = mapper.find(DailyViewStatisticsJob.NAME, "clientRequestId", key);
+            if (existing != null) {
+                var saved = jobs.getJobExecution(existing);
+                if (!date.equals(saved.getJobParameters().getLocalDate("date"))) {
+                    throw new Rejected("KEY_CONFLICT", existing);
+                }
+                return Receipt.of(saved);
+            }
+        }
+        checkIdle();
+        return Receipt.of(statistics.launch(operator, date, key));
+    }
+
     synchronized Receipt retry(long id, Mode mode, boolean confirmNotSent) throws JobExecutionException {
         if (!mapper.exists(id)) throw new Rejected("EXECUTION_NOT_FOUND", null);
         var previous = jobs.getJobExecution(id);
@@ -123,7 +142,9 @@ final class BatchLaunchService implements SmartInitializingSingleton {
     }
 
     private void checkIdle() {
-        Long active = mapper.running(NAME);
-        if (active != null) throw new Rejected("ALREADY_RUNNING", active);
+        for (String name : JOBS) {
+            Long active = mapper.running(name);
+            if (active != null) throw new Rejected("ALREADY_RUNNING", active);
+        }
     }
 }
