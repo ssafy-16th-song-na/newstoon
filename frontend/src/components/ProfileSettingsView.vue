@@ -16,10 +16,12 @@ import {
   User,
 } from "lucide-vue-next";
 import { CHARACTER_STYLES } from "../data/mockToons.js";
+import { ageLabels } from "../profileAge.js";
 
 const props = defineProps({
   user: { type: Object, default: null },
   userToken: { type: String, default: null },
+  profileAge: { type: Object, required: true },
   settings: { type: Object, required: true },
   likedToons: { type: Array, default: () => [] },
   bookmarkedToons: { type: Array, default: () => [] },
@@ -59,14 +61,12 @@ const INTEREST_OPTIONS = [
   { key: "GLOBAL", label: "글로벌" },
 ];
 
-const AGE_LABELS = {
-  "10s": "10대",
-  "20s": "20대",
-  "30s": "30대",
-  "40s": "40대",
-  "50p": "50대 이상",
-  UNSPECIFIED: "미선택",
-};
+const age = props.profileAge.state;
+const agePlaceholder = computed(() => {
+  if (age.status === "loadError") return "조회 실패";
+  if (age.status === "idle" || age.status === "loading") return "불러오는 중…";
+  return null;
+});
 
 const GENDER_LABELS = {
   FEMALE: "여성",
@@ -367,7 +367,7 @@ async function handleDeleteAccount() {
           <p>
             연령대
             <strong class="text-[#171717] dark:text-[#EDEDEA]">
-              {{ AGE_LABELS[user.ageGroup] || "미선택" }}
+              {{ ageLabels[user.ageGroup] || "미선택" }}
             </strong>
           </p>
           <p>
@@ -378,6 +378,57 @@ async function handleDeleteAccount() {
           </p>
         </div>
       </div>
+
+      <form
+        v-if="!demo && user"
+        class="flex flex-col gap-3 border-b border-[#E8E5DC] px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#2A2926]"
+        @submit.prevent="profileAge.save"
+      >
+        <div class="space-y-1">
+          <label for="reader-age" class="text-sm font-bold text-[#171717] dark:text-[#EDEDEA]">
+            연령대 <span class="text-xs font-normal text-[#6E6C64] dark:text-[#A4A29A]">(선택)</span>
+          </label>
+          <p id="age-hint" class="text-xs leading-5 text-[#6E6C64] dark:text-[#A4A29A]">
+            기사별 독자 통계에 사용합니다. ‘선택 안 함’으로 저장하면 연령대가 삭제됩니다.
+          </p>
+          <p v-if="age.status === 'loadError'" role="alert" class="text-xs text-[#B8321B] dark:text-[#FF9B89]">
+            연령대를 불러오지 못했습니다.
+          </p>
+          <p v-else-if="age.status === 'saveError'" role="alert" class="text-xs text-[#B8321B] dark:text-[#FF9B89]">
+            저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.
+          </p>
+          <p v-else-if="age.status === 'saved'" role="status" class="text-xs font-semibold text-[#1F6E43] dark:text-[#5AB37D]">
+            {{ age.saved === null ? "연령대 선택을 해제했습니다." : "연령대를 저장했습니다." }}
+          </p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <select
+            id="reader-age"
+            :value="agePlaceholder ? '' : age.draft ?? ''"
+            aria-describedby="age-hint"
+            :disabled="!!agePlaceholder || age.status === 'saving'"
+            class="min-w-32 flex-1 rounded-md border border-[#DDD9CE] bg-[#FAF9F6] px-3 py-2 text-sm text-[#171717] disabled:opacity-60 dark:border-[#45433E] dark:bg-[#22211E] dark:text-[#EDEDEA]"
+            @change="profileAge.select($event.target.value || null)"
+          >
+            <option value="">{{ agePlaceholder ?? "선택 안 함" }}</option>
+            <option v-for="(label, key) in ageLabels" :key="key" :value="key">{{ label }}</option>
+          </select>
+          <button
+            v-if="age.status === 'loadError'"
+            type="button"
+            class="rounded-md border border-current px-4 py-2 text-sm font-semibold"
+            @click="profileAge.reload"
+          >다시 불러오기</button>
+          <button
+            v-else
+            type="submit"
+            :disabled="!profileAge.canSave()"
+            class="rounded-md bg-[#171717] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#EDEDEA] dark:text-[#141413]"
+          >
+            {{ age.status === "saving" ? "저장 중…" : age.status === "saveError" ? "다시 저장" : "저장" }}
+          </button>
+        </div>
+      </form>
 
       <!-- 3-Column Activity KPI Strip -->
       <div
@@ -557,11 +608,7 @@ async function handleDeleteAccount() {
               class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none"
             >
               <option value="UNSPECIFIED">선택 안 함</option>
-              <option value="10s">10대</option>
-              <option value="20s">20대</option>
-              <option value="30s">30대</option>
-              <option value="40s">40대</option>
-              <option value="50p">50대 이상</option>
+              <option v-for="(label, key) in ageLabels" :key="key" :value="key">{{ label }}</option>
             </select>
           </div>
 
