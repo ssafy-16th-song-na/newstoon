@@ -13,7 +13,13 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = (process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({
+  limit: "256kb",
+  verify(req, _res, bytes) {
+    // Keep duplicate keys visible to Spring's strict age-group JSON parser.
+    if (req.method === "PATCH" && req.path === "/api/auth/me/age-group") req.ageGroupBody = bytes;
+  },
+}));
 
 // Reader prototype sessions
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
