@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { createPoll } from "./readerPoll.js";
 import { sessionExpiry } from "./readerSession.js";
 import { useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
@@ -290,6 +291,13 @@ const activeToon = computed(
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
 // Search and category changes can replace the visible article without a stepper click.
 watch(currentArticleId, resetSlides);
+const poll = createPoll({ login: () => openAuthModal("reader"), expired: expireReader, notify: showToast });
+watch([currentArticleId, userToken, activeSection, feedStatus], ([id, token, section, status]) => {
+  const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
+  poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value.category);
+}, { immediate: true });
+const shownPoll = computed(() => demo ? activeToon.value.poll : poll.state.poll);
+const selectedVote = computed(() => demo ? pollVotes.value[activeToon.value.id] || null : poll.state.choice);
 watch(activeCutIndex, () => {
   if (activeCutIndex.value !== 3) ending.value = false;
 });
@@ -402,6 +410,10 @@ function handleToggleBookmark(toonId) {
 }
 
 function handleVote(choice) {
+  if (!demo) {
+    isPlaying.value = false;
+    return poll.sync(choice);
+  }
   pollVotes.value = { ...pollVotes.value, [activeToon.value.id]: choice };
   const label =
     choice === "A"
@@ -925,7 +937,10 @@ const showRightPanelOnDesktop = computed(
             :is-liked="activeToon.liked"
             :is-bookmarked="activeToon.bookmarked"
             :comments-count="activeToon.commentsCount"
-            :user-vote="pollVotes[activeToon.id] || null"
+            :user-vote="selectedVote"
+            :poll="shownPoll"
+            :vote-busy="poll.state.busy"
+            :vote-failed="poll.state.failed"
             :style-preset="activeStylePreset"
             :custom-style-label="activeVariant?.styleLabel"
             @select-cut="selectCut"
@@ -965,7 +980,10 @@ const showRightPanelOnDesktop = computed(
               :is-liked="activeToon.liked"
               :is-bookmarked="activeToon.bookmarked"
               :comments-count="activeToon.commentsCount"
-              :user-vote="pollVotes[activeToon.id] || null"
+              :user-vote="selectedVote"
+              :poll="shownPoll"
+              :vote-busy="poll.state.busy"
+              :vote-failed="poll.state.failed"
               :style-preset="activeStylePreset"
               :custom-style-label="activeVariant?.styleLabel"
               @select-cut="selectCut"
