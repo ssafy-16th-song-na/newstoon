@@ -18,7 +18,6 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_TOONS,
 } from "./data/mockToons.js";
-import { PUBLISHER_STATS } from "./data/adminData.js";
 import { useHomeNotices } from "./notices.js";
 import NewsToonLogo from "./components/NewsToonLogo.vue";
 import SidebarNav from "./components/SidebarNav.vue";
@@ -1018,8 +1017,6 @@ const showRightPanelOnDesktop = computed(
         <AdminDashboardView
           v-else-if="activeSection === 'admin' && isAdminAuthenticated"
           :route="route"
-          :publisher-stats="PUBLISHER_STATS"
-          :toons-count="readerToons.length"
           :admin-email="adminEmail || ''"
           :failed-batch-count="failedBatchesCount"
           @navigate="navigateAdmin"
