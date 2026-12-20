@@ -135,7 +135,7 @@ const tabs = computed(() => [
           <div
             class="pt-1 flex items-center justify-between text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]"
           >
-            <span>{{ toon.sourceName }} · {{ toon.licenseType }}</span>
+            <span>[1] {{ toon.sourceName }} · {{ toon.licenseType }}</span>
             <a
               :href="toon.sourceUrl"
               target="_blank"
@@ -162,7 +162,7 @@ const tabs = computed(() => [
       </template>
 
       <!-- TAB 2: 기사 원문 · 4컷 대본 -->
-      <div v-else-if="activeTab === 'detail'" class="space-y-5">
+      <div v-else-if="activeTab === 'detail'" class="space-y-5 [overflow-wrap:anywhere]">
         <div class="space-y-2">
           <div class="flex items-center gap-2 text-[12px] text-[#6E6C64] dark:text-[#8E8C84]">
             <span class="font-bold text-[#D9381E]">{{ toon.categoryLabel }}</span>
@@ -177,7 +177,7 @@ const tabs = computed(() => [
             {{ toon.title }}
           </h2>
           <p class="text-[13.5px] text-[#3F3E39] dark:text-[#C5C3BB] leading-[1.7]">
-            {{ toon.fullArticleContext }}
+            <a class="underline underline-offset-2" :href="toon.sourceUrl" target="_blank" rel="noopener noreferrer">[1] {{ toon.fullArticleContext || toon.title }}</a>
           </p>
         </div>
 
@@ -185,7 +185,7 @@ const tabs = computed(() => [
           class="rounded-lg border border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#201F1C] p-3.5 flex items-center justify-between gap-3"
         >
           <div class="space-y-0.5 min-w-0">
-            <p class="text-[13px] font-bold text-[#171717] dark:text-[#EDEDEA] truncate">
+            <p class="text-[13px] font-bold text-[#171717] dark:text-[#EDEDEA]">
               {{ toon.sourceAuthor ? toon.sourceAuthor + ' · ' : '' }}{{ toon.sourceName }}
             </p>
             <p class="text-[11.5px] text-[#1F6E43] dark:text-[#5AB37D] font-medium">
