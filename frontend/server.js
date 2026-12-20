@@ -16,7 +16,8 @@ const HOST = (process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
 app.use(express.json({
   limit: "256kb",
   verify(req, _res, bytes) {
-    // Keep duplicate keys visible to Spring's strict age-group JSON parser.
+    // Preserve duplicate keys for strict validation in Spring.
+    if (req.method === "POST" && req.path.endsWith("/view-events")) req.viewEventBody = bytes;
     if (req.method === "PATCH" && req.path === "/api/auth/me/age-group") req.ageGroupBody = bytes;
   },
 }));

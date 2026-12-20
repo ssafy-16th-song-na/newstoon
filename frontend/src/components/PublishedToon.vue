@@ -2,12 +2,16 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { adjacentCut, readerKey } from "../reelNavigation.js";
 import { toReelCuts } from "../readerReels.js";
+import { useViewExposure } from "../viewExposure.js";
 import CutOverview from "./CutOverview.vue";
 
 import { useReaderChat } from "../readerChat.js";
 import ArticleChat from "./ArticleChat.vue";
 
-const props = defineProps({ id: { type: String, required: true } });
+const props = defineProps({
+  id: { type: String, required: true },
+  events: { type: Object, default: null },
+});
 const toon = ref(null);
 const chat = useReaderChat(() => toon.value?.id);
 const error = ref("");
@@ -17,6 +21,11 @@ const external = link => /^https?:\/\//i.test(link) ? link : undefined;
 
 const overview = ref(false);
 const article = ref(null);
+useViewExposure(article, () => ({
+  events: toon.value?.mock ? null : props.events, id: toon.value?.id,
+  cuts: overview.value ? toon.value.cuts : cut.value ? [cut.value] : [],
+  ending: !overview.value && index.value === 5,
+}));
 const gridIndex = computed(() => Math.min(3, Math.max(0, index.value - 1)));
 
 async function openCut(i) {
@@ -76,7 +85,7 @@ onMounted(async () => {
         <div v-if="overview" class="h-[min(65vh,490px)] min-h-[340px]">
           <CutOverview :cuts="toon.cuts" :active-cut-index="gridIndex" @select="openCut" />
         </div>
-        <img v-else-if="index < 5" class="w-full max-h-[60vh] object-contain rounded-md"
+        <img v-else-if="index < 5" :key="index" class="w-full max-h-[60vh] object-contain rounded-md"
           :src="cut?.imageUrl ?? toon.thumbnailUrl" :alt="cut?.altText ?? toon.title" />
         <template v-if="!overview && cut">
           <p class="font-bold">{{ cut.speakerName }} {{ cut.captionText }}</p>
@@ -84,7 +93,7 @@ onMounted(async () => {
         </template>
         <template v-else>
           <p v-if="!overview && index === 5">{{ toon.summary }}</p>
-          <p class="text-sm leading-relaxed">[1] {{ toon.source.author }} {{ toon.source.publisher }} ({{ toon.source.publishedDate }}).
+          <p :data-view-end="!overview && index === 5 ? '' : null" class="text-sm leading-relaxed">[1] {{ toon.source.author }} {{ toon.source.publisher }} ({{ toon.source.publishedDate }}).
             <a class="underline" :href="external(toon.source.url)" target="_blank" rel="noopener noreferrer">{{ toon.source.title }}</a>
             · <a class="underline" :href="external(toon.source.license.url)" target="_blank" rel="noopener noreferrer">{{ toon.source.license.code }}</a>
             · {{ toon.source.adaptation }}

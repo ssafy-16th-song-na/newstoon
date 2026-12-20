@@ -135,14 +135,24 @@ export function adminProxy(request = fetch) {
   }));
 
   const comments = /^\/api\/toons\/[1-9]\d{0,18}\/comments$/;
+  const viewEvents = /^\/api\/toons\/[1-9]\d{0,18}\/view-events$/;
   const reader = handle(async (req, res) => {
     const authorization = req.get("Authorization");
     const publicRead = (comments.test(req.path) || variantImage.test(req.path)) && ["GET", "HEAD"].includes(req.method);
-    if ((!publicRead || authorization !== undefined) && !/^Bearer [\w.-]+$/.test(authorization ?? "")) {
+    if (((!publicRead && !viewEvents.test(req.path)) || authorization !== undefined) && !/^Bearer [\w.-]+$/.test(authorization ?? "")) {
       return res.status(401).json({ code: "AUTH_REQUIRED" });
     }
     const headers = authorization ? { Authorization: authorization } : {};
     const init = { method: req.method, headers };
+    if (viewEvents.test(req.path)) {
+      const fields = ["viewSessionId", "eventType", "occurredAt"];
+      if (req.originalUrl !== req.path || Object.keys(req.body ?? {}).length !== fields.length ||
+          !fields.every(key => typeof req.body[key] === "string")) {
+        return res.status(400).json({ code: "INVALID_PARAMETER" });
+      }
+      headers["Content-Type"] = "application/json";
+      init.body = req.viewEventBody ?? JSON.stringify(req.body);
+    }
     if (req.path === "/api/auth/me/age-group") {
       if (req.originalUrl !== req.path || !Object.hasOwn(req.body ?? {}, "ageGroup") ||
           Object.keys(req.body).length !== 1 ||
@@ -184,6 +194,7 @@ export function adminProxy(request = fetch) {
   });
   router.get(/^\/api\/auth\/me$/, reader);
   router.patch(/^\/api\/auth\/me\/age-group$/, reader);
+  router.post(viewEvents, reader);
   router.post(variants, reader);
   router.get(variantImage, reader);
   router.get(comments, reader);
@@ -193,7 +204,7 @@ export function adminProxy(request = fetch) {
   router.post(/^\/api\/toons\/[1-9]\d{0,18}\/(?:like|bookmark)$/, reader);
   router.get("/api/users/me/bookmarks", reader);
 
-  // Public detail GET counts a view. Preserve HEAD for visibility checks.
+  // Only the dedicated event route records a view.
   router.get([publicNotices, "/api/styles", variants], handle(async (req, res) => {
     const response = await upstream(req.originalUrl, { method: req.method });
     if (req.method === "HEAD") return res.status(response.status).end();

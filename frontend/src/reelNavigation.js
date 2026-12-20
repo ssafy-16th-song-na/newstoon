@@ -26,19 +26,37 @@ export function readerKey(event, inGrid) {
 
 export function useReelNavigation(initialMode) {
   const activeCutIndex = ref(0);
+  const ending = ref(false);
   const viewMode = ref(initialMode === "grid" ? "grid" : "reels");
   const isPlaying = ref(viewMode.value === "reels");
 
   function changeViewMode(mode) {
+    ending.value = false;
     if (mode === "grid") isPlaying.value = false;
     viewMode.value = mode;
   }
 
   function selectCut(index) {
     if (!Number.isInteger(index) || index < 0 || index > 3) return;
+    ending.value = false;
     activeCutIndex.value = index;
     // Manual selection from the overview stays still until the reader resumes.
     if (viewMode.value === "grid") changeViewMode("reels");
+  }
+
+  function showEnding() {
+    changeViewMode("reels");
+    activeCutIndex.value = 3;
+    ending.value = true;
+  }
+
+  function nextCut() {
+    if (viewMode.value === "reels" && !ending.value && activeCutIndex.value === 3) {
+      showEnding();
+    } else {
+      activeCutIndex.value = adjacentCut(activeCutIndex.value, 1);
+      ending.value = false;
+    }
   }
 
   function navigate(event, previousArticle, nextArticle) {
@@ -48,12 +66,15 @@ export function useReelNavigation(initialMode) {
     switch (action) {
       case "previousArticle": return previousArticle();
       case "nextArticle": return nextArticle();
-      case "previousCut": activeCutIndex.value = adjacentCut(activeCutIndex.value, -1); break;
-      case "nextCut": activeCutIndex.value = adjacentCut(activeCutIndex.value, 1); break;
+      case "previousCut":
+        if (ending.value) ending.value = false;
+        else activeCutIndex.value = adjacentCut(activeCutIndex.value, -1);
+        break;
+      case "nextCut": nextCut(); break;
       case "openCut": selectCut(activeCutIndex.value); break;
       case "play": isPlaying.value = !isPlaying.value; break;
     }
   }
 
-  return { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate };
+  return { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut };
 }

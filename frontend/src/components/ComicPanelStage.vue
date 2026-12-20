@@ -11,7 +11,7 @@ const props = defineProps({
   customStyleLabel: { type: String, default: "" },
 });
 
-const emit = defineEmits(["selectCut"]);
+const emit = defineEmits(["selectCut", "nextCut"]);
 
 const currentCut = computed(() => props.cuts[props.activeCutIndex] || props.cuts[0]);
 const single = ref(null);
@@ -136,8 +136,8 @@ watch(() => props.viewMode, mode => {
     <button
       type="button"
       class="absolute inset-y-0 right-0 w-2/3 z-20 cursor-pointer bg-transparent focus-visible:outline-none"
-      aria-label="다음 컷 보기"
-      @click="emit('selectCut', (activeCutIndex + 1) % cuts.length)"
+      :aria-label="activeCutIndex === 3 ? '마무리와 출처 보기' : '다음 컷 보기'"
+      @click="emit('nextCut')"
     />
   </div>
 </template>
