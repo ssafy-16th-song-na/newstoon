@@ -15,6 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
@@ -30,6 +32,8 @@ public class EvidenceImporter {
 
     private record FileData(int schemaVersion, List<ArticleEvidence> articles) {}
 
+    public record SourceKey(String provider, String articleKey, String revision) {}
+
     private final ArticleMapper articles;
     private final EvidenceStore store;
 
@@ -40,14 +44,25 @@ public class EvidenceImporter {
 
     @Transactional
     public Changes run(Path file) {
+        return save(read(file));
+    }
+
+    @Transactional
+    public Changes forSeed(Path file, Set<SourceKey> expected) {
         var data = read(file);
-        if (data.schemaVersion() != 1 || data.articles() == null || data.articles().isEmpty()) {
-            throw new IllegalArgumentException("버전 1의 기사별 근거 자료가 필요합니다.");
+        var actual = data.articles().stream()
+                .map(a -> new SourceKey(a.sourceProvider(), a.sourceArticleKey(), a.sourceRevision()))
+                .collect(Collectors.toSet());
+        if (!actual.equals(expected) || actual.size() != data.articles().size()) {
+            throw new IllegalArgumentException("시드와 근거 자료의 기사 목록 또는 수정 차수가 다릅니다.");
         }
+        return save(data);
+    }
+
+    private Changes save(FileData data) {
         var result = new Changes(0, 0, 0);
         var seen = new HashSet<Long>();
         for (var evidence : data.articles()) {
-            if (evidence == null) throw new IllegalArgumentException("빈 기사 항목입니다.");
             var id = articles.findIdBySource(evidence.sourceProvider(), evidence.sourceArticleKey())
                     .orElseThrow(() -> new IllegalArgumentException("해당 기사를 먼저 등록하세요."));
             if (!seen.add(id)) throw new IllegalArgumentException("같은 기사 묶음이 반복됩니다.");
@@ -67,7 +82,11 @@ public class EvidenceImporter {
             if (!tree.path("schemaVersion").isIntegralNumber() || !tree.path("articles").isArray()) {
                 throw new IllegalArgumentException("evidence.json 형식을 확인하세요.");
             }
-            return JSON.treeToValue(tree, FileData.class);
+            var data = JSON.treeToValue(tree, FileData.class);
+            if (data.schemaVersion() != 1 || data.articles().isEmpty() || data.articles().contains(null)) {
+                throw new IllegalArgumentException("버전 1의 기사별 근거 자료가 필요합니다.");
+            }
+            return data;
         } catch (IOException | JacksonException e) {
             throw new IllegalArgumentException("근거 자료의 파일 형식과 입력값을 확인하세요.");
         }

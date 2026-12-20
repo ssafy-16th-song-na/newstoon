@@ -1,0 +1,1130 @@
+{
+  "schemaVersion": 1,
+  "articles": [
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977599",
+      "sourceRevision": "14",
+      "documents": [
+        {
+          "id": "k-dpp",
+          "kind": "ARTICLE",
+          "title": "2036년 폐기물 순환이용률 82.1%로…매립률은 절반으로 낮춘다",
+          "publisher": "기후에너지환경부",
+          "author": null,
+          "publishedDate": "2026-12-09",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977599",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "k-dpp-audience",
+              "locator": "지속가능한 순환 체계…전주기 제도 혁신 중 ‘한국형 디지털제품여권’ 문단",
+              "text": "한국형 디지털제품여권(K-DPP) 도입 계획은 정보를 쓰는 사람에 따라 제공할 내용을 구분한다. 소비자는 제품의 수명과 환경성을, 수리·재활용 업체는 핵심 부품이 있는 곳과 제품을 해체하는 방법을 확인할 수 있도록 할 계획이다."
+            }
+          ]
+        },
+        {
+          "id": "eu-dpp",
+          "kind": "SUPPLEMENT",
+          "title": "Frequently Asked Questions on the Digital Product Passport (DPP)",
+          "publisher": "European Commission",
+          "author": null,
+          "publishedDate": null,
+          "language": "EN",
+          "url": "https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/explore-our-faqs_en",
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "eu-dpp-scan",
+              "locator": "Consumers · 14. How can consumers access the DPP?",
+              "text": "유럽연합 집행위원회는 소비자가 제품이나 포장, 동봉 문서에 표시된 코드를 스캔해 디지털제품여권(DPP)을 열 수 있다고 안내한다. QR 코드는 그 예시 중 하나다."
+            },
+            {
+              "id": "eu-dpp-devices",
+              "locator": "Consumers · 15. What if a consumer does not own a smartphone?",
+              "text": "EU의 디지털제품여권 안내에 따르면 스마트폰이 없어도 온라인 쇼핑 중 노트북으로 여권을 열 수 있다. 일부 매장에서는 전용 기기나 키오스크로 확인할 수도 있다."
+            }
+          ],
+          "license": {
+            "code": "CC_BY_4_0",
+            "url": "https://commission.europa.eu/legal-notice_en"
+          }
+        }
+      ]
+    },
+    {
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/?p=861534",
+      "sourceRevision": null,
+      "documents": [
+        {
+          "id": "rajab",
+          "kind": "ARTICLE",
+          "title": "Bahrain’s Nabeel Rajab: Milestones in a remarkable human rights career and a transnational legacy",
+          "publisher": "Global Voices",
+          "author": "Khalid Ibrahim",
+          "publishedDate": "2026-12-08",
+          "language": "EN",
+          "url": "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/",
+          "license": {
+            "code": "CC_BY",
+            "url": "https://creativecommons.org/licenses/by/3.0/"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "rajab-role",
+              "locator": "Establishment of the Gulf Centre for Human Rights (GCHR) · 첫 문단",
+              "text": "나빌 라자브(Nabeel Rajab)는 2011년 걸프 인권센터(GCHR)의 공식 설립을 주도했고, 같은 해 초대 사무국장(executive director)을 맡았다."
+            },
+            {
+              "id": "rajab-early",
+              "locator": "초기 활동 중 Migrant Workers Protection Society 설립 문단",
+              "text": "나빌 라자브가 2003년에 설립한 단체는 이주노동자 보호를 위한 Migrant Workers Protection Society다."
+            }
+          ]
+        },
+        {
+          "id": "gchr",
+          "kind": "SUPPLEMENT",
+          "title": "Our Purpose",
+          "publisher": "Gulf Centre for Human Rights",
+          "author": null,
+          "publishedDate": null,
+          "language": "EN",
+          "url": "https://www.gc4hr.org/our-purpose/",
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "gchr-outreach",
+              "locator": "Connecting the Gulf Region to international communities",
+              "text": "걸프 인권센터(GCHR)는 영어와 아랍어로 보고서와 호소문을 발행한다. 국제사회에 걸프 지역의 인권 상황을 알리는 자료다."
+            },
+            {
+              "id": "gchr-support",
+              "locator": "Connecting the Gulf Region to international communities",
+              "text": "걸프 인권센터(GCHR)는 인권 활동가에게 역량 강화 교육과 긴급 지원을 제공한다. 활동가가 전문가와 토론할 기회도 만든다."
+            }
+          ],
+          "license": {
+            "code": "ALL_RIGHTS_RESERVED",
+            "url": "https://www.gc4hr.org/our-purpose/"
+          }
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148976086",
+      "sourceRevision": "11",
+      "documents": [
+        {
+          "id": "access",
+          "kind": "ARTICLE",
+          "title": "\"무장애 관광환경 조성\"…문체부, '열린 관광지' 30곳 선정",
+          "publisher": "문화체육관광부",
+          "author": null,
+          "publishedDate": "2026-11-19",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976086",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "access-main",
+              "locator": "본문 1~2문단 · 선정 대상",
+              "text": "문화체육관광부와 한국관광공사는 2027년 열린 관광지로 양평 용문산관광지, 강릉 경포해변 등 30곳을 선정했다. 서면 심사와 전문가·이용자 현장 평가를 거쳤다."
+            },
+            {
+              "id": "access-detail",
+              "locator": "본문 5~7문단 · 접근성 개선",
+              "text": "열린 관광지 조성 사업은 관광지별 시설과 정보 접근성을 개선한다. 장애인 화장실과 주차장, 보행로 등이 대상이다."
+            }
+          ]
+        },
+        {
+          "id": "access-context",
+          "kind": "SUPPLEMENT",
+          "title": "저상 시내버스 보급률 51.8%…국민 3명 중 1명 '교통약자'",
+          "publisher": "국토교통부",
+          "author": null,
+          "publishedDate": "2026-11-27",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976657",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "access-background",
+              "locator": "본문 1~2문단 · 교통약자 이동편의 조사",
+              "text": "국토교통부 조사에서 2025년 전국 저상 시내버스 보급률은 51.8%였다. 관광지별 노선 운행 여부와는 구분되는 전국 수치다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148975571",
+      "sourceRevision": "9",
+      "documents": [
+        {
+          "id": "ai-watch",
+          "kind": "ARTICLE",
+          "title": "국민이 직접 오류 찾아낸다…'AI 안전 지킴이' 출범",
+          "publisher": "과학기술정보통신부",
+          "author": null,
+          "publishedDate": "2026-11-12",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975571",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "ai-watch-main",
+              "locator": "본문 1~2문단 · 발대식과 역할",
+              "text": "과학기술정보통신부와 인공지능안전연구소는 시민이 AI의 정보 오류를 직접 발견해 제보하는 AI 안전 지킴이를 출범시켰다."
+            },
+            {
+              "id": "ai-watch-detail",
+              "locator": "본문 6~8문단 · 선발과 활동 기간",
+              "text": "AI 안전 지킴이는 두 차례 공개 모집에 지원한 138명 중 80명으로 구성됐다. 2027년 8월까지 AI 오류와 위험 사례를 찾는다."
+            }
+          ]
+        },
+        {
+          "id": "ai-watch-context",
+          "kind": "SUPPLEMENT",
+          "title": "‘한국 AI안전연구소’ 출범…AI 위협에 체계적·전문적 대응",
+          "publisher": "과학기술정보통신부",
+          "author": null,
+          "publishedDate": "2024-11-27",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148936794",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "ai-watch-background",
+              "locator": "AI안전연구소 개소식의 연구소 비전 및 운영계획",
+              "text": "AI안전연구소는 AI 활용 과정의 위험을 평가하고 위험을 줄이는 정책과 기술을 개발해 보급하는 역할을 맡는다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148976785",
+      "sourceRevision": "10",
+      "documents": [
+        {
+          "id": "childcare",
+          "kind": "ARTICLE",
+          "title": "초등돌봄 정보·신청 한 곳에서…정부24 '온동네 돌봄' 서비스",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-11-30",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976785",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "childcare-main",
+              "locator": "본문 1~3문단 · 서비스 시작",
+              "text": "2026년 12월 1일 오전 8시부터 초등학생 학부모는 정부24의 온동네 돌봄에서 학교돌봄과 지역돌봄기관을 함께 조회하고 온라인 신청할 수 있다."
+            },
+            {
+              "id": "childcare-detail",
+              "locator": "본문 5~7문단 · 지도와 서류 제출",
+              "text": "온동네 돌봄에서는 지도로 주변 돌봄 시설을 찾은 뒤 신청 화면으로 이동해 필요한 서류를 온라인으로 제출할 수 있다."
+            }
+          ]
+        },
+        {
+          "id": "childcare-context",
+          "kind": "SUPPLEMENT",
+          "title": "초3에 50만 원 '방과후 이용권' 제공…'온동네 초등돌봄·교육' 추진",
+          "publisher": "교육부",
+          "author": null,
+          "publishedDate": "2026-02-03",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148958996",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "childcare-background",
+              "locator": "지역사회와 학교의 협력 체계 구축 중 지역 초등돌봄·교육협의체",
+              "text": "교육부가 발표한 지역 초등돌봄·교육협의체에는 지방자치단체와 교육청 또는 교육지원청 등이 함께 참여한다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148975587",
+      "sourceRevision": "15",
+      "documents": [
+        {
+          "id": "chips",
+          "kind": "ARTICLE",
+          "title": "자율주행차·로봇 등 탑재 AI칩 10종, 2030년까지 개발",
+          "publisher": "산업통상부",
+          "author": null,
+          "publishedDate": "2026-11-12",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975587",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "chips-main",
+              "locator": "본문 1~3문단 · 개발 일정과 용도",
+              "text": "산업통상부는 자율주행차, 스마트가전, 로봇 등에 쓸 국산 온디바이스 AI반도체 10종을 2030년까지 개발하고 검증하는 계획을 발표했다."
+            },
+            {
+              "id": "chips-detail",
+              "locator": "본문 4~5문단 · 제품 공동 개발",
+              "text": "수요기업과 국내 반도체 설계사, 소프트웨어 기업은 실제 제품에 넣을 AI반도체와 탑재 모듈, 구동 소프트웨어를 함께 개발하고 실증한다."
+            }
+          ]
+        },
+        {
+          "id": "chips-context",
+          "kind": "SUPPLEMENT",
+          "title": "'피지컬 AI' 핵심부품 3종 육성한다…내년 개발 본격화",
+          "publisher": "정책브리핑",
+          "author": null,
+          "publishedDate": "2026-11-11",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975494",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "chips-background",
+              "locator": "본문 1~2문단 · 피지컬 AI 핵심부품 개발 대상",
+              "text": "피지컬 AI에 필요한 부품을 지원하는 별도 사업은 차세대 센서, 구동 장치인 액추에이터, 휴머노이드용 이차전지를 대상으로 한다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148975638",
+      "sourceRevision": "7",
+      "documents": [
+        {
+          "id": "driving",
+          "kind": "ARTICLE",
+          "title": "정부, '해외 운전 시 유의 사항' 문자 서비스 시행…원스톱 확인",
+          "publisher": "재외동포청",
+          "author": null,
+          "publishedDate": "2026-11-13",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975638",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "driving-main",
+              "locator": "본문 1~2문단 · 알림을 받는 사람",
+              "text": "재외동포청은 경찰청, 한국도로교통공단과 함께 2026년 11월 16일부터 국제운전면허증 발급자에게 해외 운전 안내 문자를 제공한다고 밝혔다."
+            },
+            {
+              "id": "driving-detail",
+              "locator": "본문 4~6문단 · 국가별 안내 정보",
+              "text": "해외 운전 문자 서비스는 국제운전면허증을 사용할 수 있는 국가와 각국 운전 유의 사항을 안내한다. 재외공관이 제공하는 정보를 도로교통공단 알림과 연결한다."
+            }
+          ]
+        },
+        {
+          "id": "driving-context",
+          "kind": "SUPPLEMENT",
+          "title": "16일부터 ‘영문 운전면허증’ 발급…33개국서 사용 가능",
+          "publisher": "경찰청",
+          "author": null,
+          "publishedDate": "2019-09-16",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148864675",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "driving-background",
+              "locator": "영문 운전면허증 뒷면의 표기 항목",
+              "text": "경찰청의 2019년 영문 운전면허증 안내에 따르면 면허증 뒷면에 이름, 생년월일, 면허번호, 운전할 수 있는 차종 등이 영어로 표시된다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977583",
+      "sourceRevision": "10",
+      "documents": [
+        {
+          "id": "farm",
+          "kind": "ARTICLE",
+          "title": "내년 공공임대 농지 6220ha 매입…청년·후계농 7500명에 공급",
+          "publisher": "농림축산식품부",
+          "author": null,
+          "publishedDate": "2026-12-09",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977583",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "farm-main",
+              "locator": "본문 1~3문단 · 공공임대 농지 공급 계획",
+              "text": "농림축산식품부는 2027년 공공임대용 농지 6220ha를 매입해 청년·후계농 등 약 7500명에게 공급할 계획이다."
+            },
+            {
+              "id": "farm-detail",
+              "locator": "본문 2~3문단 · 농지 매입 예산",
+              "text": "2027년 공공임대용 농지매입 예산은 2조 3947억 원이다. 농지연금 예산은 별도로 3809억 원이다."
+            }
+          ]
+        },
+        {
+          "id": "farm-context",
+          "kind": "SUPPLEMENT",
+          "title": "2027년 예산 825조 원 확정…양극화 해소·민생안정 대폭 보강",
+          "publisher": "기획예산처",
+          "author": null,
+          "publishedDate": "2026-12-03",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977090",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "farm-background",
+              "locator": "본문 33문단 · 2027년 예산 확정안의 공공임대용 농지 매입 면적",
+              "text": "기획예산처의 2027년 예산 설명에서 공공임대용 농지 매입 면적은 정부안 3000ha에서 6220ha로 늘었다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977377",
+      "sourceRevision": "6",
+      "documents": [
+        {
+          "id": "freelance",
+          "kind": "ARTICLE",
+          "title": "프리랜서·노무제공자 지원 혜택, '정부24 혜택알리미'서 맞춤 안내",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-12-07",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977377",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "freelance-main",
+              "locator": "본문 1~3문단 · 혜택알리미 안내 범위",
+              "text": "프리랜서와 노무제공자는 정부24 혜택알리미에서 고용·산재보험, 출산 지원금, 직업훈련과 체불 대응 지원의 내용과 신청 시기를 확인할 수 있다."
+            },
+            {
+              "id": "freelance-detail",
+              "locator": "본문 9문단 · 고용보험 미적용자 출산급여",
+              "text": "기사에 소개된 고용보험 미적용자 출산급여는 고용24 또는 가까운 고용복지플러스센터에서 신청하며 지원액은 최대 150만 원이다."
+            }
+          ]
+        },
+        {
+          "id": "freelance-context",
+          "kind": "SUPPLEMENT",
+          "title": "12월부터 정부 혜택 19개 자동 신청…'혜택 알리미' 시범 운영",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-11-30",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976793",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "freelance-background",
+              "locator": "본문 1~6문단 · 혜택알리미의 자동 신청 사전 동의",
+              "text": "정부24 혜택알리미의 자동 신청은 사전 동의한 이용자에게 적용된다. 정부가 보유한 자격 정보로 해당 서비스의 요건을 확인한다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977492",
+      "sourceRevision": "9",
+      "documents": [
+        {
+          "id": "groceries",
+          "kind": "ARTICLE",
+          "title": "'그냥드림' 우수 지방정부 100곳에 특별교부세 20억 원 지원",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-12-08",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977492",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "groceries-main",
+              "locator": "본문 4~5문단 · 그냥드림 이용 절차",
+              "text": "그냥드림은 갑작스레 생계에 어려움을 겪는 사람에게 복잡한 신청이나 소득 증빙 없이 먹거리와 생필품을 지원한다. 필요한 경우 다른 복지서비스로 연결한다."
+            },
+            {
+              "id": "groceries-detail",
+              "locator": "본문 1~3문단 · 우수 지방정부 지원",
+              "text": "행정안전부와 보건복지부는 그냥드림 운영 우수 지방정부 100곳에 총 20억 원의 특별교부세를 지원한다고 밝혔다. 이 금액은 지방정부에 대한 지원이다."
+            }
+          ]
+        },
+        {
+          "id": "groceries-context",
+          "kind": "SUPPLEMENT",
+          "title": "생계급여 기준 2030년 중위소득 35%로…기초생활보장 확대",
+          "publisher": "보건복지부",
+          "author": null,
+          "publishedDate": "2026-11-23",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976314",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "groceries-background",
+              "locator": "본문 3문단 · 위기 가구 생계지원 방안",
+              "text": "그냥드림과 별개로 보건복지부가 추진하는 우선드림은 읍·면·동에서 긴급복지 생계지원금 30만 원을 먼저 지급하는 방안이다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977476",
+      "sourceRevision": "17",
+      "documents": [
+        {
+          "id": "land-map",
+          "kind": "ARTICLE",
+          "title": "토지대장·지적도 한 장으로 통합…내년 3월부터 발급",
+          "publisher": "국토교통부",
+          "author": null,
+          "publishedDate": "2026-12-08",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977476",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "land-map-main",
+              "locator": "본문 1~2문단 · 지적통합증명부 도입",
+              "text": "국토교통부는 2027년 3월부터 토지대장과 지적도를 한 장으로 합친 지적통합증명부를 발급할 계획이라고 밝혔다."
+            },
+            {
+              "id": "land-map-detail",
+              "locator": "본문 3문단 · 방문과 온라인 수수료",
+              "text": "지적통합증명부의 온라인 발급은 무료다. 현장 방문 발급 수수료는 두 장에 1200원이던 것이 한 장에 500원으로 낮아진다."
+            }
+          ]
+        },
+        {
+          "id": "land-map-context",
+          "kind": "SUPPLEMENT",
+          "title": "올해 공익직불금 2조 3788억 지급…농외소득 기준 17년 만에 완화",
+          "publisher": "농림축산식품부",
+          "author": null,
+          "publishedDate": "2026-11-12",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975563",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "land-map-background",
+              "locator": "본문 10문단 · 공익직불금 신청 자격 검증에 쓴 자료",
+              "text": "농림축산식품부는 공익직불금 신청자의 자격을 검증할 때 농지대장과 토지대장, 주민등록, 농업경영체 등록, 농업 외 소득 자료를 연계했다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977582",
+      "sourceRevision": "6",
+      "documents": [
+        {
+          "id": "market",
+          "kind": "ARTICLE",
+          "title": "디지털 온누리상품권 10% 특별 할인…이달 10~31일까지",
+          "publisher": "중소벤처기업부",
+          "author": null,
+          "publishedDate": "2026-12-09",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977582",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "market-main",
+              "locator": "본문 1~5문단 · 할인 한도와 할인율",
+              "text": "2026년 12월 디지털 온누리상품권 특별 할인율은 10%다. 특별 구매 한도 100만 원은 12월 일반 할인 한도 100만 원과 별도다."
+            },
+            {
+              "id": "market-detail",
+              "locator": "본문 7~10문단 · 앱 구매와 행사 기간",
+              "text": "디지털온누리 앱에서 구매하면 별도 신청 없이 특별 할인이 적용된다. 판매 예정 기간은 2026년 12월 10일 0시 30분부터 31일 23시 30분까지이며 예산이 소진되면 일찍 끝날 수 있다."
+            }
+          ]
+        },
+        {
+          "id": "market-context",
+          "kind": "SUPPLEMENT",
+          "title": "골목형상점가 지정기준, 지방정부 재정도 따라 차등 적용",
+          "publisher": "중소벤처기업부",
+          "author": null,
+          "publishedDate": "2026-11-30",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976788",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "market-background",
+              "locator": "본문 4~8문단 · 온누리상품권 개편 후속 조치와 골목형상점가 정의",
+              "text": "중소벤처기업부는 온누리상품권 개편 후속 조치에서 골목형상점가를 2000㎡ 이내에 소상공인 점포가 일정 기준 이상 모인 구역으로 설명했다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977393",
+      "sourceRevision": "9",
+      "documents": [
+        {
+          "id": "mydata",
+          "kind": "ARTICLE",
+          "title": "'내 개인정보 보내달라' 내년 2월부터 민간기업에도 요구 가능",
+          "publisher": "개인정보보호위원회",
+          "author": null,
+          "publishedDate": "2026-12-07",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977393",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "mydata-main",
+              "locator": "본문 1~2문단 · 민간기업 전송 요구",
+              "text": "2027년 2월 20일부터 일정 규모 이상 민간기업에 자신의 개인정보를 본인이나 지정한 다른 기업·기관으로 보내 달라고 요구할 수 있게 된다."
+            },
+            {
+              "id": "mydata-detail",
+              "locator": "본문 3문단 · 전송받는 주체에 따른 구분",
+              "text": "마이데이터에서 본인전송요구는 내 정보를 나에게 보내 달라는 뜻이다. 제3자전송요구는 지정한 다른 기업이나 기관에 보내 달라는 뜻이다."
+            }
+          ]
+        },
+        {
+          "id": "mydata-context",
+          "kind": "SUPPLEMENT",
+          "title": "공공기관 개인정보 스크래핑, 내년부터 안전한 전송체계로 전환",
+          "publisher": "개인정보보호위원회",
+          "author": null,
+          "publishedDate": "2026-11-26",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976599",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "mydata-background",
+              "locator": "본문 1문단 · 공공기관 개인정보 전송 방식 전환",
+              "text": "개인정보보호위원회는 공공기관 홈페이지의 개인정보 스크래핑을 줄이고 API 등을 활용한 전송 체계로 단계적으로 전환하는 방침을 밝혔다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148975668",
+      "sourceRevision": "8",
+      "documents": [
+        {
+          "id": "points",
+          "kind": "ARTICLE",
+          "title": "신용카드 포인트, 내년 5월부터 지역화폐로 전환 사용 가능",
+          "publisher": "국무조정실",
+          "author": null,
+          "publishedDate": "2026-11-13",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975668",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "points-main",
+              "locator": "본문 1~3문단 · 카드포인트 전환 계획",
+              "text": "정부는 2027년 5월부터 신용카드 포인트를 지역화폐로 전환해 전통시장과 골목상권에서 사용할 수 있도록 추진한다."
+            },
+            {
+              "id": "points-detail",
+              "locator": "본문 2문단 · 전환 신청 경로",
+              "text": "카드포인트 전환은 어카운트인포나 지역화폐 앱에서 원하는 금액을 선택해 신청하고 다음 날부터 사용하는 방식으로 계획됐다."
+            }
+          ]
+        },
+        {
+          "id": "points-context",
+          "kind": "SUPPLEMENT",
+          "title": "내년 5월부터 카드포인트, 지역사랑상품권으로 바꿔 쓴다",
+          "publisher": "관계부처합동",
+          "author": null,
+          "publishedDate": "2026-11-30",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976775",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "points-background",
+              "locator": "본문 17~18문단 · 지역사랑상품권 전환 인센티브와 한도",
+              "text": "지역사랑상품권으로 카드포인트를 바꾸면 현금 충전과 같은 수준의 인센티브를 적용할 계획이다. 선할인이나 후캐시백 등 지급 방식은 지방정부 운영 방식에 따른다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977036",
+      "sourceRevision": "11",
+      "documents": [
+        {
+          "id": "rail-ai",
+          "kind": "ARTICLE",
+          "title": "대국민 서비스 '모두의 AI' 15일 출시…대화로 열차 승차권 예매도",
+          "publisher": "과학기술정보통신부",
+          "author": null,
+          "publishedDate": "2026-12-02",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977036",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "rail-ai-main",
+              "locator": "본문 1~3문단 · 공동 서비스 참여사",
+              "text": "SKT, 카카오, KT가 참여하는 대국민 AI 서비스의 공동 브랜드는 모두의 AI다. 기사에서 밝힌 출시 예정일은 2026년 12월 15일이다."
+            },
+            {
+              "id": "rail-ai-detail",
+              "locator": "본문 8~10문단 · 열차 조회와 승차권 예매 연동",
+              "text": "모두의 AI에서 목적지와 시간을 말하면 열차를 찾도록 하는 것이 목표다. 코레일이 승차권 예매 API를 열고 참여 기업이 조회, 예약, 결제, 발권 기능을 연동한다."
+            }
+          ]
+        },
+        {
+          "id": "rail-ai-context",
+          "kind": "SUPPLEMENT",
+          "title": "'AI 서비스도 앱스토어처럼'…AI 에이전트 장터 열렸다",
+          "publisher": "과학기술정보통신부",
+          "author": null,
+          "publishedDate": "2026-12-04",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977259",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "rail-ai-background",
+              "locator": "본문 12문단 · AI 에이전트 마켓플레이스의 외부 플랫폼 연계",
+              "text": "AI 에이전트 마켓플레이스는 MCP 등의 형태로 제공되며 모두의 AI 같은 외부 플랫폼과 연계할 수 있다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977477",
+      "sourceRevision": "13",
+      "documents": [
+        {
+          "id": "rescue",
+          "kind": "ARTICLE",
+          "title": "AI·드론·로봇 재난안전기업에 투자…국민안전산업펀드 1호 결성",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-12-08",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977477",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "rescue-main",
+              "locator": "본문 1~3문단 · 국민안전산업펀드 출자 규모",
+              "text": "국민안전산업펀드 1호 결성액은 정부 출자금 50억 원과 민간 출자금 55억 원을 합한 105억 원이다."
+            },
+            {
+              "id": "rescue-detail",
+              "locator": "본문 1~2문단 · 기술 분야와 투자 비중",
+              "text": "펀드 결성액의 60% 이상은 인공지능, 드론, 로봇 등을 활용하는 첨단 재난안전기업에 투자한다. 기술 고도화와 판로 개척, 인증·특허 취득 등도 연계 지원한다."
+            }
+          ]
+        },
+        {
+          "id": "rescue-context",
+          "kind": "SUPPLEMENT",
+          "title": "홍수·가뭄 대응 물관리 전면 개편…홍수예보 지점, 270곳으로 확대",
+          "publisher": "기후에너지환경부",
+          "author": null,
+          "publishedDate": "2026-11-17",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975905",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "rescue-background",
+              "locator": "본문 19문단 · 가뭄 예보에 쓰는 인공지능 모형",
+              "text": "재난 예측에 AI를 쓰는 사례로 기후에너지환경부는 지형과 기상 정보를 이용해 유량 측정 자료가 없는 지역의 유량을 예측하고 2027년부터 가뭄 예보에 적용할 계획을 밝혔다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148975778",
+      "sourceRevision": "7",
+      "documents": [
+        {
+          "id": "residents",
+          "kind": "ARTICLE",
+          "title": "읍·면·동장 선발에 주민 직접 참여…내년부터 시범실시",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-11-16",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975778",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "residents-main",
+              "locator": "본문 2~6문단 · 시범실시와 신청 절차",
+              "text": "주민선택 읍·면·동장 임용제는 2027년부터 시범실시할 계획이다. 읍·면·동 주민자치회가 주민 의견을 모아 시·군·구에 신청한다."
+            },
+            {
+              "id": "residents-detail",
+              "locator": "본문 9~10문단 · 주민심사 방식과 반영",
+              "text": "주민심사는 투표형과 심의형으로 운영한다. 주민심사단은 후보자의 업무계획 발표와 질의응답을 바탕으로 평가하며 결과는 적격성 심사와 추천·임용 과정에 반영된다."
+            }
+          ]
+        },
+        {
+          "id": "residents-context",
+          "kind": "SUPPLEMENT",
+          "title": "주민자치회 참여 문턱 낮춘다…거주요건 완화·외국인 참여 허용",
+          "publisher": "행정안전부",
+          "author": null,
+          "publishedDate": "2026-06-08",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148966090",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "residents-background",
+              "locator": "주민총회 권한 확대 중 의결 안건",
+              "text": "행정안전부의 주민자치회 제도 개선 안내에서는 주민총회 의결 안건에 운영세칙 제정·개정, 연계 법인 운영과 주민조례발안 청구 추진 등을 포함했다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148976096",
+      "sourceRevision": "9",
+      "documents": [
+        {
+          "id": "seafood",
+          "kind": "ARTICLE",
+          "title": "'K-시푸드' 수출 최대 실적 경신…'김' 최단기간 10억 달러 돌파",
+          "publisher": "해양수산부",
+          "author": null,
+          "publishedDate": "2026-11-19",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976096",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "seafood-main",
+              "locator": "본문 1문단 · 10월 누적 수산식품 수출",
+              "text": "해양수산부가 발표한 2026년 10월까지의 수산식품 누적 수출액은 30억 3000만 달러로 전년 같은 기간보다 11.9% 늘었다."
+            },
+            {
+              "id": "seafood-detail",
+              "locator": "본문 4문단 · 수산물 해외시장 개척 사업",
+              "text": "2026년 수산물 해외시장 개척 사업 예산은 전년보다 261억 원 늘어난 807억 원이다. 유망상품 개발과 해외시장 다변화 등을 지원했다."
+            }
+          ]
+        },
+        {
+          "id": "seafood-context",
+          "kind": "SUPPLEMENT",
+          "title": "11월 수출 1216.4억 달러 '역대 최대'…누적 1조 518억 달러",
+          "publisher": "산업통상부",
+          "author": null,
+          "publishedDate": "2026-12-01",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976919",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "seafood-background",
+              "locator": "본문 17문단 · 11월 농수산식품 수출 실적",
+              "text": "산업통상부가 발표한 2026년 11월 한 달의 농수산식품 수출액은 11억 9000만 달러였다. 농산물까지 포함한 월별 통계다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977493",
+      "sourceRevision": "7",
+      "documents": [
+        {
+          "id": "solar",
+          "kind": "ARTICLE",
+          "title": "햇빛소득마을, 전력망 우선 접속 가능…12월 16일부터 시행",
+          "publisher": "기후에너지환경부",
+          "author": null,
+          "publishedDate": "2026-12-08",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977493",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "solar-main",
+              "locator": "본문 1~3문단 · 우선 접속과 시행일",
+              "text": "햇빛소득마을처럼 주민 공동체가 발전사업에 참여해 수익을 공유하는 사업의 전력망 우선 접속 제도는 2026년 12월 16일부터 시행된다."
+            },
+            {
+              "id": "solar-detail",
+              "locator": "본문 5~6문단 · 우선 접속 대상",
+              "text": "법률은 설비용량 1메가와트 이하인 공익 목적 주민참여형 재생에너지 발전사업에 우선 접속을 허용했다. 시행령은 햇빛소득마을을 대상으로 명시했다."
+            }
+          ]
+        },
+        {
+          "id": "solar-context",
+          "kind": "SUPPLEMENT",
+          "title": "첨단산업 전력·용수망 확충…전기차 지원 43만 대로 확대",
+          "publisher": "기후에너지환경부",
+          "author": null,
+          "publishedDate": "2026-12-03",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977139",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "solar-background",
+              "locator": "본문 14문단 · 햇빛소득마을 조성 목표",
+              "text": "기후에너지환경부가 제시한 2027년 햇빛소득마을 조성 목표는 1500개 마을이다. 이차보전 방식을 도입하고 수계관리기금도 활용한다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977136",
+      "sourceRevision": "13",
+      "documents": [
+        {
+          "id": "tourism",
+          "kind": "ARTICLE",
+          "title": "'디지털관광주민증' 개선…인구감소지역 체류 실적 → 환급 추진",
+          "publisher": "문화체육관광부",
+          "author": null,
+          "publishedDate": "2026-12-03",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977136",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "tourism-main",
+              "locator": "본문 7~8문단 · 신청 대상과 이용 지역",
+              "text": "디지털관광주민증은 대한민국 국민과 외국인등록을 한 사람이 온라인으로 신청할 수 있다. 주민등록 주소지나 등록한 국내 체류지에 해당하는 지역을 제외한 참여 지역에서 혜택을 받는다."
+            },
+            {
+              "id": "tourism-detail",
+              "locator": "본문 1~2문단 · 체류 실적과 재방문 혜택",
+              "text": "문화체육관광부는 2027년부터 지역 체류 실적에 따라 포인트를 쌓고 인구감소지역을 다시 찾을 때 혜택을 받도록 하는 시범사업을 추진한다."
+            }
+          ]
+        },
+        {
+          "id": "tourism-context",
+          "kind": "SUPPLEMENT",
+          "title": "생활인구 데이터로 지역정책 설계…관광·교통·상권에 활용",
+          "publisher": "정책브리핑",
+          "author": null,
+          "publishedDate": "2026-11-18",
+          "language": "KO",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975988",
+          "license": {
+            "code": "KOGL_1",
+            "url": "https://www.kogl.or.kr/info/licenseType1.do"
+          },
+          "updatedOn": "2026-12-20",
+          "passages": [
+            {
+              "id": "tourism-background",
+              "locator": "본문 1~3문단 · 생활인구와 가평군 체류 분석 사례",
+              "text": "생활인구는 주민등록인구에 체류인구를 더한 개념이다. 가평군은 계절별 체류와 재방문 특성을 체류형 관광거점 조성에 활용한다."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
