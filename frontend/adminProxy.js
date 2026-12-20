@@ -143,6 +143,15 @@ export function adminProxy(request = fetch) {
     }
     const headers = authorization ? { Authorization: authorization } : {};
     const init = { method: req.method, headers };
+    if (req.path === "/api/auth/me/age-group") {
+      if (req.originalUrl !== req.path || !Object.hasOwn(req.body ?? {}, "ageGroup") ||
+          Object.keys(req.body).length !== 1 ||
+          (req.body.ageGroup !== null && typeof req.body.ageGroup !== "string")) {
+        return res.status(400).json({ code: "INVALID_PARAMETER" });
+      }
+      headers["Content-Type"] = "application/json";
+      init.body = req.ageGroupBody ?? JSON.stringify(req.body);
+    }
     if (comments.test(req.path) && req.method === "POST") {
       if (typeof req.body?.content !== "string" || Object.keys(req.body).length !== 1) {
         return res.status(400).json({ code: "INVALID_PARAMETER" });
@@ -173,6 +182,8 @@ export function adminProxy(request = fetch) {
     if (req.method === "HEAD" || response.status === 204) return res.status(response.status).end();
     res.status(response.status).json(await response.json());
   });
+  router.get(/^\/api\/auth\/me$/, reader);
+  router.patch(/^\/api\/auth\/me\/age-group$/, reader);
   router.post(variants, reader);
   router.get(variantImage, reader);
   router.get(comments, reader);
