@@ -145,7 +145,7 @@ watch(
 
 // Active Toon & Playback State
 const activeToonId = ref(INITIAL_TOONS[0].id);
-const { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut } =
+const { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut } =
   useReelNavigation(settings.value.defaultViewMode);
 
 // Right Panel & Mobile Sheet
@@ -285,7 +285,7 @@ const activeToon = computed(
 );
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
 // Search and category changes can replace the visible article without a stepper click.
-watch(currentArticleId, () => { activeCutIndex.value = 0; });
+watch(currentArticleId, resetSlides);
 watch(activeCutIndex, () => {
   if (activeCutIndex.value !== 3) ending.value = false;
 });
@@ -494,7 +494,7 @@ async function handleOpenToonInReels(toonId, openChat = false) {
   selectedCategory.value = "ALL";
   searchQuery.value = "";
   activeToonId.value = toonId;
-  activeCutIndex.value = 0;
+  resetSlides();
   activeSection.value = "reels";
   if (openChat) {
     rightTab.value = "chat";
@@ -559,7 +559,7 @@ const {
 } = useHomeNotices();
 
 watch(activeSection, section => {
-  ending.value = false;
+  if (section === "reels") resetSlides();
   openVersion++;
   if (section === "bookmarks" || section === "profile") reactions.bookmarks();
   if (section !== "admin" && feedStatus.value === "idle" && !publishedId) refreshFeed();
@@ -891,6 +891,8 @@ const showRightPanelOnDesktop = computed(
             :key="userToken ? 'member' : 'guest'"
             :events="trackedReel"
             :blocked="readerBlocked"
+            :cover="cover"
+            @previous-cut="previousCut"
             :ending="ending"
             @show-ending="showEnding"
             @next-cut="nextCut"
@@ -913,7 +915,7 @@ const showRightPanelOnDesktop = computed(
             @prev-toon="handlePrevToon"
             @next-toon="handleNextToon"
             @change-view-mode="changeViewMode"
-            @toggle-play="isPlaying = !isPlaying"
+            @toggle-play="togglePlay"
             @toggle-like="handleToggleLike(activeToon.id)"
             @toggle-bookmark="handleToggleBookmark(activeToon.id)"
             @vote="handleVote"
@@ -929,6 +931,8 @@ const showRightPanelOnDesktop = computed(
               :key="userToken ? 'member' : 'guest'"
               :events="trackedReel"
               :blocked="readerBlocked"
+              :cover="cover"
+              @previous-cut="previousCut"
               :ending="ending"
               @show-ending="showEnding"
               @next-cut="nextCut"
@@ -951,7 +955,7 @@ const showRightPanelOnDesktop = computed(
               @prev-toon="handlePrevToon"
               @next-toon="handleNextToon"
               @change-view-mode="changeViewMode"
-              @toggle-play="isPlaying = !isPlaying"
+              @toggle-play="togglePlay"
               @toggle-like="handleToggleLike(activeToon.id)"
               @toggle-bookmark="handleToggleBookmark(activeToon.id)"
               @vote="handleVote"
