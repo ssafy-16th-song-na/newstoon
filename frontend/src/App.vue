@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { sessionExpiry } from "./readerSession.js";
 import { useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
 import { createVariants } from "./variants.js";
@@ -155,7 +156,9 @@ const mobileSheetOpen = ref(false);
 const readerToons = ref(import.meta.env.NEWSTOON_DEMO === true ? INITIAL_TOONS : []);
 const feedStatus = ref("idle");
 const demo = import.meta.env.NEWSTOON_DEMO === true;
+const expiry = sessionExpiry(expireReader);
 function expireReader() {
+  if (!userToken.value) return;
   userToken.value = null;
   currentUser.value = null;
   if (activeSection.value !== "admin") {
@@ -185,6 +188,7 @@ function requestReaderLogin() {
 }
 
 watch(userToken, token => {
+  expiry.cancel();
   openVersion++;
   viewEvents.setReader(token);
   profileAge.reset();
@@ -356,6 +360,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  expiry.cancel();
   openVersion++;
   reactions.reset(null);
   comments.reset(null);
@@ -415,9 +420,13 @@ function handleShare() {
   showToast("기사 주소를 복사했습니다.");
 }
 
-function handleUserAuthenticated({ token, user, isNewAccount }) {
+function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
   userToken.value = token;
   currentUser.value = user;
+  if (!demo) {
+    expiry.start(expiresIn);
+    if (activeSection.value === "reels") isPlaying.value = false;
+  }
   closeAuth();
   if (demo && user?.nickname) {
     settings.value = { ...settings.value, nickname: user.nickname };
