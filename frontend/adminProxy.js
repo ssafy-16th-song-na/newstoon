@@ -186,6 +186,14 @@ export function adminProxy(request = fetch) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(req.body);
     }
+    if (["/api/users/me/profile", "/api/users/me/password", "/api/users/me/account"].includes(req.path)) {
+      res.set("Cache-Control", "no-store");
+      if (req.originalUrl !== req.path) return res.status(400).json({ code: "INVALID_PARAMETER" });
+      if (!["GET", "HEAD"].includes(req.method)) {
+        headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify(req.body);
+      }
+    }
     // Only an explicit generation request may wait for the local processor's 60 s read timeout.
     const response = await upstream(req.originalUrl, init, variants.test(req.path) ? 75000 : 12000);
     if (variantImage.test(req.path)) {
@@ -208,6 +216,10 @@ export function adminProxy(request = fetch) {
   router.get(/^\/api\/toons\/[1-9]\d{0,18}\/reactions$/, reader);
   router.post(/^\/api\/toons\/[1-9]\d{0,18}\/(?:like|bookmark)$/, reader);
   router.get("/api/users/me/bookmarks", reader);
+  router.get("/api/users/me/profile", reader);
+  router.patch("/api/users/me/profile", reader);
+  router.post("/api/users/me/password", reader);
+  router.delete("/api/users/me/account", reader);
 
   // Only the dedicated event route records a view.
   router.get([publicNotices, "/api/styles", variants], handle(async (req, res) => {
