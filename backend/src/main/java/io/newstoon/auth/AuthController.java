@@ -7,17 +7,26 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @RestController
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 final class AuthController {
+    private static final Set<String> AGE_GROUPS = Set.of("10s", "20s", "30s", "40s", "50p");
+    private static final JsonMapper JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY,
+                    DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private static final Pattern EMAIL = Pattern.compile(
             "[a-z0-9_+%'-]+(?:\\.[a-z0-9_+%'-]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
                     + "(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+");
@@ -76,6 +85,24 @@ final class AuthController {
         return user;
     }
 
+    @PatchMapping(value = "/api/auth/me/age-group", consumes = "application/json")
+    ResponseEntity<?> updateAgeGroup(JwtAuthenticationToken authentication, @RequestBody byte[] json) {
+        var body = JSON.readTree(json);
+        var value = body.path("ageGroup");
+        if (!body.isObject() || body.size() != 1
+                || !(value.isNull() || (value.isString() && AGE_GROUPS.contains(value.asString())))) {
+            return invalid("ageGroup", "연령대 구간을 선택하거나 null로 해제해 주세요.");
+        }
+        var token = authentication.getToken();
+        var profile = auth.updateAgeGroup(Long.parseLong(token.getSubject()), token.getClaim("auth_version"),
+                value.isNull() ? null : value.asString());
+        if (profile.isEmpty()) {
+            return ResponseEntity.status(401).header("WWW-Authenticate", "Bearer error=\"invalid_token\"")
+                    .body(new AuthError("INVALID_TOKEN", "다시 로그인해 주세요.", null));
+        }
+        return ResponseEntity.ok(profile.get());
+    }
+
     @GetMapping("/api/admin/verify")
     Map<String, Object> verify(@AuthenticationPrincipal Profile user) {
         return Map.of("authenticated", true, "adminEmail", user.email());
@@ -104,7 +131,7 @@ final class AuthController {
         return ResponseEntity.badRequest().body(new AuthError("INVALID_PARAMETER", message, field));
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ExceptionHandler({HttpMessageNotReadableException.class, JacksonException.class})
     ResponseEntity<AuthError> malformed() {
         return invalid(null, "JSON 요청 본문을 확인해 주세요.");
     }
