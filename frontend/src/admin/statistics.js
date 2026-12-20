@@ -41,10 +41,59 @@ export function dailySeries({ from, to, days }) {
   return { sparse: false, rows };
 }
 
+export function createArticleStatistics(onUnauthorized, request = adminApi) {
+  const state = reactive({ detail: null, loading: false, error: "" });
+  let version = 0;
+  let disposed = false;
+
+  function dispose() {
+    disposed = true;
+    version++;
+    state.detail = null;
+    state.loading = false;
+  }
+
+  async function load(toonId, { from, to, provider, category }) {
+    if (disposed) return;
+    const current = ++version;
+    state.detail = null;
+    state.error = "";
+    state.loading = false;
+    if (!validDate(from) || !validDate(to) || from > to) {
+      state.error = "조회할 시작일과 종료일을 확인해 주세요.";
+      return;
+    }
+    state.loading = true;
+    try {
+      const query = new URLSearchParams({ from, to, provider, category });
+      const result = await request("/api/admin/statistics/toons/" + encodeURIComponent(toonId) + "?" + query);
+      if (current !== version) return;
+      if (result?.article?.toonId !== toonId || result.trend?.from !== from || result.trend.to !== to ||
+          !result.trend.totals || !Array.isArray(result.trend.days)) {
+        throw new Error("선택한 기사 또는 기간과 통계 응답이 일치하지 않습니다.");
+      }
+      state.detail = result;
+    } catch (error) {
+      if (current !== version) return;
+      if (error.status === 401 || error.status === 403) {
+        dispose();
+        onUnauthorized();
+        return;
+      }
+      state.error = error.status === 404 ? "기사를 찾을 수 없습니다. 순위를 새로고침해 주세요."
+        : error.message || "기사 통계를 불러오지 못했습니다.";
+    } finally {
+      if (current === version) state.loading = false;
+    }
+  }
+
+  return { state, load, dispose };
+}
+
 export function createStatistics(onUnauthorized, request = adminApi) {
   const state = reactive({
     filters: { ...dateRange("week"), provider: "ALL", category: "ALL" },
-    report: null, loading: false, error: "", page: 0,
+    report: null, loading: false, error: "", page: 0, selectedIndex: null,
   });
   let version = 0;
   let disposed = false;
@@ -55,6 +104,8 @@ export function createStatistics(onUnauthorized, request = adminApi) {
     const { from, to, provider, category } = filters;
     const same = Object.keys(state.filters).every(key => filters[key] === state.filters[key]);
     state.filters = { from, to, provider, category };
+    // The native dialog's close event may arrive after the ranking has changed.
+    state.selectedIndex = null;
     state.page = same ? page : 0;
     if (!same) state.report = null;
     state.error = "";
@@ -92,6 +143,7 @@ export function createStatistics(onUnauthorized, request = adminApi) {
   function dispose() {
     disposed = true;
     version++;
+    state.selectedIndex = null;
     state.report = null;
     state.loading = false;
   }
