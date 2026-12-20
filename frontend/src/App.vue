@@ -5,14 +5,14 @@ import { createViewEvents } from "./viewEvents.js";
 import { createVariants } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
-import { loadReels, loadReel } from "./readerReels.js";
+import { loadReels, loadReel, feedRoute, matchesCategory } from "./readerReels.js";
 import { createReactions } from "./reactions.js";
 import { createProfileAge } from "./profileAge.js";
 import { createComments } from "./comments.js";
 import { publicId, useReaderChat } from "./readerChat.js";
 import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
 import {
-  CATEGORY_TABS,
+  CATEGORY_TABS as baseCategories,
   CHARACTER_STYLES,
   INITIAL_COMMENTS,
   INITIAL_NOTIFICATIONS,
@@ -73,8 +73,26 @@ watch(
 );
 
 // Core Navigation & Filters
-const activeSection = ref("reels");
-const selectedCategory = ref("ALL");
+const CATEGORY_TABS = [baseCategories[0], { key: "DOMESTIC", label: "국내" },
+  ...baseCategories.slice(1, -1), { key: "SOCIETY", label: "사회" }, baseCategories.at(-1)];
+const initialFeed = feedRoute(location.pathname);
+const activeSection = ref(initialFeed.section);
+const selectedCategory = ref(initialFeed.category);
+
+function restoreFeed() {
+  if (!/^\/(?:home|reels|$)/.test(location.pathname)) return;
+  const route = feedRoute(location.pathname);
+  activeSection.value = route.section;
+  selectedCategory.value = route.category;
+  searchQuery.value = "";
+}
+watch([activeSection, selectedCategory], ([section, category]) => {
+  if (publishedId || !["home", "reels"].includes(section) || location.pathname.startsWith("/admin")) return;
+  const path = "/" + section + (category === "ALL" ? "" : "/" + category);
+  if (location.pathname !== path && !(path === "/reels" && location.pathname === "/")) {
+    history.pushState(null, "", path);
+  }
+});
 const searchQuery = ref("");
 const mobileSearchOpen = ref(false);
 const mobileSearchInputRef = ref(null);
@@ -134,7 +152,7 @@ const { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate
 const rightTab = ref("chat");
 const mobileSheetOpen = ref(false);
 
-const readerToons = ref(INITIAL_TOONS);
+const readerToons = ref(import.meta.env.NEWSTOON_DEMO === true ? INITIAL_TOONS : []);
 const feedStatus = ref("idle");
 const demo = import.meta.env.NEWSTOON_DEMO === true;
 function expireReader() {
@@ -205,7 +223,7 @@ async function refreshFeed() {
   if (feedStatus.value === "loading") return;
   feedStatus.value = "loading";
   try {
-    const reels = await loadReels();
+    const reels = demo ? INITIAL_TOONS : await loadReels();
     if (feedStatus.value !== "loading") return;
     if (!reels.length) {
       feedStatus.value = "empty";
@@ -215,7 +233,7 @@ async function refreshFeed() {
     notifications.value = notifications.value.filter(n => !n.toonId || reels.some(t => t.id === n.toonId));
     activeToonId.value = reels[0].id;
     activeCutIndex.value = 0;
-    feedStatus.value = "ready";
+    feedStatus.value = demo ? "sample" : "ready";
   } catch {
     if (feedStatus.value === "loading") feedStatus.value = "error";
   }
@@ -239,7 +257,7 @@ function showToast(msg) {
 const filteredToons = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return readerToons.value.filter((t) => {
-    if (selectedCategory.value !== "ALL" && t.category !== selectedCategory.value) {
+    if (!matchesCategory(t, selectedCategory.value)) {
       return false;
     }
     if (!q) return true;
@@ -263,7 +281,7 @@ const activeToonIndex = computed(() => {
 });
 
 const activeToon = computed(
-  () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0])
+  () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0] ?? INITIAL_TOONS[0])
 );
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
 // Search and category changes can replace the visible article without a stepper click.
@@ -331,6 +349,7 @@ function onKeyDown(e) {
 
 onMounted(() => {
   if (!publishedId && activeSection.value !== "admin") refreshFeed();
+  window.addEventListener("popstate", restoreFeed);
   window.addEventListener("online", viewEvents.retryPending);
   window.addEventListener("keydown", onKeyDown);
 });
@@ -340,6 +359,7 @@ onUnmounted(() => {
   reactions.reset(null);
   comments.reset(null);
   variants.dispose();
+  window.removeEventListener("popstate", restoreFeed);
   window.removeEventListener("online", viewEvents.retryPending);
   viewEvents.dispose();
   window.removeEventListener("keydown", onKeyDown);
@@ -820,9 +840,18 @@ const showRightPanelOnDesktop = computed(
         @touchstart="handleTouchStart"
         @touchend="handleTouchEnd"
       >
+        <section v-if="['home', 'reels', 'chat'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
+                 class="mx-auto max-w-lg p-10 text-center space-y-4" role="status">
+          <p v-if="feedStatus === 'error'">기사를 불러오지 못했습니다. 연결을 확인해 주세요.</p>
+          <p v-else-if="feedStatus === 'empty'">아직 발행된 뉴스툰이 없습니다.</p>
+          <p v-else>기사를 불러오고 있습니다.</p>
+          <button v-if="['empty', 'error'].includes(feedStatus)" class="underline font-bold" @click="refreshFeed">
+            {{ feedStatus === 'error' ? '다시 시도' : '새로고침' }}
+          </button>
+        </section>
         <!-- 4-CUT REELS VIEW -->
         <div
-          v-if="activeSection === 'reels'"
+          v-else-if="activeSection === 'reels'"
           class="h-full pb-14 lg:pb-0 flex items-center justify-center"
         >
           <div
