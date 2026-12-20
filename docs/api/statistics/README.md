@@ -174,3 +174,24 @@ Spring Boot 로컬 환경에서 공개 피드에 있는 뉴스툰 ID를 사용�
 - 시작·도달 재시도 각 1건을 포함한 35건 중 33건이 남는다. 회원 m1은 기사 102를 두 날짜에 걸쳐 세 번 시작해도 기간 내 한 명이다. m10은 미응답이다.
 - 첫 세션은 9일 23시 59분 56초에 102를 시작하고 10일 00시 00분 10초에 도달한다. 도달은 10일 09시에 수신한다. 10일 05시 기준 9일 합계는 17건 중 8건이며 재집계하면 17건 중 9건이다. `2026-12-09T15:00:00Z`의 시작은 한국 시간 10일 00시다.
 - `backend/`에서 `.\mvnw.cmd -B -ntp "-Dtest=StatisticsContractTest" test`를 실행한다. [테스트](../../../backend/src/test/java/io/newstoon/StatisticsContractTest.java)가 기간별 기대값, 자정과 지연 수신, 비공개 구간이 하나 남은 경우와 모든 구간이 5명인 경우를 확인한다. 전체 `verify`에도 포함된다.
+
+## 관리자 화면까지 통합 시연하기
+
+[StatisticsApiTest](../../../backend/src/test/java/io/newstoon/seed/StatisticsApiTest.java)는 최초 등록 직후 이벤트·집계가 비었는지 확인한다. 같은 시드를 재등록하고 두 공급원의 MOCK을 실행한 뒤 전체 및 기사별 응답과 이벤트 수를 전후 대조한다. 공개본에만 자정 전 시작, 자정 후 도달을 중복 전송하면 두 기사에 이벤트 4개만 남고 시작일에 각각 1건씩 귀속된다. 해외 기사의 생성 출처를 테스트 DB에서만 GMS로 바꿔 같은 집계 규칙을 확인한다. 외부 생성 요청은 보내지 않는다.
+
+[StatisticsDemo](../../../backend/src/test/java/io/newstoon/seed/StatisticsDemo.java)는 화면 확인용으로 별도 메모리 H2를 열고 회원 11명의 연령대와 비회원 시청을 포함한 공통 표본을 API로 재생한다. 관리자 배치로 날짜별 집계를 마치고 위 표의 기대값 11개를 검증해야 준비 문구가 나온다. 실제 기사 시연 시에도 시청 기록은 가상이다.
+
+1. JDK 21을 사용해 `backend`에서 PowerShell로 실행한다. 다른 서버가 8080 포트를 사용 중이면 먼저 확인한다.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=StatisticsApiTest" test
+if ($LASTEXITCODE) { throw "통계 검증 실패" }
+$suite=[xml](Get-Content target/surefire-reports/TEST-io.newstoon.seed.StatisticsApiTest.xml -Raw)
+$cp=($suite.testsuite.properties.property | Where-Object {$_.name -eq 'surefire.test.class.path'}).value
+java -cp $cp io.newstoon.seed.StatisticsDemo
+```
+
+2. 기본 그림은 테스트 도형이다. 검수한 그림을 쓰려면 마지막 명령 뒤에 [시드 폴더](../../seed-import.md) 경로를 인자로 붙인다. 이 표본은 국내 `POLICY` 한 편과 해외 `GLOBAL` 한 편을 담은 폴더로 실행한다. 등록 과정에서 원본 폴더는 변경하지 않는다.
+3. `Statistics demo ready`가 보이면 다른 터미널의 `frontend`에서 `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm start` 순으로 실행한다. [관리자 통계](http://127.0.0.1:3000/admin/stats)에 테스트 전용 계정 `operator@example.org`와 `local-test-only`로 로그인한다. 로컬에서만 사용하며 외부로 포트를 열지 않는다.
+4. **직접 설정**으로 2026-12-09~10을 조회한다. 그래프와 표에서 일별 17/9건, 5/2건과 합계 22/11건(50%)을 확인한다. 순위에서 국내 제목을 열면 20대 6명, 다음 해외 기사에는 20대 5명만 보인다. 10일 하루는 국내 표본 부족·해외 응답 없음, 11일은 시작 0건이다. 미집계일도 별도로 조회한다. 권한 검사는 위 테스트에서 비로그인 401과 일반 회원 403을 대조한다.
+5. 두 터미널을 Ctrl+C로 종료하면 메모리 DB가 사라진다. 다시 실행하면 같은 표본을 만든다. 테스트용 이미지 사본은 `backend/target/statistics-demo-*`에만 남는다. 운영 JAR에는 실행 클래스와 가상 계정이 포함되지 않는다.
