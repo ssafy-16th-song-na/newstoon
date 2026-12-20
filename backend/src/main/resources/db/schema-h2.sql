@@ -177,6 +177,13 @@ CREATE TABLE IF NOT EXISTS daily_view_statistics (
     PRIMARY KEY (start_date, source_provider, category, toon_id)
 );
 
+CREATE TABLE IF NOT EXISTS toon_vote (
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    choice VARCHAR(1) NOT NULL CHECK (choice IN ('A', 'B')),
+    PRIMARY KEY (toon_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS user_like (
     like_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,

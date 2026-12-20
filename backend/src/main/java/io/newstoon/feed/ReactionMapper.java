@@ -10,6 +10,20 @@ import java.util.Optional;
 
 @Mapper
 interface ReactionMapper {
+    record Poll(String toonId, long optionACount, long optionBCount, String choice) { }
+
+    @Select("""
+            SELECT CAST(#{toonId} AS VARCHAR) AS toon_id,
+                COUNT(CASE WHEN choice = 'A' THEN 1 END) AS option_a_count,
+                COUNT(CASE WHEN choice = 'B' THEN 1 END) AS option_b_count,
+                MAX(CASE WHEN user_id = #{userId} THEN choice END) AS choice
+            FROM toon_vote WHERE toon_id = #{toonId}
+            """)
+    Poll poll(@Param("userId") long userId, @Param("toonId") long toonId);
+
+    @Insert("MERGE INTO toon_vote (toon_id, user_id, choice) KEY(toon_id, user_id) VALUES (#{toonId}, #{userId}, #{choice})")
+    void vote(@Param("userId") long userId, @Param("toonId") long toonId, @Param("choice") String choice);
+
     record State(String toonId, boolean liked, boolean bookmarked, long likesCount) { }
 
     @Select("""

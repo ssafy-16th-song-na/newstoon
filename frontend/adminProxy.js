@@ -139,16 +139,28 @@ export function adminProxy(request = fetch) {
     res.status(response.status).json(data);
   }));
 
+  const polls = /^\/api\/toons\/[1-9]\d{0,18}\/poll$/;
   const comments = /^\/api\/toons\/[1-9]\d{0,18}\/comments$/;
   const viewEvents = /^\/api\/toons\/[1-9]\d{0,18}\/view-events$/;
   const reader = handle(async (req, res) => {
     const authorization = req.get("Authorization");
-    const publicRead = (comments.test(req.path) || variantImage.test(req.path)) && ["GET", "HEAD"].includes(req.method);
+    const publicRead = (polls.test(req.path) || comments.test(req.path) || variantImage.test(req.path)) && ["GET", "HEAD"].includes(req.method);
     if (((!publicRead && !viewEvents.test(req.path)) || authorization !== undefined) && !/^Bearer [\w.-]+$/.test(authorization ?? "")) {
       return res.status(401).json({ code: "AUTH_REQUIRED" });
     }
     const headers = authorization ? { Authorization: authorization } : {};
     const init = { method: req.method, headers };
+    if (polls.test(req.path)) {
+      res.set("Cache-Control", "no-store");
+      if (req.originalUrl !== req.path) return res.status(400).json({ code: "INVALID_PARAMETER" });
+      if (req.method === "POST") {
+        if (Object.keys(req.body ?? {}).length !== 1 || !["A", "B"].includes(req.body?.choice)) {
+          return res.status(400).json({ code: "INVALID_PARAMETER" });
+        }
+        headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify({ choice: req.body.choice });
+      }
+    }
     if (viewEvents.test(req.path)) {
       const fields = ["viewSessionId", "eventType", "occurredAt"];
       if (req.originalUrl !== req.path || Object.keys(req.body ?? {}).length !== fields.length ||
@@ -207,6 +219,8 @@ export function adminProxy(request = fetch) {
   });
   router.get(/^\/api\/auth\/me$/, reader);
   router.patch(/^\/api\/auth\/me\/age-group$/, reader);
+  router.get(polls, reader);
+  router.post(polls, reader);
   router.post(viewEvents, reader);
   router.post(variants, reader);
   router.get(variantImage, reader);

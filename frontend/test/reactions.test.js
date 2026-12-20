@@ -191,3 +191,28 @@ test("admin tokens cannot be retrieved through the reader login form", async t =
   assert.ok(!("accessToken" in data));
   assert.equal(res.headers.get("Set-Cookie"), null);
 });
+
+test("빈 투표는 모두 0이고 서버 반영된 표는 두 번 더하지 않는다", async () => {
+  const { voteTotals } = await import("../src/readerPoll.js");
+  assert.deepEqual(voteTotals({ optionACount: 0, optionBCount: 0 }), { total: 0, pctA: 0, pctB: 0 });
+  assert.deepEqual(voteTotals({ optionACount: 2, optionBCount: 1, persisted: true }, "B"),
+    { total: 3, pctA: 67, pctB: 33 });
+});
+
+test("다른 기사 및 로그아웃 뒤 도착한 투표를 무시하고 인증을 요청한다", async () => {
+  const { createPoll } = await import("../src/readerPoll.js");
+  let finish, login = 0;
+  const poll = createPoll({ login: () => login++, notify: assert.fail, expired: assert.fail,
+    request: () => new Promise(resolve => { finish = resolve; }) });
+  const first = poll.open(id, "test", "3");
+  const old = finish;
+  const second = poll.open("2", null, null);
+  finish(response({ toonId: "2", optionACount: 1, optionBCount: 0, choice: null }));
+  await second;
+  old(response({ toonId: id, optionACount: 1, optionBCount: 2, choice: "B" }));
+  await first;
+  assert.equal(poll.state.choice, null);
+  assert.equal(poll.state.poll.optionBCount, 0);
+  await poll.sync("A");
+  assert.equal(login, 1);
+});

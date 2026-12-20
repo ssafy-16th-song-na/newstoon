@@ -23,8 +23,27 @@ class ReactionApiTest extends InteractionApiFixture {
 
     @BeforeEach
     void clear() {
+        db.update("DELETE FROM toon_vote");
         db.update("DELETE FROM user_like");
         db.update("DELETE FROM user_bookmark");
+    }
+
+    @Test
+    void votesArePerReaderReplaceableAndOnlyForPublishedStories() throws Exception {
+        String path = TOONS + policy + "/poll";
+        String a = "{\"choice\":\"A\"}", b = "{\"choice\":\"B\"}";
+        assertEquals(0, send(path, null, null, 200).get("optionACount").asLong());
+        send(path, null, a, 401);
+        send(path, first, "{\"choice\":\"C\"}", 400);
+        send(path, first, "{\"choice\":\"A\",\"userId\":2}", 400);
+        send(TOONS + "9999999/poll", first, a, 404);
+        assertEquals(send(path, first, a, 200), send(path, first, a, 200));
+        assertEquals(1, send(path, second, b, 200).get("optionACount").asInt());
+        var result = send(path, first, b, 200);
+        assertEquals(0, result.get("optionACount").asInt());
+        assertEquals(2, result.get("optionBCount").asInt());
+        assertEquals("B", send(path, first, null, 200).get("choice").asString());
+        assertTrue(send(path, null, null, 200).path("choice").isNull());
     }
 
     private JsonNode toggle(String id, String action, String token) throws Exception {
