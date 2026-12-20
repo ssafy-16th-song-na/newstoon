@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import { voteTotals } from "../readerPoll.js";
 import {
   ArrowUpRight,
   Bookmark,
@@ -35,6 +36,9 @@ const props = defineProps({
   isLiked: { type: Boolean, required: true },
   isBookmarked: { type: Boolean, required: true },
   commentsCount: { type: [Number, String], required: true },
+  poll: { type: Object, default: null },
+  voteBusy: Boolean,
+  voteFailed: Boolean,
   userVote: { type: String, default: null },
   stylePreset: { type: Object, required: true },
   customStyleLabel: { type: String, default: "" },
@@ -108,15 +112,7 @@ watch(
   { immediate: true }
 );
 
-const countA = computed(
-  () => props.toon.poll.optionACount + (props.userVote === "A" ? 1 : 0)
-);
-const countB = computed(
-  () => props.toon.poll.optionBCount + (props.userVote === "B" ? 1 : 0)
-);
-const totalVotes = computed(() => Math.max(1, countA.value + countB.value));
-const pctA = computed(() => Math.round((countA.value / totalVotes.value) * 100));
-const pctB = computed(() => 100 - pctA.value);
+const totals = computed(() => voteTotals(props.poll, props.userVote));
 
 function cutFill(idx) {
   if (props.cover) return 0;
@@ -209,7 +205,7 @@ function cutFill(idx) {
       </header>
 
       <!-- Unobstructed Comic Panel Stage -->
-      <div ref="stage" class="relative flex-1 min-h-[290px]">
+      <div ref="stage" class="relative flex-1 min-h-[180px]">
         <button v-if="cover" type="button" @click="emit('nextCut')" aria-label="표지에서 첫 컷 보기"
           class="absolute inset-0 flex w-full flex-col items-center justify-center gap-3 p-5 bg-[#FAF9F6] dark:bg-[#22211E]">
           <img v-if="toon.thumbnailUrl" :src="toon.thumbnailUrl" alt="" class="min-h-0 max-h-[70%] object-contain rounded-lg" />
@@ -369,15 +365,18 @@ function cutFill(idx) {
         </div>
 
         <!-- Crisp Editorial Opinion Poll -->
-        <div v-if="toon.poll"
+        <button v-if="voteFailed" type="button" class="text-xs underline" @click="emit('vote')">
+          투표 다시 불러오기 {{ userVote ? '(마지막 선택 ' + userVote + ')' : '' }}
+        </button>
+        <div v-else-if="poll"
           class="rounded-md bg-[#F6F5F0] dark:bg-[#23221F] border border-[#E5E2D9] dark:border-[#302F2B] p-2.5 space-y-2"
         >
           <div class="flex items-center justify-between gap-2 text-[12px]">
             <span class="font-bold text-[#171717] dark:text-[#EDEDEA] truncate">
-              {{ toon.poll.question }}
+              {{ poll.question }}
             </span>
             <span class="font-mono-num text-[11px] text-[#7A7870] dark:text-[#8E8C84] shrink-0">
-              {{ totalVotes.toLocaleString() }}명 참여
+              {{ totals.total.toLocaleString() }}명 참여
             </span>
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -389,10 +388,11 @@ function cutFill(idx) {
                   ? 'border-[#D9381E] bg-[#D9381E] text-white'
                   : 'border-[#DDD9CE] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1A1917] text-[#171717] dark:text-[#EDEDEA] hover:border-[#171717] dark:hover:border-[#8E8C84]',
               ]"
+              :aria-pressed="userVote === 'A'" :disabled="voteBusy"
               @click="emit('vote', 'A')"
             >
-              <span class="truncate">{{ toon.poll.optionALabel }}</span>
-              <span class="font-mono-num ml-1 shrink-0">{{ pctA }}%</span>
+              <span class="truncate">{{ poll.optionALabel }}</span>
+              <span class="font-mono-num ml-1 shrink-0">{{ totals.pctA }}%</span>
             </button>
             <button
               type="button"
@@ -402,10 +402,11 @@ function cutFill(idx) {
                   ? 'border-[#171717] bg-[#171717] text-[#F6F5F0] dark:border-[#EDEDEA] dark:bg-[#EDEDEA] dark:text-[#141413]'
                   : 'border-[#DDD9CE] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1A1917] text-[#171717] dark:text-[#EDEDEA] hover:border-[#171717] dark:hover:border-[#8E8C84]',
               ]"
+              :aria-pressed="userVote === 'B'" :disabled="voteBusy"
               @click="emit('vote', 'B')"
             >
-              <span class="truncate">{{ toon.poll.optionBLabel }}</span>
-              <span class="font-mono-num ml-1 shrink-0">{{ pctB }}%</span>
+              <span class="truncate">{{ poll.optionBLabel }}</span>
+              <span class="font-mono-num ml-1 shrink-0">{{ totals.pctB }}%</span>
             </button>
           </div>
         </div>
