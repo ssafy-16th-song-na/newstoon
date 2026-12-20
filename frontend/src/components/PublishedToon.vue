@@ -96,7 +96,7 @@ onMounted(async () => {
         </button>
         <button v-if="!overview" type="button" @click="togglePlay">{{ playing ? "일시정지" : index === 5 ? "다시 보기" : "재생" }}</button>
         <a class="underline" :href="external(toon.source.url)" target="_blank" rel="noopener noreferrer">
-          {{ toon.source.publisher }} 원문
+          [1] {{ toon.source.publisher }} 원문
         </a>
       </div>
       <article ref="article" tabindex="-1" class="space-y-4" :aria-label="toon.title">
@@ -106,12 +106,13 @@ onMounted(async () => {
         <img v-else-if="index < 5" :key="index" class="w-full max-h-[60vh] object-contain rounded-md"
           :src="cut?.imageUrl ?? toon.thumbnailUrl" :alt="cut?.altText ?? toon.title" />
         <template v-if="!overview && cut">
-          <p class="font-bold">{{ cut.speakerName }} {{ cut.captionText }}</p>
+          <p class="rounded-xl border p-3 font-bold [overflow-wrap:anywhere]">{{ cut.speakerName }} {{ cut.captionText }}</p>
           <p v-if="cut.note" class="text-sm">{{ cut.note }}</p>
         </template>
         <template v-else>
           <p v-if="!overview && index === 5">{{ toon.summary }}</p>
-          <p :data-view-end="!overview && index === 5 ? '' : null" class="text-sm leading-relaxed">[1] {{ toon.source.author }} {{ toon.source.publisher }} ({{ toon.source.publishedDate }}).
+          <h2 v-if="!overview && index === 5" class="font-bold">참고문헌</h2>
+          <p :data-view-end="!overview && index === 5 ? '' : null" class="text-sm leading-relaxed [overflow-wrap:anywhere]">[1] {{ toon.source.author }} {{ toon.source.publisher }} ({{ toon.source.publishedDate }}).
             <a class="underline" :href="external(toon.source.url)" target="_blank" rel="noopener noreferrer">{{ toon.source.title }}</a>
             · <a class="underline" :href="external(toon.source.license.url)" target="_blank" rel="noopener noreferrer">{{ toon.source.license.code }}</a>
             · {{ toon.source.adaptation }}
