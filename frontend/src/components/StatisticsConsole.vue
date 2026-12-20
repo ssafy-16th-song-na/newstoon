@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-vue-next";
+import { ChevronLeft, ChevronRight, ChartNoAxesColumn, RefreshCw } from "lucide-vue-next";
 import { categories, count, createStatistics, dateRange, periods, rate, sources, timestamp } from "../admin/statistics.js";
+import ArticleStatistics from "./ArticleStatistics.vue";
 import StatisticsTrend from "./StatisticsTrend.vue";
 
 const emit = defineEmits(["unauthorized", "openBatch"]);
@@ -83,7 +84,13 @@ onUnmounted(dispose);
             <tbody>
               <tr v-for="(row, index) in report.items" :key="row.article.toonId">
                 <td>{{ report.page * report.size + index + 1 }}</td>
-                <th scope="row">{{ row.article.title }}</th>
+                <th scope="row">
+                  <button class="article-link" type="button" aria-haspopup="dialog" :disabled="state.loading"
+                    @click="state.selectedIndex = index">
+                    {{ row.article.title }}
+                    <ChartNoAxesColumn aria-hidden="true" :size="15" />
+                  </button>
+                </th>
                 <td>{{ sources[row.article.provider] }}</td>
                 <td>{{ categories[row.article.category] }}</td>
                 <td>{{ count(row.metrics.starts) }}</td>
@@ -104,6 +111,8 @@ onUnmounted(dispose);
           </button>
         </nav>
       </section>
+      <ArticleStatistics v-if="state.selectedIndex !== null" :items="report.items" :initial-index="state.selectedIndex"
+        :filters="state.filters" @close="state.selectedIndex = null" @unauthorized="emit('unauthorized')" />
     </template>
   </section>
 </template>
@@ -148,5 +157,11 @@ th:nth-child(2) { text-align: left; width: 100%; min-width: 200px; white-space: 
 tbody th, td:first-child { font-weight: 650; }
 tr > :nth-child(3), tr > :nth-child(4) { text-align: left; }
 tbody tr:hover { background: var(--paper); }
+.article-link {
+  padding: 0; border: 0; background: none; height: auto; text-align: left;
+  font-weight: inherit; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px;
+}
+.article-link svg { flex-shrink: 0; color: var(--accent); }
+.article-link:hover { color: var(--accent); text-decoration-color: currentColor; }
 nav { justify-content: center; padding-top: 18px; }
 </style>
