@@ -148,6 +148,16 @@ CREATE TABLE IF NOT EXISTS view_event (
 
 CREATE INDEX IF NOT EXISTS ix_view_event_time ON view_event(event_type, occurred_at, toon_id);
 
+-- 일별 집계에 반영된 START만 기간 내 연령대 분포에 포함한다.
+ALTER TABLE view_event ADD COLUMN IF NOT EXISTS aggregated_date DATE;
+CREATE INDEX IF NOT EXISTS ix_view_event_aggregated ON view_event(aggregated_date, toon_id);
+
+-- 결과가 0행인 날에도 집계 여부와 마지막 성공 시각을 보존한다.
+CREATE TABLE IF NOT EXISTS daily_view_refresh (
+    start_date DATE PRIMARY KEY,
+    aggregated_at TIMESTAMP(9) WITH TIME ZONE NOT NULL
+);
+
 -- KST 시작일별 건수를 저장하고 기간 도달률은 합산한 뒤 계산한다.
 CREATE TABLE IF NOT EXISTS daily_view_statistics (
     start_date DATE NOT NULL,

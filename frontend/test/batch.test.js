@@ -238,6 +238,18 @@ test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 �
   assert.equal(upstream.at(-1).url, "http://127.0.0.1:8080" + stats);
   assert.deepEqual(upstream.at(-1).headers, upstream[2].headers);
   assert.deepEqual(JSON.parse(upstream.at(-1).body), day);
+  const report = "/api/admin/statistics";
+  const query = "?from=2026-12-09&to=2026-12-10&category=POLICY";
+  for (const path of [report, report + "/toons/" + big]) {
+    assert.equal((await fetch(base + path, { headers })).status, 401);
+    const response = await fetch(base + path + query, { headers: { ...headers, ...session } });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(upstream.at(-1).method, "GET");
+    assert.deepEqual(upstream.at(-1).headers, { Authorization: "Bearer fixture-token" });
+    assert.equal(upstream.at(-1).url, "http://127.0.0.1:8080" + path + query);
+  }
+  assert.equal((await post(report, day, session)).status, 404);
+  assert.equal((await fetch(base + report + "/raw", { headers: { ...headers, ...session } })).status, 404);
   assert.equal((await post("/api/admin/auth/logout", {}, session)).status, 204);
   assert.equal((await post("/api/batch/run", mock, session)).status, 401);
 });
