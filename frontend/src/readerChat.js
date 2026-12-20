@@ -1,4 +1,4 @@
-import { reactive, watch } from "vue";
+import { reactive, ref, watch } from "vue";
 
 export function publicId(id) {
   return typeof id === "string" && /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n;
@@ -35,6 +35,43 @@ export async function askArticle(id, question, signal, request = fetch) {
 
 export function validQuestion(value) {
   return Boolean(value.trim()) && [...value].length <= 300;
+}
+
+export async function loadSuggestions(id, signal, request = fetch) {
+  if (!publicId(id)) throw new Error();
+  const response = await request("/api/toons/" + id + "/chat/suggestions", {
+    signal, redirect: "error", cache: "no-store",
+  });
+  if (!response.ok) throw new Error();
+  const { toonId, questions } = await response.json();
+  if (toonId !== id || !Array.isArray(questions) ||
+      !questions.every(q => typeof q === "string" && validQuestion(q))) throw new Error();
+  return [...new Set(questions.map(q => q.trim()))];
+}
+
+// 기사 질문 패널을 열었을 때만 불러온다. 추천 요청은 직접 입력한 질문과 독립적이다.
+export function useChatSuggestions(currentId, load = loadSuggestions) {
+  const state = reactive({ status: "empty", questions: [] });
+  const attempt = ref(0);
+  watch([currentId, attempt], async ([id], _, onCleanup) => {
+    state.questions = [];
+    if (!publicId(id)) {
+      state.status = "empty";
+      return;
+    }
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    state.status = "loading";
+    try {
+      const questions = await load(id, AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]));
+      if (controller.signal.aborted) return;
+      state.questions = questions;
+      state.status = questions.length ? "ready" : "empty";
+    } catch {
+      if (!controller.signal.aborted) state.status = "error";
+    }
+  }, { immediate: true, flush: "sync" });
+  return { state, retry: () => attempt.value++ };
 }
 
 export function useReaderChat(currentId, ask = askArticle) {
@@ -96,5 +133,5 @@ export function useReaderChat(currentId, ask = askArticle) {
     }
   }
 
-  return { state, send, reset };
+  return { state, send, reset, currentId };
 }

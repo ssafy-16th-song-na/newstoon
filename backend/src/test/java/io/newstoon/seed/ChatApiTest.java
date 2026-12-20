@@ -123,6 +123,70 @@ class ChatApiTest {
         return "/api/toons/" + id + "/chat";
     }
 
+    private JsonNode suggestions(String id, int status) throws Exception {
+        var req = HttpRequest.newBuilder(base.resolve(path(id) + "/suggestions"))
+                .timeout(Duration.ofSeconds(10)).GET().build();
+        var res = client.send(req, HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(status, res.statusCode(), id);
+        var body = JSON.readTree(res.body());
+        if (status != 200) return body;
+        assertEquals(id, body.path("toonId").asString());
+        assertTrue(body.path("questions").isArray());
+        assertEquals(2, body.size());
+        return body.path("questions");
+    }
+
+    @Test
+    void suggestionCatalogMatchesAllTwentyReviewedArticles() throws Exception {
+        var demo = resource("/contracts/rag/demo-evidence.json").path("articles");
+        JsonNode catalog;
+        try (var stream = getClass().getResourceAsStream("/chat-suggestions.json")) {
+            catalog = JSON.readTree(stream);
+        }
+        assertEquals(20, catalog.size());
+        for (var article : demo) {
+            var entry = catalog.valueStream().filter(row ->
+                    row.path("sourceProvider").equals(article.path("sourceProvider"))
+                    && row.path("sourceArticleKey").equals(article.path("sourceArticleKey"))
+                    && row.path("sourceRevision").equals(article.path("sourceRevision"))).findFirst().orElseThrow();
+            var questions = entry.path("questions");
+            assertTrue(questions.size() >= 3);
+            assertEquals(questions.size(), questions.valueStream().map(q -> q.path("question")).distinct().count());
+            for (var item : questions) {
+                var text = item.path("question").asString();
+                var anchor = item.path("anchor").asString();
+                assertFalse(text.isBlank() || anchor.isBlank());
+                assertTrue(text.codePointCount(0, text.length()) <= 300);
+                assertTrue(article.path("documents").valueStream().flatMap(d -> d.path("passages").valueStream())
+                        .anyMatch(p -> p.path("id").equals(item.path("passageId"))
+                                && p.path("text").asString().contains(anchor)), text);
+            }
+        }
+    }
+
+    @Test
+    void listsOnlyQuestionsSupportedByThisPublishedArticlesCurrentIndex() throws Exception {
+        start();
+        var policy = suggestions(policyId, 200);
+        assertEquals(3, policy.size());
+        for (var q : policy) assertEquals("ANSWERED", ask(policyId, q.asString()).path("status").asString());
+        // 기존 두 편짜리 예제에는 해외 기사 초기 활동 문단이 없다.
+        var global = suggestions(globalId, 200);
+        assertEquals(2, global.size());
+        assertTrue(global.get(0).asString().contains("라자브"));
+        assertTrue(global.get(1).asString().contains("언어"));
+        db.update("UPDATE article_passage SET passage_text='변경된 본문' WHERE passage_id='eu-dpp-scan'");
+        assertEquals(2, suggestions(policyId, 200).size());
+        db.update("UPDATE article SET source_revision='15' WHERE source_provider='POLICY_BRIEFING'");
+        assertEquals(0, suggestions(policyId, 200).size());
+        assertEquals(global, suggestions(globalId, 200));
+        db.update("DELETE FROM article_passage");
+        assertEquals(0, suggestions(globalId, 200).size());
+        db.update("UPDATE newstoon SET storyboard_json=NULL WHERE generation_source='PREGENERATED'");
+        assertEquals(suggestions("999", 404), suggestions(globalId, 404));
+        assertEquals("toonId", suggestions("9223372036854775808", 400).path("field").asString());
+    }
+
     private JsonNode ask(String id, String question) throws Exception {
         return post(path(id), JSON.writeValueAsString(Map.of("question", question)), null, 200);
     }

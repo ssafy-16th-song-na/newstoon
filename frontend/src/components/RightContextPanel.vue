@@ -148,7 +148,7 @@ const tabs = computed(() => [
           </div>
         </section>
 
-        <ArticleChat v-if="feedStatus === 'ready'" :chat="chat" :source-url="toon.sourceUrl" />
+        <ArticleChat v-if="feedStatus === 'ready'" :chat="chat" />
         <section v-else class="space-y-2 text-[13px] leading-relaxed">
           <p role="status" v-if="feedStatus === 'loading'">공개 기사를 불러오고 있습니다.</p>
           <template v-else>
