@@ -122,10 +122,13 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
   assert.equal(grid.match(/tabindex="0"/g)?.length, 1);
   assert.match(grid, /aria-current="step" aria-label="3컷/);
   assert.deepEqual([...grid.matchAll(/<img src="([^"]+)"/g)].map(m => m[1]), policy.cuts.map(c => c.imageUrl));
+  assert.equal(grid.match(/object-contain/g)?.length, 4);
   const reel = await render("reels");
   assert.ok(reel.includes(policy.cuts[2].captionText));
   assert.ok(!reel.includes(policy.cuts[0].captionText));
   assert.equal(reel.match(/<img /g)?.length, 1);
+  assert.match(reel, /<img [^>]*object-contain/);
+  assert.doesNotMatch(reel, /data-caption/);
   const { default: viewer } = await vite.ssrLoadModule("/src/components/ReelsViewer.vue");
   for (const sample of [policy, globalToon]) {
     const toon = await loadReel(sample.id, async () => Response.json(sample));
@@ -141,6 +144,11 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
     assert.ok(cover.includes("[1] " + sample.source.publisher));
     const scene = await show({});
     assert.ok(scene.includes(dialogue.trim()) && scene.includes("두 번째 화자입니다."));
+    assert.match(scene, /data-caption/);
+    const overview = await show({ viewMode: "grid", activeCutIndex: 2 });
+    const visibleText = overview.replace(/<[^>]*>/g, "");
+    for (const cut of toon.cuts) assert.ok(visibleText.includes(cut.primaryDialogue.trim()));
+    assert.match(overview, /aria-current="step" aria-label="3컷/);
     const end = await show({ ending: true });
     for (const text of ["참고문헌", "[1]", sample.source.publisher, sample.source.publishedDate,
       sample.source.license.code, sample.source.adaptation, sample.source.url, 'target="_blank"', 'rel="noopener noreferrer"']) {
