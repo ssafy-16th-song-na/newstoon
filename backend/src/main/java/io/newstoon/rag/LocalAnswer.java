@@ -15,7 +15,11 @@ final class LocalAnswer implements ChatService.Answerer {
     private static final double MIN_COVERAGE = 0.30;
     private static final Pattern HEADCOUNT = Pattern.compile("몇\\s*(명|사람)|인원|참여자\\s*수");
     private static final Pattern PEOPLE = Pattern.compile("[0-9]+(?:[,.][0-9]+)*\\s*[천만억]?\\s*(명|사람)");
-    private static final Pattern COST = Pattern.compile("얼마인가|금액|가격|요금|비용|몇\\s*원");
+    private static final Pattern COST = Pattern.compile("금액|가격|요금|비용(?!량)|몇\\s*원");
+    private static final Pattern CAPACITY = Pattern.compile("설비\\s*용량");
+    private static final Pattern POWER = Pattern.compile("(?i)\\d[\\d,.]*\\s*(?:[kmgt]?w|(?:킬로|메가|기가|테라)?와트)");
+    private static final Pattern AGE = Pattern.compile("나이|연령|몇\\s*(살|세)");
+    private static final Pattern AGE_VALUE = Pattern.compile("\\d+\\s*(?:살|세(?!금)|대(?![가-힣]))");
     private static final Pattern MONEY = Pattern.compile("\\d[\\d,.]*\\s*[천만억]?\\s*(원|달러|유로)");
     private static final Pattern YEAR = Pattern.compile("\\d{4}년");
     private static final Pattern WHEN = Pattern.compile("언제|몇\\s*년|연도|시기");
@@ -33,7 +37,11 @@ final class LocalAnswer implements ChatService.Answerer {
 
         // 주제나 연도만 일치하는 문단에서 인원수나 시행일을 추측하지 않는다.
         if (HEADCOUNT.matcher(question).find() && !PEOPLE.matcher(text).find()) return Optional.empty();
-        if (COST.matcher(question).find() && !MONEY.matcher(text).find()) return Optional.empty();
+        boolean capacity = CAPACITY.matcher(question).find();
+        if (capacity && !POWER.matcher(text).find()) return Optional.empty();
+        if ((COST.matcher(question).find() || !capacity && question.contains("얼마인가"))
+                && !MONEY.matcher(text).find()) return Optional.empty();
+        if (AGE.matcher(question).find() && !AGE_VALUE.matcher(text).find()) return Optional.empty();
         if (YEAR.matcher(question).results().anyMatch(year -> !text.contains(year.group()))) return Optional.empty();
         boolean hasDate = DAY.matcher(text).find();
         if (DATE.matcher(question).find() && !hasDate) return Optional.empty();

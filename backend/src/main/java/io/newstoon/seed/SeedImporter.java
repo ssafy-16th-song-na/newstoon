@@ -6,6 +6,9 @@ import io.newstoon.image.PanelException;
 import io.newstoon.image.PanelStore;
 import io.newstoon.persistence.Article;
 import io.newstoon.persistence.NewsToonPublisher;
+import io.newstoon.rag.EvidenceImporter;
+import io.newstoon.rag.EvidenceImporter.SourceKey;
+import io.newstoon.rag.EvidenceStore.Changes;
 import io.newstoon.storyboard.StoryboardContract;
 import io.newstoon.storyboard.StoryboardException;
 import org.springframework.context.annotation.Profile;
@@ -23,6 +26,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -44,11 +48,14 @@ public final class SeedImporter {
     private final ArticleEligibility eligibility;
     private final StoryboardContract contract;
     private final NewsToonPublisher publisher;
+    private final EvidenceImporter evidence;
 
-    SeedImporter(ArticleEligibility eligibility, StoryboardContract contract, NewsToonPublisher publisher) {
+    SeedImporter(ArticleEligibility eligibility, StoryboardContract contract, NewsToonPublisher publisher,
+                 EvidenceImporter evidence) {
         this.eligibility = eligibility;
         this.contract = contract;
         this.publisher = publisher;
+        this.evidence = evidence;
     }
 
     private record Input(Article article, String category, String rightsHtml) { }
@@ -57,7 +64,7 @@ public final class SeedImporter {
 
     public record Entry(String folder, Status status, String detail) { }
 
-    public record Report(List<Entry> entries) {
+    public record Report(List<Entry> entries, Changes documents) {
         public long count(Status status) {
             return entries.stream().filter(item -> item.status() == status).count();
         }
@@ -67,24 +74,34 @@ public final class SeedImporter {
         }
 
         public String summary() {
-            return "신규 %d건 · 정정 %d건 · 건너뜀 %d건 · 실패 %d건".formatted(
+            var articles = "신규 %d건 · 정정 %d건 · 건너뜀 %d건 · 실패 %d건".formatted(
                     count(IMPORTED), count(CORRECTED), count(SKIPPED), count(FAILED));
+            if (documents == null) return articles;
+            return articles + "%n근거 자료 신규 %d건 · 갱신 %d건 · 변경 없음 %d건".formatted(
+                    documents.inserted(), documents.updated(), documents.unchanged());
         }
     }
 
     public Report run(Path root) {
         List<Entry> results = new ArrayList<>();
+        var sources = new HashSet<SourceKey>();
         if (Files.isDirectory(root, NOFOLLOW_LINKS)) {
-            scan(root.resolve("policy"), "POLICY_BRIEFING", results);
-            scan(root.resolve("global-voices"), "GLOBAL_VOICES", results);
+            scan(root.resolve("policy"), "POLICY_BRIEFING", results, sources);
+            scan(root.resolve("global-voices"), "GLOBAL_VOICES", results, sources);
         }
         if (results.isEmpty()) {
             results.add(new Entry("seed", FAILED, "NO_INPUT"));
         }
-        return new Report(List.copyOf(results));
+        // 재등록으로 건너뛴 기사도 누락된 문단을 복원할 수 있어야 한다.
+        var file = root.resolve("evidence.json");
+        Changes changes = null;
+        if (results.stream().noneMatch(e -> e.status() == FAILED) && !Files.notExists(file, NOFOLLOW_LINKS)) {
+            changes = evidence.forSeed(file, sources);
+        }
+        return new Report(List.copyOf(results), changes);
     }
 
-    private void scan(Path group, String provider, List<Entry> results) {
+    private void scan(Path group, String provider, List<Entry> results, Set<SourceKey> sources) {
         if (Files.notExists(group, NOFOLLOW_LINKS)) {
             return;
         }
@@ -97,7 +114,7 @@ public final class SeedImporter {
             for (Path dir : children.sorted().toList()) {
                 String alias = dir.getFileName().toString().replaceAll("\\p{Cntrl}", "_");
                 if (Files.isDirectory(dir, NOFOLLOW_LINKS)) {
-                    results.add(register(dir, name + "/" + alias, provider));
+                    results.add(register(dir, name + "/" + alias, provider, sources));
                 } else if (Files.isSymbolicLink(dir)) {
                     results.add(new Entry(name + "/" + alias, FAILED, "INVALID_DIRECTORY"));
                 }
@@ -107,7 +124,7 @@ public final class SeedImporter {
         }
     }
 
-    private Entry register(Path dir, String folder, String provider) {
+    private Entry register(Path dir, String folder, String provider, Set<SourceKey> sources) {
         String file = "article.json";
         try {
             var tree = JSON.readTree(read(dir, file, 4 * 1024 * 1024));
@@ -138,6 +155,7 @@ public final class SeedImporter {
                 file = "0" + i + ".jpg";
                 panels.add(read(dir, file, PanelStore.MAX_PANEL_BYTES));
             }
+            sources.add(new SourceKey(provider, article.sourceArticleKey(), article.sourceRevision()));
             if (decision instanceof ArticleDecision.Skipped skip) {
                 PanelStore.validatePrepared(panels);
                 return new Entry(folder, SKIPPED, skip.reason().name());

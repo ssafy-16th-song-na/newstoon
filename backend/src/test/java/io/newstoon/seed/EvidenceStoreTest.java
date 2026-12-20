@@ -2,6 +2,7 @@ package io.newstoon.seed;
 
 import com.sun.net.httpserver.HttpServer;
 import io.newstoon.rag.ArticleEvidence;
+import io.newstoon.rag.ChatService;
 import io.newstoon.rag.EvidenceStore;
 import io.newstoon.rag.EvidenceStore.Changes;
 import io.newstoon.rag.PassageIndex;
@@ -26,6 +27,81 @@ import static io.newstoon.seed.SeedExample.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EvidenceStoreTest extends EvidenceFixture {
+    @Test
+    void demoCatalogHasTwentyDistinctSourcesAndLocatableEvidence() throws IOException {
+        var catalog = resource("/contracts/rag/demo-evidence.json");
+        assertEquals(1, catalog.path("schemaVersion").asInt());
+        var sources = new HashSet<String>();
+        var passages = new HashSet<String>();
+        int domestic = 0;
+        for (var item : catalog.path("articles")) {
+            var article = JSON.treeToValue(item, ArticleEvidence.class);
+            assertTrue(sources.add(article.sourceArticleKey()));
+            if ("POLICY_BRIEFING".equals(article.sourceProvider())) domestic++;
+            var docs = article.documents();
+            assertEquals(1, docs.stream().filter(d -> d.kind() == ArticleEvidence.Kind.ARTICLE).count());
+            assertTrue(docs.size() >= 2 && docs.size() <= 3);
+            for (var doc : docs) {
+                assertNotNull(doc.license(), doc.id());
+                for (var passage : doc.passages()) {
+                    assertTrue(passages.add(passage.id()), passage.id());
+                    assertFalse(passage.locator().isBlank());
+                }
+            }
+        }
+        assertEquals(20, sources.size());
+        assertEquals(19, domestic);
+    }
+
+    @Test
+    void distinguishesCapacityFromCostAndRejectsMissingAge() throws IOException {
+        node("/articles/0/documents/0/passages/0").put("text", "햇빛소득마을의 설비용량 기준은 1메가와트 이하다.");
+        node("/articles/0/documents/1/passages/0").put("text", "공공임대용 농지 공급 대상자는 청년 등 7500명이다.");
+        runImport();
+        var model = app.getBean(ChatService.Answerer.class);
+        var power = index.search(policyToon, "설비용량", 1);
+        assertTrue(model.answer("햇빛소득마을의 설비용량은 얼마인가요?", power).isPresent());
+        assertTrue(model.answer("햇빛소득마을의 설비용량 확대 비용은?", power).isEmpty());
+        var farmers = index.search(policyToon, "공공임대용 농지", 1);
+        assertTrue(model.answer("공공임대용 농지 공급 대상자는 몇 명인가요?", farmers).isPresent());
+        assertTrue(model.answer("공공임대용 농지 공급 대상자의 평균 나이는?", farmers).isEmpty());
+    }
+
+    @Test
+    void seedSidecarRestoresMissingIndexWithoutDuplicatingDocuments() throws IOException {
+        var root = temp.resolve("seed");
+        var seed = app.getBean(SeedImporter.class);
+        assertNull(seed.run(root).documents());
+        Files.write(root.resolve("evidence.json"), JSON.writeValueAsBytes(data));
+        assertEquals(new Changes(4, 0, 0), seed.run(root).documents());
+        assertEquals(6, db.update("DELETE FROM article_passage"));
+        var repeat = seed.run(root);
+        assertEquals(2, repeat.count(SeedImporter.Status.SKIPPED));
+        assertEquals(new Changes(0, 0, 4), repeat.documents());
+        assertEquals(6, db.queryForObject("SELECT COUNT(*) FROM article_passage", Integer.class));
+    }
+
+    @Test
+    void rejectsPartialOrStaleSidecarBeforeChangingExistingDocuments() throws IOException {
+        var root = temp.resolve("seed");
+        var seed = app.getBean(SeedImporter.class);
+        runImport();
+        var before = store.findByToonId(policyToon);
+        node("/articles/0/documents/0/passages/0").put("text", "잘못된 변경");
+        node("/articles/1").put("sourceArticleKey", "wrong");
+        Files.write(root.resolve("evidence.json"), JSON.writeValueAsBytes(data));
+        assertThrows(IllegalArgumentException.class, () -> seed.run(root));
+        node("/articles/1").put("sourceArticleKey", "https://globalvoices.org/?p=861534");
+        node("/articles/0").put("sourceRevision", "13");
+        Files.write(root.resolve("evidence.json"), JSON.writeValueAsBytes(data));
+        assertThrows(IllegalArgumentException.class, () -> seed.run(root));
+        node("/articles/0").put("sourceRevision", "14");
+        data.withArray("articles").remove(1);
+        Files.write(root.resolve("evidence.json"), JSON.writeValueAsBytes(data));
+        assertThrows(IllegalArgumentException.class, () -> seed.run(root));
+        assertEquals(before, store.findByToonId(policyToon));
+    }
+
     @Test
     void importTwice() throws IOException {
         if (Boolean.getBoolean("newstoon.rag.example")) {
