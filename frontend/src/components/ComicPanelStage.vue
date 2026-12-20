@@ -49,81 +49,22 @@ watch(() => props.viewMode, mode => {
       aria-hidden="true"
     />
 
-    <!-- Top-Right Scene Narration Box -->
-    <div class="pointer-events-none absolute top-3 right-3 z-10 max-w-[66%]">
-      <div
-        class="bg-[#FFFFFF] text-[#171717] border-[1.75px] border-[#171717] px-2.5 py-1 shadow-[2px_2px_0px_#171717]"
-      >
-        <p class="text-[11.5px] font-bold tracking-tight leading-tight">
-          {{ currentCut.sceneBanner }}
-        </p>
-      </div>
+    <div class="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-end">
+      <p class="max-w-[80%] bg-white text-stone-900 border border-black px-2 py-1 text-xs font-bold line-clamp-2 [overflow-wrap:anywhere]">
+        {{ currentCut.sceneBanner }}
+      </p>
     </div>
-
-    <!-- Primary Comic Speech Bubble (Left-Top) -->
-    <div class="pointer-events-none absolute top-11 left-3 z-10 max-w-[62%]">
-      <div
-        :class="[
-          'relative rounded-lg border-[1.75px] px-3.5 py-2.5 shadow-[2px_3px_0px_rgba(23,23,23,0.9)]',
-          stylePreset.bubbleClass,
-        ]"
-      >
-        <p v-if="currentCut.speakerName" class="text-[10px] font-bold text-[#6E6C64] mb-0.5 leading-none">
-          {{ currentCut.speakerName }}
-        </p>
-        <p class="text-[13px] font-bold leading-[1.38] tracking-tight break-keep">
-          {{ currentCut.primaryDialogue }}
-        </p>
-        <svg v-if="currentCut.bubbleType !== 'NARRATION'"
-          class="absolute -bottom-2.5 left-6 w-4 h-3 text-white"
-          viewBox="0 0 18 12"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            d="M2 0 L16 0 L6 11 Z"
-            stroke="#171717"
-            stroke-width="1.75"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </div>
-    </div>
-
-    <!-- Secondary Comic Speech Bubble (Right-Mid) -->
-    <div
-      v-if="currentCut.secondaryDialogue"
-      class="pointer-events-none absolute top-[35%] right-3 z-10 max-w-[58%]"
-    >
-      <div
-        :class="[
-          'relative rounded-lg border-[1.75px] px-3 py-2 shadow-[2px_3px_0px_rgba(23,23,23,0.9)]',
-          stylePreset.bubbleClass,
-        ]"
-      >
-        <p
-          v-if="currentCut.secondarySpeaker"
-          class="text-[9.5px] font-bold text-[#6E6C64] mb-0.5 leading-none"
-        >
-          {{ currentCut.secondarySpeaker }}
-        </p>
-        <p class="text-[12.5px] font-bold leading-[1.38] tracking-tight break-keep">
-          {{ currentCut.secondaryDialogue }}
-        </p>
-        <svg
-          class="absolute -bottom-2.5 right-7 w-4 h-3 text-white"
-          viewBox="0 0 18 12"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            d="M2 0 L16 0 L12 11 Z"
-            stroke="#171717"
-            stroke-width="1.75"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </div>
+    <div :key="currentCut.cutOrder" tabindex="0" data-caption aria-label="컷 대사"
+      class="absolute bottom-4 inset-x-5 z-30 max-h-[42%] overflow-y-auto space-y-2 px-1 pb-1 text-sm leading-relaxed text-stone-950 [overflow-wrap:anywhere]">
+      <p class="w-fit max-w-[94%] rounded-2xl rounded-bl-sm border-2 border-black bg-white px-3 py-2 shadow-sm">
+        <strong v-if="currentCut.speakerName" class="block text-xs">{{ currentCut.speakerName }}</strong>
+        {{ currentCut.primaryDialogue }}
+      </p>
+      <p v-if="currentCut.secondaryDialogue"
+        class="ml-auto w-fit max-w-[94%] rounded-2xl rounded-br-sm border-2 border-black bg-amber-50 px-3 py-2 shadow-sm">
+        <strong v-if="currentCut.secondarySpeaker" class="block text-xs">{{ currentCut.secondarySpeaker }}</strong>
+        {{ currentCut.secondaryDialogue }}
+      </p>
     </div>
 
     <!-- Left/Right Tap Navigation Zones -->
