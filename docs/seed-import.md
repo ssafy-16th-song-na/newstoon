@@ -28,6 +28,42 @@ foreach ($run in 1, 2) {
 
 예시와 검증 DB는 `target/`에 있어 Maven `clean` 시 사라진다. 실제 제작 자료는 이 폴더에 넣지 않는다.
 
+## 시연용 20편 복원과 검수
+
+2026-12-20에 검수한 #61 시연본은 정책브리핑 19편과 Global Voices 1편으로 구성된다. 정책 4편, 경제 4편, IT 5편, 사회 6편, 해외 1편이다. 네 컷씩 총 80장이며 원문 덤프, 생성 이미지, H2 파일과 인증값은 Git에 포함하지 않는다. 이 자료는 별도 전달받은 로컬 시드가 있어야 복원할 수 있다. 시드가 없으면 위의 합성 예시로 등록 절차만 확인한다.
+
+### 실행 순서
+
+1. 시연 폴더에서 `catalog.html`을 열어 제목·네 컷·대사·원문 링크를 확인한다. 이 파일과 `seed/`의 상대 경로를 유지한다. `review.md`에 컷별 근거 ID와 이용 조건이 있다.
+2. JDK 21에서 `backend/`로 이동해 아래 명령을 실행한다. 입력 경로로 시연 폴더의 절대 경로를 지정한다. 새 임시 폴더에 검증 DB와 업로드 폴더를 함께 만든다. 기존 시연 DB를 삭제할 필요가 없다.
+
+```powershell
+.\mvnw.cmd -B -ntp package
+if ($LASTEXITCODE) { throw '백엔드 빌드 실패' }
+$demo = (Resolve-Path -LiteralPath (Read-Host '시연 폴더의 절대 경로')).Path
+$seed = Join-Path $demo 'seed'
+$root = (New-Item -ItemType Directory -Path ('target/demo-' + [guid]::NewGuid().ToString('N'))).FullName
+$jar = 'target/newstoon-api-0.1.0-SNAPSHOT.jar'
+$paths = @("--NEWSTOON_DB_PATH=$root/db/news", "--NEWSTOON_UPLOAD_ROOT=$root/uploads",
+           '--NEWSTOON_GMS_ENABLED=false', '--NEWSTOON_VARIANT_LOCAL_PORT=0')
+foreach ($pass in 1, 2) {
+    java -jar $jar "--import-seed=$seed" @paths
+    if ($LASTEXITCODE) { throw "시드 등록 실패 ($pass)" }
+}
+(Get-ChildItem -LiteralPath "$root/uploads" -Recurse -File -Filter '*.jpg').Count
+java -jar $jar --server.address=127.0.0.1 @paths
+```
+
+3. 첫 등록은 신규 20건, 같은 자료의 두 번째 등록은 건너뜀 20건이다. 두 번 모두 실패·정정은 0건이고 JPEG 수는 80장이다. 위 임시 폴더는 Maven clean 시 사라진다. 장기 보관은 외부 시드와 별도 경로에 한다.
+4. 다른 터미널의 시연 폴더에서 Node.js 24로 `node verify.mjs`를 실행한다. 로컬 피드가 반환한 20편의 출처·이용 조건·대사와 이미지 80장의 바이트를 대조한다. 전체 등록 순서와 ID는 `verified.json`에서 확인한다. 이 검사는 빈 DB로 시작한 시연본에만 사용한다.
+5. [통합 검증 안내](local-integration.md)에 따라 프론트엔드를 실행한다. 피드의 ID로 `/toons/{id}`를 열어 디지털 온누리상품권 기사와 나빌 라자브 기사를 확인한다. 표지 → 네 컷 → 마무리에서 말풍선, 저자·기관, 원문과 이용 조건 링크, 번역·재구성 표시를 점검한다. 기존 2편 통계 시연은 전용 국내외 한 쌍을 유지한다.
+
+### 이번 시연의 제작 범위
+
+- 국내 기사는 본문과 기관명, 수정 차수, 공공누리 제1유형 표기를 갖춘 보관본을 사용했다. 해외는 원저자와 CC BY 3.0 근거를 확인한 한 편을 선택했다. 근거를 확보하지 못한 해외 후보는 보류했다. 날짜와 계획은 기사 발행 시점을 기준으로 읽는다.
+- 이번 시연에는 내장 이미지 도구로 만든 무자막 원화를 채택했다. 원화 메타데이터는 `gpt-image`이며 구체적인 버전은 확인되지 않았다. 2×2 원화를 분할하고 화면 비율과 여백을 조정한 뒤 sRGB JPEG 1080×1920으로 확대 저장했다. 서비스의 GMS 모델 설정은 그대로 유지한다.
+- 실배치용 후보 한 건은 공개 시드 밖에 보관한다. 시연 직전에 실제 수집 결과와 기존 기사의 공급원·원문 키·수정 차수를 다시 대조한다. 시드 검증 중에는 유료 GMS 요청을 보내지 않는다.
+
 ## 시연 자료 준비
 
 ```text
