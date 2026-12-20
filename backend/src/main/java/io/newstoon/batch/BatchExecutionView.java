@@ -15,6 +15,7 @@ import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -22,7 +23,17 @@ import java.util.*;
 record BatchExecutionView(String executionId, String rootExecutionId, String previousExecutionId,
                           String jobName, BatchStatus status, String result,
                           LocalDateTime createdAt, LocalDateTime startedAt, LocalDateTime endedAt,
-                          List<Step> steps, Failure failure, Generation generation) {
+                          List<Step> steps, Failure failure, Generation generation, Statistics statistics) {
+
+    record Statistics(LocalDate date, Long starts, Long finishes) {
+        static Statistics from(JobExecution job) {
+            if (!DailyViewStatisticsJob.NAME.equals(job.getJobInstance().getJobName())) return null;
+            var date = job.getJobParameters().getLocalDate("date");
+            if (job.getStatus() != BatchStatus.COMPLETED) return new Statistics(date, null, null);
+            var result = job.getExecutionContext();
+            return new Statistics(date, result.getLong("starts"), result.getLong("finishes"));
+        }
+    }
 
     record Step(String name, BatchStatus status, LocalDateTime startedAt, LocalDateTime endedAt,
                 long readCount, long writeCount, long filterCount, long skipCount, long rollbackCount) {
@@ -52,7 +63,7 @@ record BatchExecutionView(String executionId, String rootExecutionId, String pre
         var receipt = creation ? BatchLaunchService.Receipt.of(job) : null;
         return new BatchExecutionView(Long.toString(job.getId()), creation ? receipt.rootExecutionId() : null,
                 creation ? receipt.previousExecutionId() : null, name, job.getStatus(), result,
-                job.getCreateTime(), job.getStartTime(), job.getEndTime(), steps, failure, generation);
+                job.getCreateTime(), job.getStartTime(), job.getEndTime(), steps, failure, generation, Statistics.from(job));
     }
 
     private static String outcome(BatchStatus status, Object value) {
