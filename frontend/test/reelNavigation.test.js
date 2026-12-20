@@ -127,3 +127,36 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
   assert.ok(!reel.includes(policy.cuts[0].captionText));
   assert.equal(reel.match(/<img /g)?.length, 1);
 });
+
+test("표지, 본편 네 컷, 자동 정지, 역방향 이동과 다시 보기", () => {
+  const p = useReelNavigation();
+  assert.ok(p.cover.value && p.isPlaying.value);
+  for (let i = 0; i < 4; i++) {
+    p.nextCut();
+    assert.equal(p.activeCutIndex.value, i);
+    assert.ok(!p.cover.value && !p.ending.value);
+  }
+  p.nextCut();
+  assert.ok(p.ending.value && !p.isPlaying.value);
+  press(p, "ArrowRight");
+  assert.ok(p.cover.value && !p.isPlaying.value);
+  p.showEnding();
+  press(p, " ");
+  assert.ok(p.cover.value && p.isPlaying.value);
+  press(p, "ArrowRight");
+  press(p, "ArrowLeft");
+  assert.ok(p.cover.value);
+  p.showEnding();
+  p.previousCut();
+  assert.equal(p.activeCutIndex.value, 3);
+  assert.ok(!p.ending.value && !p.isPlaying.value);
+});
+
+test("모션 감소를 설정한 독자는 새 기사에서도 수동으로 시작한다", () => {
+  const p = useReelNavigation("reels", () => true);
+  assert.equal(p.isPlaying.value, false);
+  p.togglePlay();
+  p.nextCut();
+  p.resetSlides();
+  assert.ok(p.cover.value && !p.isPlaying.value);
+});
