@@ -24,21 +24,44 @@ export function readerKey(event, inGrid) {
   if (key === " ") return "play";
 }
 
-export function useReelNavigation(initialMode) {
+export function motionReduced() {
+  return Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
+export function useReelNavigation(initialMode, reduced = motionReduced) {
   const activeCutIndex = ref(0);
   const ending = ref(false);
   const viewMode = ref(initialMode === "grid" ? "grid" : "reels");
-  const isPlaying = ref(viewMode.value === "reels");
+  const cover = ref(viewMode.value === "reels");
+  const isPlaying = ref(cover.value && !reduced());
+
+  function resetSlides() {
+    cover.value = viewMode.value === "reels";
+    activeCutIndex.value = 0;
+    ending.value = false;
+    isPlaying.value = cover.value && !reduced();
+  }
+
+  function togglePlay() {
+    if (ending.value) {
+      resetSlides();
+      isPlaying.value = true;
+    } else isPlaying.value = !isPlaying.value;
+  }
 
   function changeViewMode(mode) {
     ending.value = false;
-    if (mode === "grid") isPlaying.value = false;
+    if (mode === "grid") {
+      cover.value = false;
+      isPlaying.value = false;
+    }
     viewMode.value = mode;
   }
 
   function selectCut(index) {
     if (!Number.isInteger(index) || index < 0 || index > 3) return;
     ending.value = false;
+    cover.value = false;
     activeCutIndex.value = index;
     // Manual selection from the overview stays still until the reader resumes.
     if (viewMode.value === "grid") changeViewMode("reels");
@@ -47,16 +70,26 @@ export function useReelNavigation(initialMode) {
   function showEnding() {
     changeViewMode("reels");
     activeCutIndex.value = 3;
+    cover.value = false;
     ending.value = true;
+    isPlaying.value = false;
   }
 
   function nextCut() {
-    if (viewMode.value === "reels" && !ending.value && activeCutIndex.value === 3) {
-      showEnding();
-    } else {
-      activeCutIndex.value = adjacentCut(activeCutIndex.value, 1);
-      ending.value = false;
+    if (ending.value) {
+      resetSlides();
+      isPlaying.value = false;
+      return;
     }
+    if (cover.value) return selectCut(0);
+    if (viewMode.value === "reels" && activeCutIndex.value === 3) return showEnding();
+    activeCutIndex.value = adjacentCut(activeCutIndex.value, 1);
+  }
+
+  function previousCut() {
+    if (ending.value) return selectCut(3);
+    if (viewMode.value === "reels" && activeCutIndex.value === 0) cover.value = true;
+    else activeCutIndex.value = adjacentCut(activeCutIndex.value, -1);
   }
 
   function navigate(event, previousArticle, nextArticle) {
@@ -66,15 +99,12 @@ export function useReelNavigation(initialMode) {
     switch (action) {
       case "previousArticle": return previousArticle();
       case "nextArticle": return nextArticle();
-      case "previousCut":
-        if (ending.value) ending.value = false;
-        else activeCutIndex.value = adjacentCut(activeCutIndex.value, -1);
-        break;
+      case "previousCut": previousCut(); break;
       case "nextCut": nextCut(); break;
       case "openCut": selectCut(activeCutIndex.value); break;
-      case "play": isPlaying.value = !isPlaying.value; break;
+      case "play": togglePlay(); break;
     }
   }
 
-  return { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut };
+  return { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut };
 }
