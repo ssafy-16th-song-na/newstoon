@@ -306,6 +306,7 @@ const variants = createVariants({
 watch([currentArticleId, userToken, activeSection, rightTab, feedStatus], ([id, token, section, tab, status]) => {
   const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
   variants.context(reading ? id : null, token);
+  if (reading && tab === "detail") isPlaying.value = false;
   if (reading && tab === "custom") {
     isPlaying.value = false;
     variants.open();
@@ -597,7 +598,7 @@ const showRightPanelOnDesktop = computed(
 
 <template>
   <PublishedToon v-if="publishedId" :id="publishedId" :events="demo ? null : viewEvents" />
-  <div v-else class="min-h-screen flex bg-[#F6F5F0] dark:bg-[#141413] text-[#171717] dark:text-[#EDEDEA]">
+  <div v-else @click.capture="$event.target.closest('a[target=_blank], [data-caption]') && (isPlaying = false)" class="min-h-screen flex bg-[#F6F5F0] dark:bg-[#141413] text-[#171717] dark:text-[#EDEDEA]">
     <!-- LEFT DESKTOP SIDEBAR -->
     <SidebarNav
       :active-section="activeSection"
@@ -967,7 +968,7 @@ const showRightPanelOnDesktop = computed(
             <RightContextPanel
               :toon="activeToon"
               :active-cuts="activeCuts"
-              :active-cut-index="activeCutIndex"
+              :active-cut-index="cover || ending ? -1 : activeCutIndex"
               :active-tab="rightTab"
               :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
               :comments="comments"
@@ -1072,7 +1073,7 @@ const showRightPanelOnDesktop = computed(
       <RightContextPanel
         :toon="activeToon"
         :active-cuts="activeCuts"
-        :active-cut-index="activeCutIndex"
+        :active-cut-index="cover || ending ? -1 : activeCutIndex"
         :active-tab="rightTab"
         :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
         :comments="comments"
@@ -1097,7 +1098,7 @@ const showRightPanelOnDesktop = computed(
         <RightContextPanel
           :toon="activeToon"
           :active-cuts="activeCuts"
-          :active-cut-index="activeCutIndex"
+          :active-cut-index="cover || ending ? -1 : activeCutIndex"
           :active-tab="rightTab"
           :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
           :comments="comments"
