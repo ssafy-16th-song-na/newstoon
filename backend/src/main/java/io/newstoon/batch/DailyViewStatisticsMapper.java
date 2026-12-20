@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -12,6 +13,20 @@ import java.time.OffsetDateTime;
 @Mapper
 interface DailyViewStatisticsMapper {
     record Totals(long starts, long finishes) { }
+
+    @Update("""
+            UPDATE view_event SET aggregated_date = #{date}
+             WHERE event_type = 'START' AND aggregated_date IS NULL
+               AND occurred_at >= #{from} AND occurred_at < #{until}
+            """)
+    void includeStarts(@Param("date") LocalDate date, @Param("from") OffsetDateTime from,
+                       @Param("until") OffsetDateTime until);
+
+    @Update("""
+            MERGE INTO daily_view_refresh (start_date, aggregated_at) KEY (start_date)
+            VALUES (#{date}, CURRENT_TIMESTAMP(9))
+            """)
+    void markRefreshed(@Param("date") LocalDate date);
 
     @Delete("DELETE FROM daily_view_statistics WHERE start_date = #{date}")
     void clear(@Param("date") LocalDate date);
@@ -25,11 +40,10 @@ interface DailyViewStatisticsMapper {
               JOIN article a ON a.article_id = n.article_id
               LEFT JOIN view_event f ON f.view_session_id = s.view_session_id
                    AND f.toon_id = s.toon_id AND f.event_type = 'FINISH' AND f.occurred_at >= s.occurred_at
-             WHERE s.event_type = 'START' AND s.occurred_at >= #{from} AND s.occurred_at < #{until}
+             WHERE s.event_type = 'START' AND s.aggregated_date = #{date}
              GROUP BY a.source_provider, n.category, s.toon_id
             """)
-    int aggregate(@Param("date") LocalDate date, @Param("from") OffsetDateTime from,
-                  @Param("until") OffsetDateTime until);
+    int aggregate(@Param("date") LocalDate date);
 
     @Select("""
             SELECT COALESCE(SUM(starts), 0) AS starts, COALESCE(SUM(finishes), 0) AS finishes
