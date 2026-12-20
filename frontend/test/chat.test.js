@@ -5,7 +5,7 @@ import express from "express";
 import { effectScope, ref } from "vue";
 import { adminProxy } from "../adminProxy.js";
 import { askArticle, useReaderChat, validQuestion } from "../src/readerChat.js";
-import { loadReels } from "../src/readerReels.js";
+import { loadReels, feedRoute, matchesCategory } from "../src/readerReels.js";
 import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
 import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
 
@@ -24,10 +24,27 @@ function session(t, ask) {
   return { id, ...scope.run(() => useReaderChat(() => id.value, ask)) };
 }
 
+test("홈과 릴스 경로에서 두 번째 페이지의 국내·해외 기사까지 탐색한다", async () => {
+  const rows = await loadReels(async path => {
+    if (path.includes("?")) return Response.json(path.endsWith("=0")
+      ? { items: [1,2,3,4,5,6].map(id => ({ id: String(id) })), hasNext: true }
+      : { items: [{ id: "6" }, { id: big }], hasNext: false });
+    const id = path.split("/").at(-1);
+    return Response.json({ ...policy, id, category: id === big ? "GLOBAL" : "SOCIETY" });
+  });
+  assert.equal(rows.length, 7);
+  assert.deepEqual(feedRoute("/home/GLOBAL"), { section: "home", category: "GLOBAL" });
+  assert.equal(feedRoute("/reels/SOCIETY").category, "SOCIETY");
+  assert.equal(rows.filter(t => matchesCategory(t, "DOMESTIC")).length, 6);
+  assert.equal(rows.find(t => matchesCategory(t, "GLOBAL")).id, big);
+  assert.deepEqual(await loadReels(async () => Response.json({ items: [] })), []);
+  await assert.rejects(loadReels(async () => Response.json({ items: [], hasNext: true })));
+});
+
 test("공개 피드 순서와 문자열 ID를 보존하고 다른 ID의 상세와 모의 목록은 제외한다", async () => {
   const cards = [{ id: big }, { id: "2" }, { id: globalToon.id }];
   const reels = await loadReels(async path => {
-    if (path === "/api/toons?size=5") return Response.json({ items: cards });
+    if (path === "/api/toons?size=50&page=0") return Response.json({ items: cards });
     if (path.endsWith(big)) return Response.json({ ...policy, id: big });
     return Response.json(globalToon);
   });
@@ -145,7 +162,7 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
     ...init, headers: { ...init.headers, authorization: "Bearer mock", cookie: "nt_admin=mock" },
   });
   await loadReels(request);
-  assert.equal(calls[0].url, "http://127.0.0.1:8080/api/toons?size=5");
+  assert.equal(calls[0].url, "http://127.0.0.1:8080/api/toons?size=50&page=0");
   assert.equal(calls[0].options.headers, undefined);
   const result = await askArticle(big, "질문", undefined, request);
   assert.deepEqual(result.citations, [source]);

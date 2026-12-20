@@ -53,15 +53,33 @@ export async function loadReel(id, request = fetch, signal = AbortSignal.timeout
   };
 }
 
-// Keep the initial shelf bounded, like the five local examples. A card alone has no cuts.
+export function feedRoute(path) {
+  const [, section, category] = /^\/(home|reels)(?:\/(DOMESTIC|POLICY|ECONOMY|IT|SOCIETY|GLOBAL))?\/?$/.exec(path) ?? [];
+  return { section: section ?? "reels", category: category ?? "ALL" };
+}
+
+export function matchesCategory(toon, filter) {
+  if (filter === "DOMESTIC") return toon.category !== "GLOBAL";
+  return filter === "ALL" || filter === toon.category;
+}
+
+// Bound concurrent detail requests, keep the server's order and ignore duplicate page boundaries.
 export async function loadReels(request = fetch) {
-  const signal = AbortSignal.timeout(15000);
-  const page = await request("/api/toons?size=5", { signal });
-  if (!page.ok) throw new Error();
-  if (page.headers.get("X-NewsToon-Mock")) return [];
-  const { items } = await page.json();
-  const results = await Promise.allSettled(items.slice(0, 5).map(({ id }) => loadReel(id, request, signal)));
-  const reels = results.filter(r => r.status === "fulfilled").map(r => r.value);
-  if (items.length && !reels.length) throw new Error();
+  const ids = new Set();
+  const reels = [];
+  for (let page = 0; ; page++) {
+    const response = await request("/api/toons?size=50&page=" + page, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error();
+    if (response.headers.get("X-NewsToon-Mock")) return [];
+    const { items, hasNext } = await response.json();
+    const fresh = items.filter(({ id }) => publicId(id) && !ids.has(id) && ids.add(id));
+    if (!fresh.length && (hasNext || items.length)) throw new Error();
+    for (let i = 0; i < fresh.length; i += 5) {
+      const results = await Promise.allSettled(fresh.slice(i, i + 5).map(({ id }) => loadReel(id, request)));
+      for (const result of results) if (result.status === "fulfilled") reels.push(result.value);
+    }
+    if (!hasNext) break;
+  }
+  if (ids.size && !reels.length) throw new Error();
   return reels;
 }
