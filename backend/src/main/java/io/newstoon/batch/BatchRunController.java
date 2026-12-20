@@ -15,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.UUID;
 
@@ -45,13 +46,26 @@ final class BatchRunController {
                                @RequestHeader(value = "Idempotency-Key", required = false) String key)
             throws JobExecutionException {
         var body = parse(json, Set.of("provider", "mode"));
-        if (key != null) {
-            var uuid = UUID.fromString(key);
-            if (!uuid.toString().equalsIgnoreCase(key)) throw new IllegalArgumentException();
-            key = uuid.toString();
-        }
         var provider = Provider.valueOf(body.path("provider").asString(""));
-        return accepted(launches.start(provider, mode(body), LocalDate.now(ZoneId.of("Asia/Seoul")), key));
+        return accepted(launches.start(provider, mode(body), LocalDate.now(ZoneId.of("Asia/Seoul")), requestKey(key)));
+    }
+
+    @PostMapping(value = "/statistics", consumes = "application/json")
+    ResponseEntity<Receipt> aggregate(@RequestBody byte[] json,
+                                      @RequestHeader(value = "Idempotency-Key", required = false) String key)
+            throws JobExecutionException {
+        var value = parse(json, Set.of("date")).path("date").asString("");
+        if (!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || value.startsWith("0000")) {
+            throw new IllegalArgumentException();
+        }
+        return accepted(launches.aggregate(LocalDate.parse(value), requestKey(key)));
+    }
+
+    private static String requestKey(String key) {
+        if (key == null) return null;
+        var uuid = UUID.fromString(key);
+        if (!uuid.toString().equalsIgnoreCase(key)) throw new IllegalArgumentException();
+        return uuid.toString();
     }
 
     @PostMapping(value = "/executions/{executionId}/retry", consumes = "application/json")
@@ -83,7 +97,8 @@ final class BatchRunController {
                 .body(receipt);
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class, JacksonException.class})
+    @ExceptionHandler({IllegalArgumentException.class, DateTimeParseException.class,
+            HttpMessageNotReadableException.class, JacksonException.class})
     ResponseEntity<ErrorBody> invalid() {
         return ResponseEntity.badRequest().body(new ErrorBody("INVALID_PARAMETER", null));
     }
