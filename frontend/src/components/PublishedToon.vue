@@ -124,7 +124,7 @@ onMounted(async () => {
         {{ index === 0 ? "표지" : index === 5 ? "마무리와 출처" : index + " / 4" }}
         <button class="border rounded-md px-4 py-2 disabled:opacity-40" :disabled="index === 5" @click="index++">다음</button>
       </div>
-      <ArticleChat v-if="!toon.mock" :chat="chat" :source-url="toon.source.url" />
+      <ArticleChat v-if="!toon.mock" :chat="chat" />
     </template>
   </main>
 </template>

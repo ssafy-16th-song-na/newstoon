@@ -16,6 +16,7 @@ const noticeItem = /^\/api\/admin\/notices\/[1-9]\d{0,18}$/;
 const noticeFlag = /^\/api\/admin\/notices\/[1-9]\d{0,18}\/(?:pin|status)$/;
 const detail = /^\/api\/toons\/[1-9]\d{0,18}$/;
 const articleChat = /^\/api\/toons\/[1-9]\d{0,18}\/chat$/;
+const chatSuggestions = /^\/api\/toons\/[1-9]\d{0,18}\/chat\/suggestions$/;
 const panel = /^\/images\/toons\/[a-zA-Z0-9_-]+\/0[1-4]\.jpg$/;
 const variants = /^\/api\/toons\/[1-9]\d{0,18}\/variants$/;
 const variantImage = /^\/images\/variants\/[a-f0-9-]{36}\/0[1-4]\.jpg$/;
@@ -270,7 +271,7 @@ export function adminProxy(request = fetch) {
     });
     res.status(response.status).json(await response.json());
   }));
-  router.get(detail, handle(async (req, res) => {
+  router.get([detail, chatSuggestions], handle(async (req, res) => {
     const response = await upstream(req.path);
     res.status(response.status).json(await response.json());
   }));
