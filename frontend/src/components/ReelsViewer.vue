@@ -16,9 +16,13 @@ import {
   SquarePlay,
 } from "lucide-vue-next";
 import ComicPanelStage from "./ComicPanelStage.vue";
+import { useViewExposure } from "../viewExposure.js";
 
 const props = defineProps({
   toon: { type: Object, required: true },
+  events: { type: Object, default: null },
+  ending: Boolean,
+  blocked: Boolean,
   cuts: { type: Array, required: true },
   toonIndex: { type: Number, required: true },
   totalToons: { type: Number, required: true },
@@ -37,6 +41,8 @@ const props = defineProps({
 
 const emit = defineEmits([
   "selectCut",
+  "nextCut",
+  "showEnding",
   "prevToon",
   "nextToon",
   "changeViewMode",
@@ -55,10 +61,18 @@ function formatCompactCount(n) {
   return String(n);
 }
 
+const stage = ref(null);
+const foreground = useViewExposure(stage, () => ({
+  events: props.events, id: props.toon.id, ending: props.ending,
+  cuts: props.viewMode === "grid" ? props.cuts : [props.cuts[props.activeCutIndex]],
+}));
 const progress = ref(0);
 
 watch(
   () => [
+    foreground.value,
+    props.blocked,
+    props.ending,
     props.isPlaying,
     props.viewMode,
     props.isRemixing,
@@ -69,7 +83,7 @@ watch(
   ],
   (_newVal, _oldVal, onCleanup) => {
     progress.value = 0;
-    if (!props.isPlaying || props.viewMode !== "reels" || props.isRemixing) return;
+    if (!foreground.value || props.blocked || !props.isPlaying || props.viewMode !== "reels" || props.isRemixing) return;
 
     const tickMs = 60;
     const totalMs = props.autoPlaySeconds * 1000;
@@ -78,7 +92,7 @@ watch(
     const timer = window.setInterval(() => {
       if (progress.value + step >= 100) {
         progress.value = 0;
-        emit("selectCut", (props.activeCutIndex + 1) % props.cuts.length);
+        emit("nextCut");
       } else {
         progress.value += step;
       }
@@ -102,7 +116,7 @@ const pctA = computed(() => Math.round((countA.value / totalVotes.value) * 100))
 const pctB = computed(() => 100 - pctA.value);
 
 function cutFill(idx) {
-  if (idx < props.activeCutIndex) return 100;
+  if (props.ending || idx < props.activeCutIndex) return 100;
   if (idx === props.activeCutIndex) {
     return props.viewMode === "reels" ? progress.value : 100;
   }
@@ -125,7 +139,7 @@ function cutFill(idx) {
             :key="c.cutOrder"
             type="button"
             :aria-label="`${c.cutOrder}컷으로 이동`"
-            :aria-current="idx === activeCutIndex ? 'step' : undefined"
+            :aria-current="!ending && idx === activeCutIndex ? 'step' : undefined"
             class="h-1 rounded bg-[#E6E3DA] dark:bg-[#2F2E2A] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D9381E]"
             @click="emit('selectCut', idx)"
           >
@@ -143,7 +157,7 @@ function cutFill(idx) {
             </span>
             <span aria-hidden="true">·</span>
             <span class="font-mono-num font-semibold text-[#171717] dark:text-[#EDEDEA] whitespace-nowrap">
-              {{ activeCutIndex + 1 }}/{{ cuts.length }}컷
+              {{ ending ? "마무리" : `${activeCutIndex + 1}/${cuts.length}컷` }}
             </span>
             <span class="hidden sm:inline" aria-hidden="true">·</span>
             <span
@@ -191,14 +205,39 @@ function cutFill(idx) {
       </header>
 
       <!-- Unobstructed Comic Panel Stage -->
-      <div class="relative flex-1 min-h-[290px]">
+      <div ref="stage" class="relative flex-1 min-h-[290px]">
+        <section v-if="ending" aria-label="마무리와 출처"
+          class="flex h-full flex-col gap-4 overflow-y-auto bg-[#FAF9F6] px-6 py-5 dark:bg-[#22211E]">
+          <div class="my-auto space-y-4">
+            <h2 class="text-sm font-bold text-[#B8321B] dark:text-[#FF9B89]">마무리와 출처</h2>
+            <p class="text-base font-semibold leading-relaxed text-balance">{{ toon.subtitle }}</p>
+            <div data-view-end class="space-y-1 border-t border-stone-300 pt-3 text-xs leading-5 dark:border-stone-600">
+              <p>[1] {{ toon.sourceAuthor }} {{ toon.sourceName }} ({{ toon.publishedAt }})</p>
+              <a class="block font-semibold underline underline-offset-2" :href="toon.sourceUrl"
+                target="_blank" rel="noopener noreferrer">{{ toon.fullArticleContext || toon.title }}</a>
+              <p>
+                <a v-if="toon.licenseUrl" :href="toon.licenseUrl" target="_blank" rel="noopener noreferrer"
+                  class="underline">{{ toon.licenseType }}</a>
+                <span v-else>{{ toon.licenseType }}</span>
+                {{ toon.adaptation }}
+              </p>
+            </div>
+          </div>
+          <div class="flex justify-between text-sm font-semibold">
+            <button type="button" class="py-2" @click="emit('selectCut', 3)">← 4컷으로</button>
+            <button type="button" class="py-2" @click="emit('selectCut', 0)">처음부터 다시 보기 ↻</button>
+          </div>
+        </section>
         <ComicPanelStage
+          v-else
+          :key="toon.id"
           :cuts="cuts"
           :active-cut-index="activeCutIndex"
           :view-mode="viewMode"
           :style-preset="stylePreset"
           :custom-style-label="customStyleLabel"
           @select-cut="(idx) => emit('selectCut', idx)"
+          @next-cut="emit('nextCut')"
         />
       </div>
 
@@ -363,7 +402,11 @@ function cutFill(idx) {
         <div
           class="flex items-center justify-between gap-2 text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]"
         >
-          <div class="flex items-center gap-2 truncate">
+          <button v-if="!ending && (viewMode === 'grid' || activeCutIndex === 3)" type="button"
+            class="font-semibold text-[#171717] hover:underline dark:text-[#EDEDEA]" @click="emit('showEnding')">
+            마무리와 출처 →
+          </button>
+          <div v-else class="flex items-center gap-2 truncate">
             <span v-for="tag in toon.hashtags" :key="tag" class="whitespace-nowrap">
               {{ tag }}
             </span>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useReelNavigation } from "./reelNavigation.js";
+import { createViewEvents } from "./viewEvents.js";
 import { createVariants } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
@@ -127,7 +128,7 @@ watch(
 
 // Active Toon & Playback State
 const activeToonId = ref(INITIAL_TOONS[0].id);
-const { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate } =
+const { activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut } =
   useReelNavigation(settings.value.defaultViewMode);
 
 // Right Panel & Mobile Sheet
@@ -145,6 +146,7 @@ function expireReader() {
     openAuthModal("reader");
   }
 }
+const viewEvents = createViewEvents();
 const profileAge = createProfileAge({
   expired: expireReader,
   updated: ageGroup => { currentUser.value.ageGroup = ageGroup; },
@@ -167,6 +169,7 @@ function requestReaderLogin() {
 
 watch(userToken, token => {
   openVersion++;
+  viewEvents.setReader(token);
   profileAge.reset();
   reactions.reset(demo ? null : token);
   comments.reset(demo ? null : token);
@@ -266,6 +269,9 @@ const activeToon = computed(
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
 // Search and category changes can replace the visible article without a stepper click.
 watch(currentArticleId, () => { activeCutIndex.value = 0; });
+watch(activeCutIndex, () => {
+  if (activeCutIndex.value !== 3) ending.value = false;
+});
 const chat = useReaderChat(() => currentArticleId.value);
 function loadCurrentComments() {
   if (!demo && ["reels", "chat"].includes(activeSection.value)) {
@@ -292,6 +298,9 @@ watch([currentArticleId, userToken, activeSection, rightTab, feedStatus], ([id, 
 const activeVariant = computed(() => variants.state.active);
 const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value.cuts);
 const isRemixing = computed(() => Boolean(variants.state.pending));
+const readerBlocked = computed(() => authModalOpen.value || mobileSheetOpen.value || mobileSearchOpen.value);
+const trackedReel = computed(() => !demo && feedStatus.value === "ready" && !readerBlocked.value &&
+  !isRemixing.value && publicId(currentArticleId.value) ? viewEvents : null);
 const activeStylePreset = computed(() => ({
   ...(CHARACTER_STYLES.find(s => s.key === activeVariant.value?.styleKey) ?? CHARACTER_STYLES[0]),
   imageFilter: "none",
@@ -323,6 +332,7 @@ function onKeyDown(e) {
 
 onMounted(() => {
   if (!publishedId && activeSection.value !== "admin") refreshFeed();
+  window.addEventListener("online", viewEvents.retryPending);
   window.addEventListener("keydown", onKeyDown);
 });
 
@@ -331,6 +341,8 @@ onUnmounted(() => {
   reactions.reset(null);
   comments.reset(null);
   variants.dispose();
+  window.removeEventListener("online", viewEvents.retryPending);
+  viewEvents.dispose();
   window.removeEventListener("keydown", onKeyDown);
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer);
@@ -528,6 +540,7 @@ const {
 } = useHomeNotices();
 
 watch(activeSection, section => {
+  ending.value = false;
   openVersion++;
   if (section === "bookmarks" || section === "profile") reactions.bookmarks();
   if (section !== "admin" && feedStatus.value === "idle" && !publishedId) refreshFeed();
@@ -564,7 +577,7 @@ const showRightPanelOnDesktop = computed(
 </script>
 
 <template>
-  <PublishedToon v-if="publishedId" :id="publishedId" />
+  <PublishedToon v-if="publishedId" :id="publishedId" :events="demo ? null : viewEvents" />
   <div v-else class="min-h-screen flex bg-[#F6F5F0] dark:bg-[#141413] text-[#171717] dark:text-[#EDEDEA]">
     <!-- LEFT DESKTOP SIDEBAR -->
     <SidebarNav
@@ -847,6 +860,12 @@ const showRightPanelOnDesktop = computed(
 
           <ReelsViewer
             v-else
+            :key="userToken ? 'member' : 'guest'"
+            :events="trackedReel"
+            :blocked="readerBlocked"
+            :ending="ending"
+            @show-ending="showEnding"
+            @next-cut="nextCut"
             :toon="activeToon"
             :cuts="activeCuts"
             :toon-index="activeToonIndex"
@@ -879,6 +898,12 @@ const showRightPanelOnDesktop = computed(
         <template v-else-if="activeSection === 'chat'">
           <div class="hidden lg:flex h-full items-center justify-center">
             <ReelsViewer
+              :key="userToken ? 'member' : 'guest'"
+              :events="trackedReel"
+              :blocked="readerBlocked"
+              :ending="ending"
+              @show-ending="showEnding"
+              @next-cut="nextCut"
               :toon="activeToon"
               :cuts="activeCuts"
               :toon-index="activeToonIndex"
