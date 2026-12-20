@@ -1,0 +1,442 @@
+[
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977599",
+    "sourceRevision": "14",
+    "questions": [
+      {
+        "passageId": "k-dpp-audience",
+        "anchor": "핵심 부품",
+        "question": "수리·재활용 업체에 어떤 정보를 제공할 계획인가요?"
+      },
+      {
+        "passageId": "eu-dpp-scan",
+        "anchor": "포장",
+        "question": "소비자는 어디에 표시된 코드를 스캔하면 되나요?"
+      },
+      {
+        "passageId": "eu-dpp-devices",
+        "anchor": "노트북",
+        "question": "스마트폰이 없어도 디지털제품여권을 열 수 있나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "GLOBAL_VOICES",
+    "sourceArticleKey": "https://globalvoices.org/?p=861534",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "rajab-role",
+        "anchor": "초대 사무국장",
+        "question": "나빌 라자브는 2011년 걸프 인권센터에서 어떤 직책을 맡았나요?"
+      },
+      {
+        "passageId": "rajab-early",
+        "anchor": "이주노동자",
+        "question": "나빌 라자브가 2003년에 설립한 단체는 누구를 위한 곳인가요?"
+      },
+      {
+        "passageId": "gchr-outreach",
+        "anchor": "아랍어",
+        "question": "걸프 인권센터는 보고서와 호소문을 어떤 두 언어로 발행하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148976086",
+    "sourceRevision": "11",
+    "questions": [
+      {
+        "passageId": "access-main",
+        "anchor": "30곳",
+        "question": "2027년 열린 관광지로 몇 곳이 선정됐나요?"
+      },
+      {
+        "passageId": "access-detail",
+        "anchor": "보행로",
+        "question": "열린 관광지 조성 사업으로 어떤 시설을 개선하나요?"
+      },
+      {
+        "passageId": "access-background",
+        "anchor": "51.8%",
+        "question": "2025년 전국 저상 시내버스 보급률은 어느 정도였나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148975571",
+    "sourceRevision": "9",
+    "questions": [
+      {
+        "passageId": "ai-watch-main",
+        "anchor": "정보 오류",
+        "question": "시민이 AI의 정보 오류를 발견하면 어떻게 하나요?"
+      },
+      {
+        "passageId": "ai-watch-detail",
+        "anchor": "80명",
+        "question": "AI 안전 지킴이는 몇 명으로 구성됐나요?"
+      },
+      {
+        "passageId": "ai-watch-background",
+        "anchor": "정책과 기술",
+        "question": "AI안전연구소는 위험을 줄이기 위해 어떤 일을 하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148976785",
+    "sourceRevision": "10",
+    "questions": [
+      {
+        "passageId": "childcare-main",
+        "anchor": "정부24",
+        "question": "초등학생 학부모는 학교돌봄과 지역돌봄을 어디서 함께 신청하나요?"
+      },
+      {
+        "passageId": "childcare-detail",
+        "anchor": "온라인으로 제출",
+        "question": "온동네 돌봄에서 주변 시설을 찾고 서류를 어떻게 제출하나요?"
+      },
+      {
+        "passageId": "childcare-background",
+        "anchor": "지방자치단체",
+        "question": "지역 초등돌봄·교육협의체에는 어떤 기관이 참여하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148975587",
+    "sourceRevision": "15",
+    "questions": [
+      {
+        "passageId": "chips-main",
+        "anchor": "10종",
+        "question": "2030년까지 국산 온디바이스 AI반도체를 몇 종 개발하나요?"
+      },
+      {
+        "passageId": "chips-detail",
+        "anchor": "구동 소프트웨어",
+        "question": "수요기업과 반도체 설계사가 함께 개발하는 것은 무엇인가요?"
+      },
+      {
+        "passageId": "chips-background",
+        "anchor": "액추에이터",
+        "question": "피지컬 AI 부품 지원 사업의 대상은 무엇인가요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148975638",
+    "sourceRevision": "7",
+    "questions": [
+      {
+        "passageId": "driving-main",
+        "anchor": "국제운전면허증 발급자",
+        "question": "국제운전면허증 발급자에게 언제부터 안내 문자를 보내나요?"
+      },
+      {
+        "passageId": "driving-detail",
+        "anchor": "운전 유의 사항",
+        "question": "해외 운전 문자 서비스는 어떤 내용을 안내하나요?"
+      },
+      {
+        "passageId": "driving-background",
+        "anchor": "면허번호",
+        "question": "영문 운전면허증 뒷면에 어떤 정보가 표시되나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977583",
+    "sourceRevision": "10",
+    "questions": [
+      {
+        "passageId": "farm-main",
+        "anchor": "7500명",
+        "question": "공공임대용 농지를 몇 명에게 공급할 계획인가요?"
+      },
+      {
+        "passageId": "farm-detail",
+        "anchor": "3947억",
+        "question": "2027년 농지매입 예산과 농지연금 예산은 각각 얼마인가요?"
+      },
+      {
+        "passageId": "farm-background",
+        "anchor": "3000ha",
+        "question": "공공임대용 농지 매입 면적은 정부안에서 어떻게 늘었나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977377",
+    "sourceRevision": "6",
+    "questions": [
+      {
+        "passageId": "freelance-main",
+        "anchor": "직업훈련",
+        "question": "프리랜서는 혜택알리미에서 어떤 지원을 확인할 수 있나요?"
+      },
+      {
+        "passageId": "freelance-detail",
+        "anchor": "고용24",
+        "question": "고용보험 미적용자 출산급여는 어디서 신청하나요?"
+      },
+      {
+        "passageId": "freelance-background",
+        "anchor": "사전 동의",
+        "question": "혜택알리미의 자동 신청은 누구에게 적용되나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977492",
+    "sourceRevision": "9",
+    "questions": [
+      {
+        "passageId": "groceries-main",
+        "anchor": "소득 증빙 없이",
+        "question": "그냥드림에서 먹거리와 생필품을 받으려면 소득 증빙이 필요한가요?"
+      },
+      {
+        "passageId": "groceries-detail",
+        "anchor": "20억 원",
+        "question": "그냥드림 운영 우수 지방정부에 지원하는 특별교부세는 얼마인가요?"
+      },
+      {
+        "passageId": "groceries-background",
+        "anchor": "30만 원",
+        "question": "우선드림은 긴급복지 생계지원금을 얼마나 먼저 지급하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977476",
+    "sourceRevision": "17",
+    "questions": [
+      {
+        "passageId": "land-map-main",
+        "anchor": "토지대장과 지적도",
+        "question": "토지대장과 지적도를 한 장으로 합친 서류의 이름은 뭔가요?"
+      },
+      {
+        "passageId": "land-map-detail",
+        "anchor": "500원",
+        "question": "지적통합증명부의 방문 발급 수수료는 얼마인가요?"
+      },
+      {
+        "passageId": "land-map-background",
+        "anchor": "농지대장",
+        "question": "공익직불금 신청자의 자격 검증에 어떤 자료를 연계했나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977582",
+    "sourceRevision": "6",
+    "questions": [
+      {
+        "passageId": "market-main",
+        "anchor": "10%",
+        "question": "12월 디지털 온누리상품권 특별 할인율과 구매 한도는 어떻게 되나요?"
+      },
+      {
+        "passageId": "market-detail",
+        "anchor": "예산이 소진되면",
+        "question": "디지털온누리 앱의 판매 예정 기간이 일찍 끝날 수도 있나요?"
+      },
+      {
+        "passageId": "market-background",
+        "anchor": "2000㎡",
+        "question": "골목형상점가의 면적과 점포 기준은 무엇인가요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977393",
+    "sourceRevision": "9",
+    "questions": [
+      {
+        "passageId": "mydata-main",
+        "anchor": "2027년 2월 20일",
+        "question": "민간기업에 개인정보 전송을 언제부터 요구할 수 있나요?"
+      },
+      {
+        "passageId": "mydata-detail",
+        "anchor": "지정한 다른 기업",
+        "question": "본인전송요구와 제3자전송요구는 어떻게 다른가요?"
+      },
+      {
+        "passageId": "mydata-background",
+        "anchor": "API",
+        "question": "공공기관 홈페이지의 개인정보 스크래핑을 어떻게 줄이나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148975668",
+    "sourceRevision": "8",
+    "questions": [
+      {
+        "passageId": "points-main",
+        "anchor": "전통시장과 골목상권",
+        "question": "지역화폐로 전환한 신용카드 포인트를 어디서 쓸 수 있나요?"
+      },
+      {
+        "passageId": "points-detail",
+        "anchor": "어카운트인포",
+        "question": "카드포인트 전환은 어떻게 신청하나요?"
+      },
+      {
+        "passageId": "points-background",
+        "anchor": "후캐시백",
+        "question": "카드포인트 전환 인센티브는 어떻게 지급하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977036",
+    "sourceRevision": "11",
+    "questions": [
+      {
+        "passageId": "rail-ai-main",
+        "anchor": "SKT, 카카오, KT",
+        "question": "대국민 AI 서비스의 공동 브랜드에 참여하는 기업은 어디인가요?"
+      },
+      {
+        "passageId": "rail-ai-detail",
+        "anchor": "조회, 예약, 결제, 발권",
+        "question": "코레일 승차권 예매 API로 어떤 기능을 연동하나요?"
+      },
+      {
+        "passageId": "rail-ai-background",
+        "anchor": "MCP",
+        "question": "AI 에이전트 마켓플레이스는 외부 플랫폼과 어떻게 연계되나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977477",
+    "sourceRevision": "13",
+    "questions": [
+      {
+        "passageId": "rescue-main",
+        "anchor": "105억 원",
+        "question": "국민안전산업펀드 1호의 정부와 민간 출자금은 각각 얼마인가요?"
+      },
+      {
+        "passageId": "rescue-detail",
+        "anchor": "60% 이상",
+        "question": "펀드 결성액의 어느 정도를 첨단 재난안전기업에 투자하나요?"
+      },
+      {
+        "passageId": "rescue-background",
+        "anchor": "유량을 예측",
+        "question": "AI로 유량을 예측해 가뭄 예보에 어떻게 활용하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148975778",
+    "sourceRevision": "7",
+    "questions": [
+      {
+        "passageId": "residents-main",
+        "anchor": "주민자치회가",
+        "question": "주민선택 읍·면·동장 임용제는 누가 신청하나요?"
+      },
+      {
+        "passageId": "residents-detail",
+        "anchor": "투표형과 심의형",
+        "question": "주민심사단은 후보자를 어떻게 평가하나요?"
+      },
+      {
+        "passageId": "residents-background",
+        "anchor": "운영세칙",
+        "question": "주민총회에서 의결할 수 있는 안건에는 무엇이 있나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148976096",
+    "sourceRevision": "9",
+    "questions": [
+      {
+        "passageId": "seafood-main",
+        "anchor": "11.9%",
+        "question": "2026년 10월까지 수산식품 누적 수출액은 얼마나 늘었나요?"
+      },
+      {
+        "passageId": "seafood-detail",
+        "anchor": "807억 원",
+        "question": "2026년 수산물 해외시장 개척 사업 예산은 얼마인가요?"
+      },
+      {
+        "passageId": "seafood-background",
+        "anchor": "농산물까지 포함",
+        "question": "2026년 11월 농수산식품 수출액에는 농산물도 포함되나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977493",
+    "sourceRevision": "7",
+    "questions": [
+      {
+        "passageId": "solar-main",
+        "anchor": "2026년 12월 16일",
+        "question": "전력망 우선 접속 제도는 언제부터 시행되나요?"
+      },
+      {
+        "passageId": "solar-detail",
+        "anchor": "1메가와트 이하",
+        "question": "햇빛소득마을의 설비용량 제한은 어떻게 되나요?"
+      },
+      {
+        "passageId": "solar-background",
+        "anchor": "1500개",
+        "question": "2027년 햇빛소득마을 조성 목표는 몇 곳인가요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148977136",
+    "sourceRevision": "13",
+    "questions": [
+      {
+        "passageId": "tourism-main",
+        "anchor": "외국인등록",
+        "question": "디지털관광주민증은 누가 신청할 수 있나요?"
+      },
+      {
+        "passageId": "tourism-detail",
+        "anchor": "체류 실적",
+        "question": "지역 체류 실적에 따른 포인트는 어떻게 활용하나요?"
+      },
+      {
+        "passageId": "tourism-background",
+        "anchor": "체류인구",
+        "question": "생활인구는 주민등록인구와 어떻게 다른가요?"
+      }
+    ]
+  }
+]
