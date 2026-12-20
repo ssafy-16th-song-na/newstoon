@@ -31,11 +31,17 @@ if ($page.items.Count -gt 0) {
 
 ## 공통 응답
 
-- `executionId`는 문자열이다. [관리자 실행 API](batch-run.md)로 시작한 뉴스툰의 `rootExecutionId`는 최초 실행, `previousExecutionId`는 직전 실행 ID다. 최초 실행에서 직전 ID는 null이다. 한 작업을 여러 번 실행하면 실행별로 행이 나뉜다. `jobName`은 작업 이름이다. 뉴스툰 생성과 이후 추가될 통계 집계 모두 같은 Spring Batch 저장소에서 읽는다.
+- `executionId`는 문자열이다. [관리자 실행 API](batch-run.md)로 시작한 뉴스툰의 `rootExecutionId`는 최초 실행, `previousExecutionId`는 직전 실행 ID다. 최초 실행에서 직전 ID는 null이다. 한 작업을 여러 번 실행하면 실행별로 행이 나뉜다. `jobName`은 작업 이름이다. 뉴스툰 생성과 일별 시청 집계를 같은 Spring Batch 저장소에서 읽는다.
 - `status`는 실행 상태이고 `result`는 처리 결과다. 별도 처리 결과가 없으면 `status`와 같은 값을 사용한다. `createdAt`, `startedAt`, `endedAt`은 DB에 기록한 서버 로컬 ISO 날짜·시각이다. 시작 또는 종료 전이면 해당 시각이 null이다.
 - `steps`는 실제 시작된 단계의 실행 ID 순서다. 각 항목은 `name`, `status`, `startedAt`, `endedAt`, `readCount`, `writeCount`, `filterCount`, `skipCount`, `rollbackCount`를 담는다. `collect`의 `filterCount`가 판정으로 제외한 기사 수다.
 - `failure`는 오류가 없으면 null이다. 실패·차단 시 단계 `step`, 사유 `reason`, 확인 가능한 컷 번호 `cut`, 안내 문구 `message`를 제공한다. 원문, 인증키, 예외 본문, 실행 파라미터와 컨텍스트 전체는 전송하지 않는다.
 - `generation`은 뉴스툰 생성 전용이다. 통계 집계 등 다른 작업에서는 null이다. 사전 제작 자료 등록은 배치 이력을 만들지 않는다.
+
+## 일별 시청 집계 결과 읽기
+
+[집계 실행 방법](statistics/README.md#일별-배치-실행과-재집계)에 따라 실행한 작업은 `?jobName=dailyViewStatisticsJob`으로 조회한다. 목록과 상세의 `statistics.date`는 한국 시간 기준 시작일이다. 완료하면 `statistics.starts`와 `statistics.finishes`에 해당 실행의 시작과 마무리 도달 건수가 담긴다. 진행 중이거나 실패하면 두 값은 null이다. 다른 종류의 작업에서는 `statistics`가 null이다.
+
+`aggregateViews`의 `writeCount`는 저장한 기사별 집계 행 수다. SQL에서 한 번에 집계하므로 Spring Batch의 항목 단위 `readCount`는 0이다. 예를 들어 기준 표본의 12월 9일을 지연 도달까지 반영한 후 조회하면 시작은 17건, 도달은 9건, 저장은 2행이다.
 
 ## 뉴스툰 생성 결과 읽기
 

@@ -5,14 +5,15 @@ import { active, createBatchConsole, providers, publicPath, retryable, stages, s
 
 const props = defineProps({ executionId: { type: String, default: null } });
 const emit = defineEmits(["select", "failedCount", "unauthorized"]);
-const { state, refresh, submit, locked, dispose } = createBatchConsole(emit);
+const { state, refresh, submit, aggregate, locked, dispose } = createBatchConsole(emit);
+const date = ref(new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date()));
 const run = computed(() => state.detail);
 const provider = ref("POLICY_BRIEFING");
 const mode = ref("MOCK");
 const pending = ref(null);
 const notSent = ref(false);
 const time = value => value?.replace("T", " ").slice(0, 19) ?? "—";
-const name = { collect: "수집·판정", storyboard: "대본", images: "이미지", publish: "게시" };
+const name = { collect: "수집·판정", storyboard: "대본", images: "이미지", publish: "게시", aggregateViews: "시청 집계" };
 const tone = row => row.status === "FAILED" ? "warning" : active(row) ? "live" : "";
 const filters = ["STARTING", "STARTED", "COMPLETED", "FAILED", "STOPPING", "STOPPED", "ABANDONED", "UNKNOWN"];
 
@@ -63,18 +64,31 @@ function confirm() {
         </select>
       </label>
       <button class="primary" :disabled="locked() || !!pending">
-        <Play :size="14" />{{ state.submitting ? "접수 중" : state.runningId ? "실행 중" : "수동 실행" }}
+        <Play :size="14" />수동 실행
+      </button>
+    </form>
+
+    <form class="sheet controls" @submit.prevent="!pending && aggregate(date)">
+      <div class="grow">
+        <h2>일별 시청 통계</h2>
+        <p class="muted mt-1">선택한 날에 시작한 시청을 집계합니다. 다시 실행하면 늦게 도착한 마무리까지 반영합니다.</p>
+      </div>
+      <label>시청 시작일 (한국 시간)
+        <input v-model="date" type="date" required :disabled="locked() || !!pending" />
+      </label>
+      <button class="primary" :disabled="locked() || !!pending || !date">
+        <RefreshCw :size="14" />통계 집계
       </button>
     </form>
 
     <div v-if="pending" class="sheet space-y-3" role="alert">
       <h2 class="warning">{{ providers[pending.provider] }} · GMS {{ pending.retryId ? '#' + pending.retryId + ' 재실행' : '실행' }}</h2>
       <p>기사 최대 1건, 대본 1회, 본편 이미지 4장까지 생성합니다. 크레딧이 소모될 수 있으며 성공하면 피드에 공개됩니다.</p>
-      <label v-if="pending.retryId && run?.generation.reviewRequired" class="flex gap-2 items-center">
+      <label v-if="pending.retryId && run?.generation?.reviewRequired" class="flex gap-2 items-center">
         <input v-model="notSent" type="checkbox" /> 공급자 전송 기록을 대조해 미수신을 확인했습니다.
       </label>
       <div class="flex gap-2">
-        <button class="primary" :disabled="locked() || (pending.retryId && run?.generation.reviewRequired && !notSent)" @click="confirm">GMS 실행 확인</button>
+        <button class="primary" :disabled="locked() || (pending.retryId && run?.generation?.reviewRequired && !notSent)" @click="confirm">GMS 실행 확인</button>
         <button @click="pending = null">취소</button>
       </div>
     </div>
@@ -84,17 +98,31 @@ function confirm() {
       <button :disabled="state.loading" @click="refresh()">다시 조회</button>
       <button v-if="executionId && state.error" @click="emit('select', null)">목록으로</button>
     </p>
+    <p v-if="state.submitting" class="muted" role="status">배치 요청을 접수하고 있습니다.</p>
     <button v-if="state.runningId && state.runningId !== executionId" class="live" @click="emit('select', state.runningId)">
       실행 #{{ state.runningId }} 진행 중 · 상세 보기
     </button>
     <article v-if="run" class="sheet space-y-4" aria-label="실행 상세">
       <div class="bar">
         <h2>실행 #{{ run.executionId }} <span class="ml-2" :class="tone(run)" role="status">{{ run.result === 'BLOCKED' && run.failure?.reason?.includes('LIMIT') ? '한도 차단' : states[run.result] }}</span></h2>
-        <span class="muted grow">{{ providers[run.generation.provider] }} · {{ run.generation.mode }} · {{ time(run.startedAt || run.createdAt) }}</span>
+        <span class="muted grow">
+          <template v-if="run.statistics">일별 시청 통계 · {{ run.statistics.date }} 기준</template>
+          <template v-else-if="run.generation">{{ providers[run.generation.provider] }} · {{ run.generation.mode }}</template>
+          · {{ time(run.startedAt || run.createdAt) }}
+        </span>
         <button :disabled="state.submitting" v-if="run.previousExecutionId" @click="emit('select', run.previousExecutionId)">이전 실행 #{{ run.previousExecutionId }}</button>
         <button :disabled="state.submitting" @click="emit('select', null)">상세 닫기</button>
       </div>
-      <ol class="progress" aria-live="polite">
+      <div v-if="run.statistics" class="bar" aria-live="polite">
+        <template v-if="run.status === 'COMPLETED'">
+          <strong>시작 {{ run.statistics.starts }}건</strong>
+          <strong>마무리 도달 {{ run.statistics.finishes }}건</strong>
+          <span class="muted">기사 {{ run.steps[0]?.writeCount }}개</span>
+        </template>
+        <span v-else-if="active(run)" class="live">시청 기록 집계 중 · 2초마다 갱신</span>
+        <span v-if="run.endedAt" class="muted">종료 {{ time(run.endedAt) }}</span>
+      </div>
+      <ol v-else-if="run.generation" class="progress" aria-live="polite">
         <li v-for="([label, value], index) in stages(run)" :key="label">
           <span class="muted">0{{ index + 1 }} &nbsp;{{ label }}</span>
           <strong :class="{ warning: name[run.failure?.step]?.includes(label) }">{{ value }}</strong>
@@ -103,9 +131,12 @@ function confirm() {
       <div v-if="run.failure" class="bar">
         <div class="grow">
           <p class="warning font-bold">{{ name[run.failure.step] }} {{ run.failure.cut ? run.failure.cut + '컷' : '' }} {{ run.failure.message }}</p>
-          <p class="muted mt-1">{{ run.failure.reason }} <span v-if="run.generation.reviewRequired">· 미수신이 확실할 때만 재실행하세요.</span></p>
+          <p class="muted mt-1">{{ run.failure.reason }} <span v-if="run.generation?.reviewRequired">· 미수신이 확실할 때만 재실행하세요.</span></p>
         </div>
-        <button :disabled="state.submitting" v-if="run.generation.retryExecutionId" @click="emit('select', run.generation.retryExecutionId)">
+        <button v-if="run.statistics" :disabled="locked() || !!pending" @click="aggregate(run.statistics.date)">
+          같은 날짜 다시 집계
+        </button>
+        <button :disabled="state.submitting" v-else-if="run.generation?.retryExecutionId" @click="emit('select', run.generation.retryExecutionId)">
           관련 실행 #{{ run.generation.retryExecutionId }}
         </button>
         <button v-else-if="retryable(run)" :disabled="locked() || !!pending || (run.generation.mode === 'GMS' && !state.gms)" @click="request(true)">
@@ -113,7 +144,7 @@ function confirm() {
         </button>
         <span v-else class="muted">재실행 불가</span>
       </div>
-      <div class="bar">
+      <div v-if="run.generation" class="bar">
         <span class="muted grow">전송 {{ run.generation.attempts }}회 · 재사용 {{ run.generation.reusedCuts }}장
           <template v-if="active(run)"> · 2초마다 갱신</template>
           <template v-if="run.endedAt"> · 종료 {{ time(run.endedAt) }}</template>
@@ -126,8 +157,8 @@ function confirm() {
           {{ name[step.name] || step.name }} · {{ states[step.status] }} · {{ time(step.startedAt) }} ~ {{ time(step.endedAt) }}
           · 읽기 {{ step.readCount }} · 쓰기 {{ step.writeCount }} · 제외 {{ step.filterCount }} · 건너뜀 {{ step.skipCount }} · 롤백 {{ step.rollbackCount }}
         </p>
-        <p v-for="(count, reason) in run.generation.skipped" :key="reason" class="muted mt-2">{{ reason }} {{ count }}건</p>
-        <p v-for="(call, i) in run.generation.calls" :key="i" class="muted mt-2">{{ call.purpose }} {{ call.cutNo }} · {{ call.outcome }}</p>
+        <p v-for="(count, reason) in run.generation?.skipped" :key="reason" class="muted mt-2">{{ reason }} {{ count }}건</p>
+        <p v-for="(call, i) in run.generation?.calls" :key="i" class="muted mt-2">{{ call.purpose }} {{ call.cutNo }} · {{ call.outcome }}</p>
       </details>
     </article>
     <p v-else-if="executionId && state.loading" role="status">실행 #{{ executionId }} 확인 중…</p>
@@ -142,14 +173,22 @@ function confirm() {
     </div>
     <div class="overflow-x-auto">
       <table>
-        <thead><tr><th>실행 ID</th><th>시작 시각</th><th>기사 출처</th><th>모드</th><th>이미지</th><th>결과</th></tr></thead>
+        <thead><tr><th>실행 ID</th><th>시작 시각</th><th>작업</th><th>출처·모드 / 기준일</th><th>처리 결과</th><th>결과</th></tr></thead>
         <tbody>
           <tr v-for="row in state.records?.items" :key="row.executionId" :class="{ selected: row.executionId === executionId }"
               @click="!state.submitting && emit('select', row.executionId)">
             <td><button class="link" :disabled="state.submitting" :aria-label="'실행 상세 #' + row.executionId">#{{ row.executionId }}</button></td>
             <td>{{ time(row.startedAt || row.createdAt) }}</td>
-            <td>{{ providers[row.generation.provider] }}</td><td>{{ row.generation.mode }}</td>
-            <td>{{ row.generation.completedCuts }}/4</td><td :class="tone(row)">{{ states[row.result] }}</td>
+            <template v-if="row.statistics">
+              <td>시청 집계</td><td>{{ row.statistics.date }}</td>
+              <td>{{ row.status === "COMPLETED" ? "시작 " + row.statistics.starts + " · 도달 " + row.statistics.finishes : "—" }}</td>
+            </template>
+            <template v-else-if="row.generation">
+              <td>뉴스툰 생성</td><td>{{ providers[row.generation.provider] }} · {{ row.generation.mode }}</td>
+              <td>이미지 {{ row.generation.completedCuts }}/4</td>
+            </template>
+            <td v-else colspan="3">{{ row.jobName }}</td>
+            <td :class="tone(row)">{{ states[row.result] }}</td>
           </tr>
         </tbody>
       </table>
@@ -178,8 +217,8 @@ h2 { font-size: 16px; font-weight: 750; }
 .controls, .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .controls { align-items: flex-end; }
 .controls label { font-size: 12px; font-weight: 600; }
-.controls select { display: block; margin-top: 5px; min-width: 132px; }
-button, select, a { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; border: 1px solid var(--rule); padding: 0 12px; height: 36px; font-size: 13px; font-weight: 600; background: var(--paper); }
+.controls select, .controls input { display: block; margin-top: 5px; min-width: 132px; }
+button, select, input[type="date"], a { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; border: 1px solid var(--rule); padding: 0 12px; height: 36px; font-size: 13px; font-weight: 600; background: var(--paper); }
 button:disabled, select:disabled { cursor: default; opacity: .55; }
 button:enabled:hover, a:hover, select:enabled:hover { border-color: currentColor; }
 .primary { background: var(--ink); color: var(--paper); padding: 0 18px; }

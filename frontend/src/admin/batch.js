@@ -42,16 +42,16 @@ export function stages(run) {
 
 const historyApi = "/api/admin/batch/executions";
 const list = (page, status, size = 6) => historyApi + "?" + new URLSearchParams({
-  jobName: "newsToonCreateJob", page, size, ...(status && { status }),
+  page, size, ...(status && { status }),
 });
 
 // Keep the UUID across an uncertain response, including a reload. Never replay automatically.
 async function launch(api, storage, body) {
-  const slot = "nt.batch." + body.provider + "." + body.mode;
+  const slot = "nt.batch." + (body.date ? "statistics." + body.date : body.provider + "." + body.mode);
   const key = storage.getItem(slot) || crypto.randomUUID();
   storage.setItem(slot, key);
   try {
-    const receipt = await api("/api/batch/run", body, key);
+    const receipt = await api(body.date ? "/api/batch/statistics" : "/api/batch/run", body, key);
     if (!validId(receipt.executionId)) throw new Error("접수 응답을 확인할 수 없습니다.");
     storage.removeItem(slot);
     return receipt;
@@ -89,7 +89,7 @@ export function createBatchConsole(emit, api = adminApi, storage = sessionStorag
     try {
       const row = await api(historyApi + "/" + id);
       if (request !== sequence) return;
-      if (row.executionId !== id || !row.generation) throw new Error("실행 정보를 확인할 수 없습니다.");
+      if (row.executionId !== id || (!row.generation && !row.statistics)) throw new Error("실행 정보를 확인할 수 없습니다.");
       if (!active(row)) return refresh();
       state.error = "";
       if (id === selected) state.detail = row;
@@ -125,8 +125,8 @@ export function createBatchConsole(emit, api = adminApi, storage = sessionStorag
         api("/api/batch/options"), id ? api(historyApi + "/" + id) : null,
       ]);
       if (request !== sequence) return;
-      if (id && (detail?.executionId !== id || !detail.generation)) {
-        throw new Error("뉴스툰 실행 내역을 확인해 주세요.");
+      if (id && (detail?.executionId !== id || (!detail.generation && !detail.statistics))) {
+        throw new Error("배치 실행 내역을 확인해 주세요.");
       }
       const running = [detail, ...latest.items, ...records.items].find(active);
       state.records = records;
@@ -157,15 +157,24 @@ export function createBatchConsole(emit, api = adminApi, storage = sessionStorag
         run.generation.mode !== mode || run.generation.provider !== provider ||
         (run.generation.reviewRequired && !notSent))) return;
 
+    return send(() => retryId
+      ? api("/api/batch/executions/" + retryId + "/retry",
+          { mode, ...(run.generation.reviewRequired && { confirmNotSent: true }) })
+      : launch(api, storage, { provider, mode }));
+  }
+
+  async function aggregate(date) {
+    if (locked() || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    return send(() => launch(api, storage, { date }));
+  }
+
+  async function send(start) {
     stop();
     state.submitting = true;
     state.message = "";
     let id;
     try {
-      const receipt = retryId
-        ? await api("/api/batch/executions/" + retryId + "/retry",
-            { mode, ...(run.generation.reviewRequired && { confirmNotSent: true }) })
-        : await launch(api, storage, { provider, mode });
+      const receipt = await start();
       if (!validId(receipt.executionId)) throw new Error("접수 결과를 확인해 주세요.");
       id = receipt.executionId;
     } catch (error) {
@@ -196,5 +205,5 @@ export function createBatchConsole(emit, api = adminApi, storage = sessionStorag
     stop();
   }
 
-  return { state, refresh, submit, locked, dispose };
+  return { state, refresh, submit, aggregate, locked, dispose };
 }
