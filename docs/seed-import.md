@@ -110,3 +110,28 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --import-seed=./seed
 - `FAILED`는 기사 폴더, 사유와 해당 파일 또는 컷 번호를 표시한다. 오류가 있는 기사만 보류하고 나머지는 처리한다. 입력이 비거나 실패가 한 건이라도 있으면 종료 코드 1, 성공 및 건너뜀만 있으면 0이다. 원본을 고친 뒤 같은 명령을 실행한다.
 - 더 높은 정책기사 차수는 기존 기사와 뉴스툰 ID, 조회수를 유지한다. [공통 게시 처리](../backend/src/main/java/io/newstoon/persistence/NewsToonPublisher.java)가 기사, 대본, 네 컷을 한 트랜잭션에서 교체한다. 도중에 다른 정정본이 앞서거나 DB 저장에 실패하면 새 이미지 폴더만 정리한다. 성공한 정정의 이전 폴더는 보존하고 DB가 참조하는 새 URL만 공개한다.
 - 기존 H2에는 `newstoon.generation_source`와 `storyboard_json` 열만 추가하고 과거 행의 출처는 추정하지 않는다. #9에서도 같은 게시 처리를 사용한다. [Spring Boot 조회 안내](api/README.md)에 따라 같은 DB와 업로드 폴더로 서버를 실행하면 등록한 자료를 목록과 상세에서 확인할 수 있다. [통합 테스트](../backend/src/test/java/io/newstoon/seed/SeedImporterTest.java)는 저장소에서 다시 읽은 기사·뉴스툰·컷으로 [상세 응답 규격](api/feed.schema.json)을 검사한다.
+
+## 시연 기사 20편과 RAG 근거 동시 복원
+
+시연 묶음의 `seed/evidence.json`에는 정책브리핑 19편과 Global Voices 1편의 [근거 자료](api/rag/demo-evidence.json)가 들어간다. 기사별로 원문 요약 한 건과 추가 자료 한 건을 연결했다. 두 편만 사용하는 [개별 등록 예제](api/rag/evidence.json)는 그대로 유지한다.
+
+기존 #61 묶음에는 근거 파일이 없다. `backend/`에서 시연용 `seed/`를 준비하고 아래처럼 근거 파일을 한 번 추가한다. 새 묶음에 이미 있다면 복사는 건너뛴다. 다른 기사 모음에는 이 파일을 넣지 않는다.
+
+```powershell
+if (!(Test-Path ./seed/evidence.json)) {
+    Copy-Item ../docs/api/rag/demo-evidence.json ./seed/evidence.json
+}
+$env:NEWSTOON_DB_PATH = "./data/demo63/news"
+$env:NEWSTOON_UPLOAD_ROOT = "./uploads/demo63"
+$env:NEWSTOON_GMS_ENABLED = "false"
+$jar = "target/newstoon-api-0.1.0-SNAPSHOT.jar"
+java -jar $jar --import-seed=./seed
+java -jar $jar --import-seed=./seed
+java -jar $jar --server.address=127.0.0.1
+```
+
+빈 DB에서는 기사 20편과 근거 문서 40건이 등록되고, 재실행하면 기사 20편을 건너뛰고 문서 40건은 변경 없이 유지된다. 서버 기동 후 별도 터미널의 `backend/`에서 `node ../docs/api/rag/verify-demo.mjs`를 실행한다. 기본 포트는 8080이고 다른 포트는 인수로 지정한다. [검증 스크립트](api/rag/verify-demo.mjs)는 시연 전용 DB에서 61개 문단의 검색 결과를 출처·문단 위치·답변의 인용 번호와 대조한다. 국내외 질문 10개 중 6개는 정해진 문단을 인용하고, 다른 기사에만 답이 있거나 자료가 부족한 4개는 인용을 반환하지 않아야 한다. 근거에 없는 평균 나이와 [기존 예제 10문항](api/rag/questions.json)도 따로 확인한다.
+
+- 근거 파일을 생략하면 기존 기사 등록만 수행한다. 파일이 있으면 등록에 실패한 기사가 없을 때만 근거를 처리한다. 건너뛴 기사도 대상이므로 이전 시연 DB에 근거만 보충할 수 있다.
+- 공급자·기사 키·수정 차수가 시드와 일치해야 한다. 누락·중복·다른 기사 또는 저장 오류가 있으면 근거 묶음 전체를 취소한다. 앞서 등록된 기사와 이미지는 남아 있으므로 파일을 고치고 다시 실행한다.
+- 문서마다 발행처, 출처 링크, 이용 조건과 확인일을 기록했다. 문단 위치는 해당 페이지의 소제목, 문구 또는 수집 본문 순서로 찾는다. 정책브리핑과 Global Voices는 기사 본문을 한국어로 요약했다. 유럽연합 집행위원회 FAQ는 [재사용 안내](https://commission.europa.eu/legal-notice_en)를 참고했고 [걸프 인권센터 소개](https://www.gc4hr.org/our-purpose/)는 확인한 사실만 정리했다. 원문 전체와 이미지는 저장소에 추가하지 않는다.
