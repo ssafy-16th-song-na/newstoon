@@ -131,6 +131,23 @@ CREATE TABLE IF NOT EXISTS variant_daily (
     PRIMARY KEY (user_id, usage_day)
 );
 
+-- 한 보기 세션은 여러 기사를 공유하지만 로그인 주체는 바뀌지 않는다.
+CREATE TABLE IF NOT EXISTS view_session (
+    view_session_id VARCHAR(36) PRIMARY KEY,
+    user_id BIGINT REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS view_event (
+    view_session_id VARCHAR(36) NOT NULL REFERENCES view_session(view_session_id),
+    toon_id BIGINT NOT NULL REFERENCES newstoon(toon_id) ON DELETE CASCADE,
+    event_type VARCHAR(6) NOT NULL CHECK (event_type IN ('START', 'FINISH')),
+    occurred_at TIMESTAMP(9) WITH TIME ZONE NOT NULL,
+    received_at TIMESTAMP(9) WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (view_session_id, toon_id, event_type)
+);
+
+CREATE INDEX IF NOT EXISTS ix_view_event_time ON view_event(event_type, occurred_at, toon_id);
+
 CREATE TABLE IF NOT EXISTS user_like (
     like_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
