@@ -40,6 +40,10 @@ abstract class InteractionApiFixture {
 
     @BeforeAll
     void start(@TempDir Path temp) throws Exception {
+        startServer(temp, 0, null);
+    }
+
+    void startServer(Path temp, int port, Path input) throws Exception {
         uploads = temp.resolve("uploads");
         var env = new StandardEnvironment();
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
@@ -48,16 +52,18 @@ abstract class InteractionApiFixture {
                 .environment(env).bannerMode(Banner.Mode.OFF)
                 .properties(extraSettings())
                 .properties("logging.level.root=WARN", "spring.config.location=classpath:/,classpath:/config/")
-                .run("--server.port=0", "--NEWSTOON_UPLOAD_ROOT=" + uploads);
+                .run("--server.address=127.0.0.1", "--server.port=" + port, "--NEWSTOON_UPLOAD_ROOT=" + uploads);
         db = app.getBean(JdbcTemplate.class);
         base = URI.create("http://127.0.0.1:" + app.getEnvironment().getRequiredProperty("local.server.port"));
         http = HttpClient.newHttpClient();
 
         db.execute("ALTER TABLE newstoon ALTER COLUMN toon_id RESTART WITH 9007199254740993");
-        var seed = temp.resolve("seed");
-        SeedExample.policy(seed, "1");
-        SeedExample.global(seed);
-        var report = app.getBean(SeedImporter.class).run(seed);
+        if (input == null) {
+            input = temp.resolve("seed");
+            SeedExample.policy(input, "1");
+            SeedExample.global(input);
+        }
+        var report = app.getBean(SeedImporter.class).run(input);
         assertEquals(2, report.count(SeedImporter.Status.IMPORTED), report::summary);
         policy = db.queryForObject("SELECT toon_id FROM newstoon WHERE category='POLICY'", String.class);
         global = db.queryForObject("SELECT toon_id FROM newstoon WHERE category='GLOBAL'", String.class);
