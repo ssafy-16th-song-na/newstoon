@@ -103,6 +103,10 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'ACTIVE' N
     CHECK (status IN ('ACTIVE', 'SUSPENDED'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version BIGINT DEFAULT 0 NOT NULL CHECK (auth_version >= 0);
 
+-- 기존 회원과 선택을 해제한 회원은 미응답(NULL)으로 남긴다.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS age_group VARCHAR(3)
+    CHECK (age_group IN ('10s', '20s', '30s', '40s', '50p'));
+
 -- 기본 newstoon_cut을 교체하지 않는다. 검증된 네 컷과 이미지 묶음을 한 행으로 확정한다.
 CREATE TABLE IF NOT EXISTS newstoon_variant (
     generation_id VARCHAR(36) PRIMARY KEY,
