@@ -41,7 +41,7 @@ const domesticList = computed(() =>
         </span>
       </div>
       <span class="font-mono-num text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-        2026.12.10
+        {{ featured?.publishedAt?.replaceAll("-", ".") ?? "" }}
       </span>
     </div>
 
@@ -188,7 +188,7 @@ const domesticList = computed(() =>
           class="flex items-center justify-between pb-2 border-b border-[#DDD9CE] dark:border-[#2A2926]"
         >
           <h2 class="text-sm font-bold text-[#171717] dark:text-[#EDEDEA]">
-            주요 정책 · 경제 · IT 브리핑
+            다른 기사
           </h2>
           <span class="font-mono-num text-xs text-[#7A7870] dark:text-[#8E8C84]">
             {{ domesticList.length }}건
