@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from "vue";
+import { signupProblem, validReaderSession } from "../readerSession.js";
 import { adminApi } from "../admin/api.js";
 import { KeyRound, Loader2, Lock, Mail, Shield, User, UserPlus, X } from "lucide-vue-next";
 
@@ -33,11 +34,13 @@ const isSubmitting = ref(false);
 const errorMessage = ref("");
 
 function switchRole(role) {
+  if (isSubmitting.value) return;
   authRole.value = role;
   errorMessage.value = "";
 }
 
 function switchReaderMode(mode) {
+  if (isSubmitting.value) return;
   readerMode.value = mode;
   errorMessage.value = "";
 }
@@ -54,6 +57,10 @@ async function handleReaderSubmit() {
   }
 
   if (readerMode.value === "register") {
+    if (!demo) {
+      errorMessage.value = signupProblem(readerNickname.value, readerPassword.value, readerConfirmPassword.value);
+      if (errorMessage.value) return;
+    }
     if (demo && readerName.value.trim().length < 2) {
       errorMessage.value = "이름은 2자 이상 입력해 주세요.";
       return;
@@ -103,10 +110,14 @@ async function handleReaderSubmit() {
       data = await submit("/api/auth/login", credentials);
     }
     if (!data) return;
+    if (!demo && !validReaderSession(data)) {
+      errorMessage.value = "로그인 정보를 확인할 수 없습니다. 다시 시도해 주세요.";
+      return;
+    }
     readerPassword.value = "";
     readerConfirmPassword.value = "";
     emit("userAuthenticated", {
-      token: demo ? data.token : data.accessToken, user: data.user, isNewAccount: register,
+      token: demo ? data.token : data.accessToken, user: data.user, isNewAccount: register, expiresIn: data.expiresIn,
     });
   } catch {
     errorMessage.value = "서버와 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.";
@@ -271,7 +282,7 @@ async function handleAdminSubmit() {
           </button>
         </div>
 
-        <form class="p-5 space-y-3.5" @submit.prevent="handleReaderSubmit">
+        <form class="p-5 space-y-3.5" novalidate @submit.prevent="handleReaderSubmit">
           <p v-if="demo" class="text-xs">예시 전용 계정입니다. 실제 기사 저장은 일반 실행에서 이용해 주세요.</p>
           <div v-if="readerMode === 'register'" :class="demo ? 'grid grid-cols-2 gap-2.5' : ''">
             <div v-if="demo" class="space-y-1">

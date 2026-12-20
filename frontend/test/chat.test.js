@@ -178,3 +178,36 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
   assert.equal((await request("/api/toons/toon-local/chat", init)).status, 404);
   assert.equal(calls.length, 3);
 });
+
+test("가입 정보의 글자 수, UTF-8 바이트 길이와 비밀번호 확인을 검증한다", async () => {
+  const { signupProblem } = await import("../src/readerSession.js");
+  assert.match(signupProblem(" 가 ", "가".repeat(8), ""), /닉네임/);
+  assert.match(signupProblem("독자", "가".repeat(25), ""), /72/);
+  assert.match(signupProblem("독자", "가".repeat(24), ""), /일치/);
+  assert.equal(signupProblem("독자", "가".repeat(24), "가".repeat(24)), "");
+});
+
+test("잘못된 인증 응답과 재로그인 전의 만료 콜백을 무시한다", async () => {
+  const { validReaderSession, sessionExpiry } = await import("../src/readerSession.js");
+  const session = { accessToken: "test", tokenType: "Bearer", user: { userId: "7", nickname: "독자" }, expiresIn: 9 };
+  assert.ok(validReaderSession(session));
+  for (const bad of [{ accessToken: "" }, { expiresIn: -1 }, { expiresIn: undefined }, { user: null }, { tokenType: "Basic" }]) {
+    assert.ok(!validReaderSession({ ...session, ...bad }));
+  }
+  let expired = 0;
+  const queue = [];
+  const timer = sessionExpiry(() => expired++, {
+    setTimeout(fn, ms) { queue.push({ fn, ms }); }, clearTimeout() {},
+  });
+  timer.start(9);
+  timer.start(18);
+  assert.equal(queue[0].ms, 9000);
+  queue[0].fn();
+  assert.equal(expired, 0);
+  queue[1].fn();
+  assert.equal(expired, 1);
+  timer.start(5);
+  timer.cancel();
+  queue[2].fn();
+  assert.equal(expired, 1);
+});
