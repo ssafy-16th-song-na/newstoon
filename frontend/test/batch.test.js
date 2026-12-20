@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import express from "express";
 import { adminProxy } from "../adminProxy.js";
+import { amounts, createUsage, groupLabel, reasonLabel } from "../src/admin/usage.js";
 import { adminRoute } from "../src/admin/route.js";
 import { createBatchConsole, publicPath, stages, retryable } from "../src/admin/batch.js";
 
@@ -79,7 +80,7 @@ test("생성 전용 필터 없이 통계 상세와 완료 실적을 다시 조�
 test("관리자 탭과 실행 번호는 새로고침해도 정밀도를 잃지 않는다", () => {
   assert.deepEqual(adminRoute("/admin"), { tab: "batch", id: null });
   assert.deepEqual(adminRoute("/admin/batch/" + big), { tab: "batch", id: big });
-  for (const tab of ["notices", "members", "stats"]) {
+  for (const tab of ["notices", "members", "stats", "usage"]) {
     assert.equal(adminRoute("/admin/" + tab).tab, tab);
     assert.equal(adminRoute("/admin/" + tab + "/2"), null);
   }
@@ -193,6 +194,76 @@ test("뒤늦게 도착한 다른 실행 응답을 무시하고 권한 만료 시
   assert.ok(app.locked());
 });
 
+test("사용량은 단위별 금액, 0, 비용 미확인과 전송 전 차단을 구분한다", () => {
+  assert.deepEqual(amounts({ costs: { CREDIT: "0", USD: "0.000000000001" }, unknownCount: 2 }),
+    ["0 크레딧", "0.000000000001 USD", "미확인 2건"]);
+  assert.deepEqual(amounts({ costs: {}, unknownCount: 0 }), ["—"]);
+  assert.deepEqual(amounts({ costs: {}, unknownCount: 1 }), ["미확인 1건"]);
+  assert.equal(groupLabel("ARTICLE", "UNSAVED"), "기사 저장 전");
+  assert.equal(groupLabel("EXECUTION", big), "#" + big);
+  assert.match(reasonLabel("CREDIT_UNVERIFIED"), /확인 필요/);
+});
+
+test("GMS 실행 한도와 기사·기간 필터를 보존하고 이전 응답을 버린다", async () => {
+  const calls = [];
+  let finish;
+  const delayed = new Promise(resolve => { finish = resolve; });
+  const execution = { executionId: big, blockedReason: "CREDIT_UNVERIFIED",
+    storyboard: { allowed: 1, used: 1, remaining: 0 }, images: { allowed: 4, used: 2, remaining: 2 } };
+  const page = { execution, items: [{ key: "9", totals: { attempts: 3, failed: 1, retries: 1 } }] };
+  const { state, load } = createUsage(assert.fail, async path => {
+    calls.push(new URL(path, "http://localhost").searchParams);
+    return calls.length === 1 ? delayed : page;
+  });
+  const old = load();
+  assert.equal(state.loading, true);
+  const filters = { from: "2026-12-01", to: "2026-12-31", executionId: big, purpose: "IMAGE",
+    provider: "GLOBAL_VOICES", articleId: "9", model: "img-1", ignored: "PRIVATE" };
+  await load(filters, "ARTICLE", 1);
+  assert.deepEqual(Object.fromEntries(calls[1]), { groupBy: "ARTICLE", page: "1", size: "10",
+    from: filters.from, to: filters.to, executionId: big, articleId: "9", model: "img-1",
+    purpose: "IMAGE", provider: "GLOBAL_VOICES" });
+  finish({ items: [] });
+  await old;
+  assert.equal(state.report.items[0].totals.failed, 1);
+  assert.deepEqual(state.report.execution, execution);
+  await load(state.filters, "DAY");
+  assert.equal(calls[2].get("size"), "31");
+  assert.equal(calls[2].get("page"), "0");
+  assert.equal(calls[2].get("executionId"), big);
+  for (const invalid of [{ to: "2027-01-01" }, { to: "2026-02-29" }, { articleId: "9223372036854775808" },
+    { executionId: "0" }, { model: "a b" }]) {
+    await load({ ...filters, ...invalid });
+    assert.equal(state.invalid, true);
+    assert.equal(state.report, null);
+  }
+  assert.equal(calls.length, 3);
+});
+
+test("사용량의 재시도·빈 결과·권한 없음·인증 만료를 구별한다", async () => {
+  let expired = 0;
+  let status = 503;
+  const { state, load } = createUsage(() => expired++, async () => {
+    if (status) throw Object.assign(new Error("PRIVATE"), { status });
+    return { items: [], totalElements: 0 };
+  });
+  await load();
+  assert.match(state.error, /불러오지/);
+  assert.doesNotMatch(state.error, /PRIVATE/);
+  status = 0;
+  await load();
+  assert.equal(state.report.totalElements, 0);
+  assert.equal(state.error, "");
+  status = 403;
+  await load();
+  assert.equal(state.forbidden, true);
+  assert.equal(state.report, null);
+  status = 401;
+  await load();
+  assert.equal(expired, 1);
+  assert.equal(state.loading, false);
+});
+
 test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 기존 세션을 거절한다", async t => {
   const upstream = [];
   const app = express();
@@ -240,7 +311,10 @@ test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 �
   assert.deepEqual(JSON.parse(upstream.at(-1).body), day);
   const report = "/api/admin/statistics";
   const query = "?from=2026-12-09&to=2026-12-10&category=POLICY";
-  for (const path of [report, report + "/toons/" + big]) {
+  const usage = "/api/admin/ai/usage";
+  assert.equal((await post(usage, day, session)).status, 404);
+  assert.equal((await fetch(base + usage + "/raw", { headers: { ...headers, ...session } })).status, 404);
+  for (const path of [report, report + "/toons/" + big, usage]) {
     assert.equal((await fetch(base + path, { headers })).status, 401);
     const response = await fetch(base + path + query, { headers: { ...headers, ...session } });
     assert.equal(response.headers.get("cache-control"), "no-store");
