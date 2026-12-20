@@ -42,7 +42,7 @@ export async function loadReel(id, request = fetch, signal = AbortSignal.timeout
   const { title, summary, category, source } = detail;
   if (detail.id !== id || !/^https?:\/\//i.test(source?.url)) throw new Error();
   return {
-    id, title, subtitle: summary, category, categoryLabel: categories[category] ?? category,
+    id, title, thumbnailUrl: detail.thumbnailUrl, subtitle: summary, category, categoryLabel: categories[category] ?? category,
     sourceName: source.publisher, sourceUrl: source.url, sourceLang: source.language,
     licenseType: source.license.code, publishedAt: source.publishedDate,
     sourceAuthor: source.author, adaptation: source.adaptation,
