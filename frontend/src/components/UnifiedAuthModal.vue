@@ -21,7 +21,7 @@ const readerPassword = ref("");
 const readerConfirmPassword = ref("");
 const readerName = ref("");
 const readerNickname = ref("");
-const readerAgeGroup = ref("20s");
+const readerAgeGroup = ref("UNSPECIFIED");
 const readerGender = ref("UNSPECIFIED");
 
 // Admin auth state

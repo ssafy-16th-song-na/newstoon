@@ -6,6 +6,7 @@ import { useAdminRoute } from "./admin/route.js";
 import PublishedToon from "./components/PublishedToon.vue";
 import { loadReels, loadReel } from "./readerReels.js";
 import { createReactions } from "./reactions.js";
+import { createProfileAge } from "./profileAge.js";
 import { createComments } from "./comments.js";
 import { publicId, useReaderChat } from "./readerChat.js";
 import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
@@ -144,6 +145,10 @@ function expireReader() {
     openAuthModal("reader");
   }
 }
+const profileAge = createProfileAge({
+  expired: expireReader,
+  updated: ageGroup => { currentUser.value.ageGroup = ageGroup; },
+});
 const reactions = createReactions({
   login: requestReaderLogin, notify: showToast, expired: expireReader,
 });
@@ -162,6 +167,7 @@ function requestReaderLogin() {
 
 watch(userToken, token => {
   openVersion++;
+  profileAge.reset();
   reactions.reset(demo ? null : token);
   comments.reset(demo ? null : token);
   reactions.bookmarks();
@@ -169,6 +175,10 @@ watch(userToken, token => {
 
 watch(activeToonId, id => {
   if (userToken.value && activeSection.value === "reels") reactions.sync(id);
+});
+
+watch([userToken, activeSection], ([token, section]) => {
+  if (!demo && token && section === "profile") profileAge.open(token, currentUser.value?.userId);
 });
 
 watch([userToken, readerToons, activeSection], () => {
@@ -952,6 +962,7 @@ const showRightPanelOnDesktop = computed(
           v-else-if="activeSection === 'profile'"
           :user="currentUser"
           :user-token="demo ? userToken : null"
+          :profile-age="profileAge"
           :settings="settings"
           :liked-toons="likedToons"
           :bookmarked-toons="bookmarkedToons"
