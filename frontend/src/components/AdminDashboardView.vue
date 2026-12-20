@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import {
+  Activity,
   BarChart3,
   ExternalLink,
   Layers,
@@ -12,6 +13,7 @@ import {
 import BatchConsole from "./BatchConsole.vue";
 import MemberConsole from "./MemberConsole.vue";
 import NoticeConsole from "./NoticeConsole.vue";
+import UsageConsole from "./UsageConsole.vue";
 import StatisticsConsole from "./StatisticsConsole.vue";
 
 const props = defineProps({
@@ -33,6 +35,7 @@ const activeTab = computed(() => props.route.tab);
 
 const ADMIN_TABS = [
   { id: "batch", label: "배치처리 현황", icon: Layers },
+  { id: "usage", label: "GMS 사용량", icon: Activity },
   { id: "stats", label: "시청 통계", icon: BarChart3 },
   { id: "notices", label: "공지사항 관리", icon: Megaphone },
   { id: "members", label: "회원 관리", icon: Users },
@@ -53,7 +56,7 @@ const ADMIN_TABS = [
           <span>관리자 콘솔</span>
         </h1>
         <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84] mt-1">
-          배치 현황과 시청 통계를 확인하고 공지사항과 회원을 관리합니다.
+          배치 현황, GMS 사용량과 시청 통계를 확인하고 공지사항과 회원을 관리합니다.
         </p>
       </div>
 
@@ -127,6 +130,11 @@ const ADMIN_TABS = [
       @select="emit('navigate', 'batch', $event)"
       @unauthorized="emit('unauthorized')"
       @failed-count="emit('failedCount', $event)"
+    />
+
+    <UsageConsole
+      v-else-if="activeTab === 'usage'"
+      @unauthorized="emit('unauthorized')"
     />
 
     <StatisticsConsole

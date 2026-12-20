@@ -112,7 +112,7 @@ export function adminProxy(request = fetch) {
   });
   router.get(adminGet, forward);
   router.post(adminPost, forward);
-  router.get(statisticsGet, (_req, res, next) => {
+  router.get([statisticsGet, /^\/api\/admin\/ai\/usage$/], (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   }, forward);
