@@ -1,12 +1,13 @@
 # 회원 인증 API
 
-Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST 본문은 UTF-8 JSON을 사용한다. [인증 컨트롤러](../../backend/src/main/java/io/newstoon/auth/AuthController.java)와 [통합 테스트](../../backend/src/test/java/io/newstoon/auth/AuthApiTest.java)에서 같은 경로를 확인할 수 있다.
+Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST와 PATCH 본문은 UTF-8 JSON을 사용한다. [인증 컨트롤러](../../backend/src/main/java/io/newstoon/auth/AuthController.java)와 [통합 테스트](../../backend/src/test/java/io/newstoon/auth/AuthApiTest.java)에서 같은 경로를 확인할 수 있다.
 
 | 요청 | 입력 | 성공 응답 |
 | --- | --- | --- |
 | `POST /api/auth/signup` | `email`, `nickname`, `password` | 201, 회원 정보. 가입 후 로그인한다. |
 | `POST /api/auth/login` | `email`, `password` | 200, 아래 로그인 응답 |
 | `GET /api/auth/me` | Bearer 토큰 | 200, 현재 회원 정보 |
+| `PATCH /api/auth/me/age-group` | Bearer 토큰, `ageGroup` | 200, 변경된 회원 정보 |
 | `GET /api/admin/verify` | 관리자 Bearer 토큰 | 200, `authenticated`가 true이고 `adminEmail`에 관리자 이메일이 담긴다. |
 
 ```json
@@ -19,7 +20,8 @@ Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST 본문은 UT
     "email": "reader@example.org",
     "nickname": "독자",
     "role": "USER",
-    "preferredStyleKey": null
+    "preferredStyleKey": null,
+    "ageGroup": null
   }
 }
 ```
@@ -28,6 +30,24 @@ Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST 본문은 UT
 - 이메일은 앞뒤 공백을 제거하고 소문자로 저장한다. 전체 254자, @ 앞 64자 이내로 입력한다. 닉네임은 앞뒤 공백을 뺀 2~20자다.
 - 비밀번호는 앞뒤 공백을 제외하고 8자 이상이어야 한다. BCrypt에 넘기는 원본은 공백을 포함해 UTF-8 72바이트 이하여야 한다. 로그인도 가입과 같은 원본을 전송한다.
 - 공개 가입의 권한은 `USER`, 상태는 `ACTIVE`다. 요청에 `role`이나 `status`를 넣으면 거절한다. 별도 관리자 가입 경로나 공통 초기 비밀번호는 없다.
+
+## 내 연령대 선택과 해제
+
+`PATCH /api/auth/me/age-group`은 인증된 본인에게만 적용한다. `Authorization: Bearer <JWT>`와 `Content-Type: application/json`을 사용한다. [통계 기준](statistics/README.md)에 맞춰 아래 값 중 하나를 보낸다.
+
+| 본문 | 저장값 |
+| --- | --- |
+| `{"ageGroup":"10s"}` | 10대 |
+| `{"ageGroup":"20s"}` | 20대 |
+| `{"ageGroup":"30s"}` | 30대 |
+| `{"ageGroup":"40s"}` | 40대 |
+| `{"ageGroup":"50p"}` | 50대 이상 |
+| `{"ageGroup":null}` | 선택 해제 |
+
+- 성공하면 변경된 회원 정보 전체를 반환한다. 같은 요청을 반복해도 결과는 같다. 같은 JWT로 내 정보를 다시 조회하거나 재로그인하면 현재 값이 나온다.
+- `ageGroup`은 필수 필드다. 빈 객체, 빈 문자열, 구간 외 값, 잘못된 타입, 중복 키, 회원 ID 등 추가 필드는 400 `INVALID_PARAMETER`이며 기존 값을 유지한다. 로그인하지 않았거나 인증이 무효이면 401이다.
+- 신규·기존 회원 모두 초기값은 `null`이다. 기존 로컬 H2는 시작 시 `users.age_group` 열을 한 번 추가한다. 연령대는 JWT, 관리자 회원 목록·상세에 담지 않는다. 생년월일도 저장하지 않는다.
+- 이 경로는 Spring Boot에서 확인한다. Express 프록시와 프로필 화면 연결은 #39에서 진행한다.
 
 ## 로컬에서 확인하기
 
@@ -43,6 +63,11 @@ $null = Invoke-RestMethod -Method Post -Uri "$api/auth/signup" -Body $body -Cont
 $session = Invoke-RestMethod -Method Post -Uri "$api/auth/login" -Body $login -ContentType 'application/json; charset=utf-8'
 $headers = @{ Authorization = "Bearer $($session.accessToken)" }
 Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
+foreach ($value in '20s', '50p', $null) {
+    $selection = @{ ageGroup = $value } | ConvertTo-Json
+    Invoke-RestMethod -Method Patch -Uri "$api/auth/me/age-group" -Headers $headers -Body $selection -ContentType 'application/json'
+    Invoke-RestMethod -Uri "$api/auth/me" -Headers $headers
+}
 ```
 
 일반 회원의 토큰으로 `GET /api/admin/verify`를 호출하면 403이 반환된다. 관리자 성공 경로와 권한 회수까지 확인하려면 `backend/`에서 `.\mvnw.cmd -B -ntp "-Dtest=AuthApiTest" test`를 실행한다. 테스트는 임시 H2에서만 권한을 바꾼다.

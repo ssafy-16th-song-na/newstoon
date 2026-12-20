@@ -47,6 +47,13 @@ class AuthService {
         });
     }
 
+    @Transactional
+    public Optional<Profile> updateAgeGroup(long userId, long authVersion, String ageGroup) {
+        // 인증 직후 정지되거나 토큰이 무효화된 계정은 변경하지 않는다.
+        if (users.updateAgeGroup(userId, authVersion, ageGroup) != 1) return Optional.empty();
+        return users.findActiveProfile(userId, authVersion);
+    }
+
     record Login(String accessToken, String tokenType, long expiresIn, Profile user) {
         @Override
         public String toString() {
