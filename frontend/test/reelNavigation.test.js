@@ -126,6 +126,27 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
   assert.ok(reel.includes(policy.cuts[2].captionText));
   assert.ok(!reel.includes(policy.cuts[0].captionText));
   assert.equal(reel.match(/<img /g)?.length, 1);
+  const { default: viewer } = await vite.ssrLoadModule("/src/components/ReelsViewer.vue");
+  for (const sample of [policy, globalToon]) {
+    const toon = await loadReel(sample.id, async () => Response.json(sample));
+    const dialogue = "아주 긴 한글 자막입니다. ".repeat(45);
+    toon.cuts[0].primaryDialogue = dialogue;
+    toon.cuts[0].secondaryDialogue = "두 번째 화자입니다.";
+    const show = attrs => renderToString(createSSRApp(viewer, {
+      toon, cuts: toon.cuts, toonIndex: 0, totalToons: 2, activeCutIndex: 0, viewMode: "reels",
+      isPlaying: false, autoPlaySeconds: 3.5, isLiked: false, isBookmarked: false,
+      commentsCount: 0, stylePreset: props.stylePreset, ...attrs,
+    }));
+    const cover = await show({ cover: true });
+    assert.ok(cover.includes("[1] " + sample.source.publisher));
+    const scene = await show({});
+    assert.ok(scene.includes(dialogue.trim()) && scene.includes("두 번째 화자입니다."));
+    const end = await show({ ending: true });
+    for (const text of ["참고문헌", "[1]", sample.source.publisher, sample.source.publishedDate,
+      sample.source.license.code, sample.source.adaptation, sample.source.url, 'target="_blank"', 'rel="noopener noreferrer"']) {
+      assert.ok(end.includes(text), text);
+    }
+  }
 });
 
 test("표지, 본편 네 컷, 자동 정지, 역방향 이동과 다시 보기", () => {
