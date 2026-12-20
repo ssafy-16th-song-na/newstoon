@@ -6,6 +6,7 @@ assert.match(port, /^\d{1,5}$/);
 const origin = "http://127.0.0.1:" + port;
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const { articles } = read("./demo-evidence.json");
+const catalog = read("../../../backend/src/main/resources/chat-suggestions.json");
 // '신청 시기'와 '금액'을 안내하는 문단에 실제 날짜나 가격이 있는 것은 아니다.
 const probes = new Map([
   ["freelance-main", "프리랜서는 혜택알리미에서 어떤 지원을 확인할 수 있나요?"],
@@ -45,6 +46,7 @@ for (const item of feed.items) {
 
 const entries = new Map();
 let count = 0;
+let suggestionCount = 0;
 for (const article of articles) {
   const source = article.documents.find(d => d.kind === "ARTICLE");
   const id = ids.get(source.url);
@@ -54,6 +56,18 @@ for (const article of articles) {
     for (const p of doc.passages) passages.set(p.id, { doc, p });
   }
   entries.set(source.id, { id, passages });
+  const reviewed = catalog.find(row => row.sourceProvider === article.sourceProvider &&
+    row.sourceArticleKey === article.sourceArticleKey && row.sourceRevision === article.sourceRevision);
+  assert.ok(reviewed?.questions.length >= 3, source.id);
+  const list = await json("/api/toons/" + id + "/chat/suggestions");
+  assert.deepEqual(list, { toonId: id, questions: reviewed.questions.map(q => q.question) });
+  for (const { question, passageId, anchor } of reviewed.questions) {
+    const reply = await ask(source.id, question);
+    assert.equal(reply.status, "ANSWERED", question);
+    assert.equal(reply.citations[0]?.passageId, passageId, question);
+    assert.ok(reply.answer.includes(anchor), question);
+    suggestionCount++;
+  }
   // 문단 자체로 색인 누락을 검사한다. 자연어 응답 검증은 아래 질문으로 분리한다.
   for (const { p } of passages.values()) {
     const reply = await ask(source.id, probes.get(p.id) ?? p.text);
@@ -64,6 +78,7 @@ for (const article of articles) {
 }
 assert.equal(entries.size, 20);
 assert.equal(count, 61);
+console.log(`검수한 추천 질문 ${suggestionCount}개와 답변의 첫 인용 문단 대조 완료`);
 console.log(`기사 ${entries.size}편 · 문단 ${count}개 색인과 인용 대조 완료`);
 
 async function ask(key, question) {

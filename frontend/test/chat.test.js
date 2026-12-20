@@ -4,7 +4,7 @@ import test from "node:test";
 import express from "express";
 import { effectScope, ref } from "vue";
 import { adminProxy } from "../adminProxy.js";
-import { askArticle, useReaderChat, validQuestion } from "../src/readerChat.js";
+import { askArticle, loadSuggestions, useChatSuggestions, useReaderChat, validQuestion } from "../src/readerChat.js";
 import { loadReels, feedRoute, matchesCategory } from "../src/readerReels.js";
 import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
 import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
@@ -147,18 +147,71 @@ test("실패 후 같은 질문을 재시도해도 한 번만 표시하며 기사
   assert.deepEqual(state.messages[1].citations, [source]);
 });
 
+test("추천 질문은 기사 ID, 응답 형식과 길이를 확인하고 중복을 제거한다", async () => {
+  const read = (questions, toonId = big) => loadSuggestions(big, undefined, async () => Response.json({ toonId, questions }));
+  assert.deepEqual(await read([" 질문 ", "질문", "두 번째"]), ["질문", "두 번째"]);
+  assert.deepEqual(await read([]), []);
+  await assert.rejects(read(["질문"], "2"));
+  for (const invalid of [null, "문자열", [1], [" "], ["가".repeat(301)]]) await assert.rejects(read(invalid));
+  await assert.rejects(loadSuggestions(big, undefined, async () => new Response(null, { status: 503 })));
+});
+
+test("추천 목록은 기사 전환, 오류, 재시도와 패널 종료 후 늦은 응답을 구분한다", async t => {
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const id = ref(null);
+  const calls = [];
+  const { state, retry } = scope.run(() => useChatSuggestions(() => id.value, (key, signal) => {
+    const pending = Promise.withResolvers();
+    calls.push({ key, signal, ...pending });
+    return pending.promise;
+  }));
+  assert.equal(calls.length, 0);
+  id.value = big;
+  calls[0].resolve(["국내"]);
+  await calls[0].promise;
+  assert.deepEqual(state.questions, ["국내"]);
+  id.value = "2";
+  assert.deepEqual(state.questions, []);
+  assert.equal(state.status, "loading");
+  id.value = big;
+  id.value = "2";
+  assert.ok(calls[1].signal.aborted && calls[2].signal.aborted);
+  calls[3].resolve(["해외"]);
+  await calls[3].promise;
+  calls[1].resolve(["예전 해외"]);
+  calls[2].reject(new Error());
+  await Promise.allSettled([calls[1].promise, calls[2].promise]);
+  assert.deepEqual(state.questions, ["해외"]);
+  assert.equal(state.status, "ready");
+  id.value = "3";
+  calls[4].reject(new Error());
+  await calls[4].promise.catch(() => {});
+  assert.equal(state.status, "error");
+  assert.deepEqual(state.questions, []);
+  retry();
+  assert.equal(calls[5].key, "3");
+  calls[5].resolve([]);
+  await calls[5].promise;
+  assert.equal(state.status, "empty");
+  id.value = big;
+  scope.stop();
+  assert.ok(calls[6].signal.aborted);
+});
+
 test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본문·대화 추가를 거절한다", async t => {
   const calls = [];
   const proxy = adminProxy(async (url, options) => {
     calls.push({ url, options });
     if (url.endsWith("/2/chat")) return Response.json({ code: "TOON_NOT_FOUND" }, { status: 404 });
+    if (url.endsWith("/chat/suggestions")) return Response.json({ toonId: big, questions: ["검수한 질문"] });
     return Response.json(url.endsWith("/chat") ? answer : { items: [] });
   });
   const server = express().use(express.json(), proxy).listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
   const base = "http://127.0.0.1:" + server.address().port;
-  const request = (path, init) => fetch(base + path, {
+  const request = (path, init = {}) => fetch(base + path, {
     ...init, headers: { ...init.headers, authorization: "Bearer mock", cookie: "nt_admin=mock" },
   });
   await loadReels(request);
@@ -177,6 +230,13 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
   assert.equal((await request("/api/toons/1/chat", init)).status, 400);
   assert.equal((await request("/api/toons/toon-local/chat", init)).status, 404);
   assert.equal(calls.length, 3);
+  assert.deepEqual(await loadSuggestions(big, undefined, request), ["검수한 질문"]);
+  assert.equal(calls[3].url, "http://127.0.0.1:8080/api/toons/" + big + "/chat/suggestions");
+  assert.equal(calls[3].options.headers, undefined);
+  const publicRead = await request("/api/toons/" + big + "/chat/suggestions");
+  assert.equal(publicRead.headers.get("cache-control"), "no-store");
+  assert.equal((await request("/api/toons/local/chat/suggestions")).status, 404);
+  assert.equal(calls.length, 5);
 });
 
 test("가입 정보의 글자 수, UTF-8 바이트 길이와 비밀번호 확인을 검증한다", async () => {
