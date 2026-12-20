@@ -455,10 +455,17 @@ async function handleUserLogout() {
 
 function handleUserProfileUpdated(updatedUser) {
   currentUser.value = updatedUser;
-  if (updatedUser?.nickname) {
+  if (demo && updatedUser?.nickname) {
     settings.value = { ...settings.value, nickname: updatedUser.nickname };
   }
   showToast("개인정보가 수정되었습니다.");
+}
+
+function handlePasswordChange() {
+  userToken.value = null;
+  currentUser.value = null;
+  openAuthModal("reader");
+  showToast("비밀번호가 변경됐습니다. 새 비밀번호로 로그인해 주세요.");
 }
 
 function handleUserAccountDeleted() {
@@ -1028,7 +1035,11 @@ const showRightPanelOnDesktop = computed(
         <ProfileSettingsView
           v-else-if="activeSection === 'profile'"
           :user="currentUser"
-          :user-token="demo ? userToken : null"
+          :key="currentUser?.userId ?? 'guest'"
+          :user-token="userToken"
+          :articles="readerToons"
+          @expired="expireReader"
+          @password-changed="handlePasswordChange"
           :profile-age="profileAge"
           :settings="settings"
           :liked-toons="likedToons"
