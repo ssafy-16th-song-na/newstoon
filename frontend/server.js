@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import dotenv from "dotenv";
 import express from "express";
+import { readFileSync } from "node:fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { adminProxy } from "./adminProxy.js";
@@ -425,10 +426,19 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, "dist");
-    app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+    const index = path.join(distPath, "index.html");
+    if (process.argv.includes("--offline-demo")) {
+      // 시연 PC에서는 시스템 글꼴을 쓰고 기사·이미지·채팅은 같은 출처의 프록시만 사용한다.
+      const html = readFileSync(index, "utf8").replace(/<link\b[^>]*href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*>/gi, "");
+      const page = (_req, res) => res.set("Content-Security-Policy",
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:").send(html);
+      app.get(["/", "/index.html"], page);
+      app.use(express.static(distPath, { index: false }));
+      app.get("*", page);
+    } else {
+      app.use(express.static(distPath));
+      app.get("*", (_req, res) => res.sendFile(index));
+    }
   }
 
   app.listen(PORT, HOST, () => {
