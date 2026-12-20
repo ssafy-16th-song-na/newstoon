@@ -77,6 +77,24 @@ final class FeedController {
         return withToon(toonId, request, feed::detail);
     }
 
+    @GetMapping("/api/toons/{toonId}/poll")
+    ResponseEntity<?> poll(@PathVariable String toonId, HttpServletRequest request,
+                           @AuthenticationPrincipal Profile user) {
+        long viewer = user == null ? 0L : Long.parseLong(user.userId());
+        return withToon(toonId, request, id -> reactions.poll(viewer, id));
+    }
+
+    @PostMapping("/api/toons/{toonId}/poll")
+    ResponseEntity<?> vote(@PathVariable String toonId, HttpServletRequest request,
+                           @AuthenticationPrincipal Profile user, @RequestBody tools.jackson.databind.JsonNode body) {
+        var choice = body.path("choice");
+        if (body.size() != 1 || !choice.isString() || !Set.of("A", "B").contains(choice.asString())) {
+            return invalid("choice", "투표 항목을 선택해 주세요.");
+        }
+        return withToon(toonId, request, id ->
+                reactions.vote(Long.parseLong(user.userId()), id, choice.asString()));
+    }
+
     @GetMapping("/api/toons/{toonId}/reactions")
     ResponseEntity<?> state(@PathVariable String toonId, HttpServletRequest request,
                             @AuthenticationPrincipal Profile user) {
