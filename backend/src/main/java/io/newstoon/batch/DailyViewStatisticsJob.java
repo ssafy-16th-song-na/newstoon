@@ -40,8 +40,10 @@ final class DailyViewStatisticsJob {
 
         var step = new StepBuilder("aggregateViews", repository).tasklet((contribution, context) -> {
             // 삭제와 재삽입이 함께 커밋된다. 입력이 사라진 날짜도 이전 값이 남지 않는다.
+            mapper.includeStarts(date, from, until);
             mapper.clear(date);
-            int rows = mapper.aggregate(date, from, until);
+            int rows = mapper.aggregate(date);
+            mapper.markRefreshed(date);
             contribution.incrementWriteCount(rows);
             var totals = mapper.totals(date);
             var result = contribution.getStepExecution().getJobExecution().getExecutionContext();
