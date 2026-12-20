@@ -239,6 +239,34 @@ class AuthApiTest {
         assertCode("AUTH_REQUIRED", send("/api/toons/1/like", "{}", null, 401));
     }
 
+    @Test
+    void ownerCanEditProfileRotatePasswordAndWithdraw() throws Exception {
+        String profile = "/api/users/me/profile", password = "/api/users/me/password", account = "/api/users/me/account";
+        signup();
+        var token = login();
+        get(profile, null, 401);
+        assertTrue(get(profile, token, 200).path("noticePushOptIn").asBoolean());
+        String update = JSON.writeValueAsString(Map.of("name", "홍길동", "nickname", "새독자", "phone", "010-0000-0000",
+                "gender", "UNSPECIFIED", "bio", "테스트", "preferredCategories", List.of("IT", "GLOBAL"),
+                "noticePushOptIn", false, "marketingEmailOptIn", true));
+        send("PATCH", profile, update.replace("GLOBAL", "ADMIN"), token, 400);
+        send("PATCH", profile, update.replace("phone", "userId"), token, 400);
+        var changed = send("PATCH", profile, update, token, 200);
+        assertEquals(changed, get(profile, token, 200));
+        assertEquals("IT", changed.get("preferredCategories").get(0).asString());
+        assertEquals("새독자", get(ME, token, 200).get("nickname").asString());
+        assertFalse(get(ME, token, 200).has("phone"));
+        send("DELETE", account, "{\"password\":\"incorrect\"}", token, 400);
+        var next = " 새 비밀번호 2026 ";
+        send(password, JSON.writeValueAsString(Map.of("currentPassword", PASSWORD, "newPassword", next)), token, 200);
+        get(profile, token, 401);
+        post(LOGIN, Map.of("email", EMAIL, "password", PASSWORD), 401);
+        var fresh = post(LOGIN, Map.of("email", EMAIL, "password", next), 200).get("accessToken").asString();
+        send("DELETE", account, JSON.writeValueAsString(Map.of("password", next)), fresh, 200);
+        get(profile, fresh, 401);
+        assertTrue(users.findByEmail(EMAIL).isEmpty());
+    }
+
     private JsonNode signup() throws Exception {
         return post(SIGNUP, Map.of("email", " Reader@Example.ORG ", "nickname", " 독자 ", "password", PASSWORD), 201);
     }

@@ -121,7 +121,7 @@ final class AuthController {
         return email.length() <= 254 && email.indexOf('@') <= 64 && EMAIL.matcher(email).matches();
     }
 
-    private static boolean validPassword(String password) {
+    static boolean validPassword(String password) {
         return password.length() <= 72 && !password.isBlank() && !password.contains("\0")
                 && StandardCharsets.UTF_8.newEncoder().canEncode(password)
                 && password.getBytes(StandardCharsets.UTF_8).length <= 72;

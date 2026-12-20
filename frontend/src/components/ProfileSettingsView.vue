@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import {
   Bookmark,
   Check,
@@ -23,6 +23,7 @@ const props = defineProps({
   userToken: { type: String, default: null },
   profileAge: { type: Object, required: true },
   settings: { type: Object, required: true },
+  articles: { type: Array, default: () => [] },
   likedToons: { type: Array, default: () => [] },
   bookmarkedToons: { type: Array, default: () => [] },
   bookmarkStatus: { type: String, required: true },
@@ -31,6 +32,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits([
+  "expired", "passwordChanged",
   "retryBookmarks",
   "updateSettings",
   "toggleTheme",
@@ -51,12 +53,12 @@ const TABS = [
   { id: "security", label: "비밀번호 · 계정", icon: KeyRound },
 ];
 const demo = import.meta.env.NEWSTOON_DEMO === true;
-const tabs = demo ? TABS : TABS.filter(tab => ["reading", "activity"].includes(tab.id));
+const tabs = TABS;
 
 const INTEREST_OPTIONS = [
   { key: "POLICY", label: "정책" },
   { key: "ECONOMY", label: "경제" },
-  { key: "TECH", label: "IT·과학" },
+  { key: demo ? "TECH" : "IT", label: "IT·과학" },
   { key: "SOCIETY", label: "사회" },
   { key: "GLOBAL", label: "글로벌" },
 ];
@@ -127,18 +129,47 @@ function syncProfileFormFromUser(u) {
   };
 }
 
-watch(
-  () => props.user,
-  (nextUser, prevUser) => {
-    if (nextUser) {
-      syncProfileFormFromUser(nextUser);
-      if (!prevUser) {
-        activeTab.value = demo ? "profile" : "activity";
-      }
-    }
-  },
-  { immediate: true }
-);
+const details = ref(null);
+const loading = ref(false);
+const failed = ref(false);
+const likedToons = computed(() => !details.value ? props.likedToons :
+  props.articles.filter(t => details.value.likedIds.includes(t.id)));
+const myComments = computed(() => details.value?.comments ?? props.myComments);
+const lifecycle = new AbortController();
+onUnmounted(() => lifecycle.abort());
+
+async function request(path, init = {}) {
+  const res = await fetch((demo ? "/api/user/" : "/api/users/me/") + path, {
+    ...init,
+    headers: { Authorization: "Bearer " + props.userToken, ...init.headers },
+    signal: AbortSignal.any([lifecycle.signal, AbortSignal.timeout(15000)]),
+    redirect: "error",
+  });
+  if (res.status === 401 && !demo) {
+    emit("expired");
+    throw new Error();
+  }
+  return res;
+}
+
+async function loadProfile() {
+  if (!props.user) return;
+  if (demo) return syncProfileFormFromUser(props.user);
+  loading.value = true;
+  failed.value = false;
+  try {
+    const res = await request("profile");
+    if (!res.ok) throw new Error();
+    details.value = await res.json();
+    syncProfileFormFromUser(details.value);
+  } catch {
+    failed.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(() => props.userToken, loadProfile, { immediate: true });
 
 const userInitials = computed(() => {
   if (!props.user) return "G";
@@ -174,20 +205,26 @@ async function handleSaveProfile() {
 
   isSavingProfile.value = true;
   try {
-    const res = await fetch("/api/user/profile", {
+    const changes = { ...profileForm.value };
+    if (!demo) delete changes.ageGroup;
+    const res = await request("profile", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${props.userToken}`,
       },
-      body: JSON.stringify(profileForm.value),
+      body: JSON.stringify(changes),
     });
     const data = await res.json();
     if (!res.ok) {
-      profileError.value = data.error || "개인정보를 저장하지 못했습니다.";
+      profileError.value = data.message || data.error || "개인정보를 저장하지 못했습니다.";
       return;
     }
-    emit("userProfileUpdated", data.user);
+    if (!demo) {
+      details.value = data;
+      syncProfileFormFromUser(data);
+    }
+    emit("userProfileUpdated", demo ? data.user : { ...props.user, nickname: data.nickname });
     profileSaved.value = true;
     window.setTimeout(() => {
       profileSaved.value = false;
@@ -212,32 +249,33 @@ async function handleChangePassword() {
     passwordError.value = "새 비밀번호는 8자 이상으로 입력해 주세요.";
     return;
   }
-  if (newPassword.value.trim() !== confirmNewPassword.value.trim()) {
+  if (newPassword.value !== confirmNewPassword.value) {
     passwordError.value = "새 비밀번호 확인이 일치하지 않습니다.";
     return;
   }
 
   isUpdatingPassword.value = true;
   try {
-    const res = await fetch("/api/user/password", {
+    const res = await request("password", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${props.userToken}`,
       },
       body: JSON.stringify({
-        currentPassword: currentPassword.value.trim(),
-        newPassword: newPassword.value.trim(),
+        currentPassword: currentPassword.value,
+        newPassword: newPassword.value,
       }),
     });
     const data = await res.json();
     if (!res.ok) {
-      passwordError.value = data.error || "비밀번호 변경에 실패했습니다.";
+      passwordError.value = data.message || data.error || "비밀번호 변경에 실패했습니다.";
       return;
     }
     currentPassword.value = "";
     newPassword.value = "";
     confirmNewPassword.value = "";
+    if (!demo) return emit("passwordChanged");
     passwordSuccess.value = "비밀번호가 안전하게 변경되었습니다.";
     emit("showToast", "비밀번호를 변경했습니다.");
   } catch {
@@ -257,17 +295,17 @@ async function handleDeleteAccount() {
 
   isDeletingAccount.value = true;
   try {
-    const res = await fetch("/api/user/account", {
+    const res = await request("account", {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${props.userToken}`,
       },
-      body: JSON.stringify({ password: deletePassword.value.trim() }),
+      body: JSON.stringify({ password: deletePassword.value }),
     });
     const data = await res.json();
     if (!res.ok) {
-      deleteError.value = data.error || "회원 탈퇴 처리에 실패했습니다.";
+      deleteError.value = data.message || data.error || "회원 탈퇴 처리에 실패했습니다.";
       return;
     }
     deletePassword.value = "";
@@ -459,7 +497,7 @@ async function handleDeleteAccount() {
           class="p-4 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors"
           @click="activeTab = 'activity'"
         >
-          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">불러온 내 댓글</p>
+          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">작성한 댓글</p>
           <p class="font-mono-num text-xl font-extrabold text-[#171717] dark:text-[#EDEDEA] mt-1">
             {{ myComments.length }}
           </p>
@@ -503,7 +541,12 @@ async function handleDeleteAccount() {
     <!-- ===================================== -->
     <!-- TAB 1: 개인정보 수정 (PROFILE EDIT)    -->
     <!-- ===================================== -->
-    <section v-if="activeTab === 'profile'">
+    <p v-if="loading" role="status">회원 정보를 불러오는 중입니다.</p>
+    <div v-else-if="failed" role="alert">
+      회원 정보를 불러오지 못했습니다.
+      <button type="button" class="underline" @click="loadProfile">다시 시도</button>
+    </div>
+    <section v-else-if="activeTab === 'profile'">
       <div
         v-if="!user"
         class="rounded-lg border border-dashed border-[#D5D2C8] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1C1B19] p-10 text-center space-y-3"
@@ -595,7 +638,7 @@ async function handleDeleteAccount() {
             />
           </div>
 
-          <div class="space-y-1">
+          <div v-if="demo" class="space-y-1">
             <label
               for="prof-age"
               class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
@@ -925,7 +968,7 @@ async function handleDeleteAccount() {
         <div class="px-5 py-3.5 border-b border-[#E8E5DC] dark:border-[#2A2926] flex items-center justify-between">
           <h2 class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
             <MessageSquare :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-            <span>불러온 댓글 중 내가 쓴 글</span>
+            <span>작성한 댓글</span>
           </h2>
           <span class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
             {{ myComments.length }}건
@@ -935,7 +978,7 @@ async function handleDeleteAccount() {
           v-if="myComments.length === 0"
           class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
         >
-          불러온 댓글 중 내가 쓴 글이 없습니다.
+          작성한 댓글이 없습니다.
         </div>
         <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
           <button
@@ -1063,7 +1106,7 @@ async function handleDeleteAccount() {
                 <span>회원 탈퇴</span>
               </h2>
               <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84] mt-0.5">
-                계정을 삭제하면 개인정보가 즉시 제거되며 로그아웃됩니다.
+                탈퇴하면 내 프로필과 댓글, 좋아요, 저장 내역이 삭제됩니다. 되돌릴 수 없습니다.
               </p>
             </div>
             <button
