@@ -214,15 +214,16 @@ function cutFill(idx) {
           class="absolute inset-0 flex w-full flex-col items-center justify-center gap-3 p-5 bg-[#FAF9F6] dark:bg-[#22211E]">
           <img v-if="toon.thumbnailUrl" :src="toon.thumbnailUrl" alt="" class="min-h-0 max-h-[70%] object-contain rounded-lg" />
           <span class="font-bold text-balance">{{ toon.title }}</span>
-          <span class="text-sm">{{ toon.sourceName }} · 첫 컷 보기 →</span>
+          <span class="text-sm">[1] {{ toon.sourceName }} · 첫 컷 보기 →</span>
         </button>
         <section v-else-if="ending" aria-label="마무리와 출처"
           class="flex h-full flex-col gap-4 overflow-y-auto bg-[#FAF9F6] px-6 py-5 dark:bg-[#22211E]">
           <div class="my-auto space-y-4">
             <h2 class="text-sm font-bold text-[#B8321B] dark:text-[#FF9B89]">마무리와 출처</h2>
             <p class="text-base font-semibold leading-relaxed text-balance">{{ toon.subtitle }}</p>
-            <div data-view-end class="space-y-1 border-t border-stone-300 pt-3 text-xs leading-5 dark:border-stone-600">
-              <p>[1] {{ toon.sourceAuthor }} {{ toon.sourceName }} ({{ toon.publishedAt }})</p>
+            <div data-view-end class="[overflow-wrap:anywhere] space-y-1 border-t border-stone-300 pt-3 text-xs leading-5 dark:border-stone-600">
+              <h3 class="font-bold">참고문헌</h3>
+              <p>[1] {{ toon.sourceAuthor ? toon.sourceAuthor + ' · ' : '' }}{{ toon.sourceName }} ({{ toon.publishedAt }})</p>
               <a class="block font-semibold underline underline-offset-2" :href="toon.sourceUrl"
                 target="_blank" rel="noopener noreferrer">{{ toon.fullArticleContext || toon.title }}</a>
               <p>
@@ -429,7 +430,7 @@ function cutFill(idx) {
               rel="noopener noreferrer"
               class="inline-flex items-center gap-0.5 text-[#171717] dark:text-[#EDEDEA] hover:text-[#D9381E] font-semibold whitespace-nowrap transition-colors"
             >
-              <span>{{ toon.sourceName }} 원문</span>
+              <span>[1] {{ toon.sourceName }} 원문</span>
               <ArrowUpRight :stroke-width="1.75" class="w-3.5 h-3.5" />
             </a>
           </div>
