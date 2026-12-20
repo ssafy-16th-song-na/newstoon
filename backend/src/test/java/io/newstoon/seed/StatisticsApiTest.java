@@ -1,5 +1,7 @@
 package io.newstoon.seed;
 
+import io.newstoon.ai.GenerationPolicy;
+import io.newstoon.batch.NewsToonCreateJob;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -7,6 +9,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +28,9 @@ class StatisticsApiTest extends InteractionApiFixture {
 
     @BeforeAll
     void operator() throws Exception {
+        // 최초 등록 직후 확인한다. @BeforeEach에서 이벤트를 지운 뒤에는 이 회귀를 잡을 수 없다.
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM view_event", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM daily_view_statistics", Integer.class));
         register("operator");
         db.update("UPDATE users SET role = 'ADMIN' WHERE email = 'operator@example.org'");
         admin = send("/api/auth/login", null,
@@ -43,6 +49,19 @@ class StatisticsApiTest extends InteractionApiFixture {
 
     @Test
     void matchesAllReferencePeriodsAndCountsEachMemberOncePerArticle() throws Exception {
+        var tokens = replaySample();
+        verifySample();
+
+        // 기간 중 세 번 시작한 m1의 현재 선택을 한 번만 제외한다.
+        age(tokens.get("m1"), "null");
+        assertEquals(5, read(detail(policy) + RANGE).at("/display/counts/1").asInt());
+        age(tokens.get("m1"), "\"30s\"");
+        var changed = read(detail(policy) + RANGE);
+        assertEquals("[null,5,5,null,null]", changed.at("/display/counts").toString());
+        assertEquals(15, changed.at("/trend/totals/starts").asInt());
+    }
+
+    Map<String, String> replaySample() throws Exception {
         var input = fixture("sample");
         var tokens = new HashMap<String, String>();
         for (String member : input.get("profiles").propertyNames()) {
@@ -59,9 +78,14 @@ class StatisticsApiTest extends InteractionApiFixture {
                 send(TOONS + id + "/view-events", token, body, 204);
             }
         }
+        assertEquals(33, db.queryForObject("SELECT COUNT(*) FROM view_event", Integer.class));
         aggregate(DAY);
         aggregate(NEXT);
         aggregate("2026-12-11");
+        return tokens;
+    }
+
+    void verifySample() throws Exception {
         var expected = fixture("expected");
         assertEquals(11, expected.size());
         for (var row : expected) {
@@ -98,14 +122,71 @@ class StatisticsApiTest extends InteractionApiFixture {
         assertTrue(none.at("/trend/totals/ratePercent").isNull());
         assertEquals(2, none.at("/trend/days").size());
         assertEquals("EMPTY", read(detail(policy) + RANGE + "&category=GLOBAL").at("/display/status").asString());
+    }
 
-        // 기간 중 세 번 시작한 m1의 현재 선택을 한 번만 제외한다.
-        age(tokens.get("m1"), "null");
-        assertEquals(5, read(detail(policy) + RANGE).at("/display/counts/1").asInt());
-        age(tokens.get("m1"), "\"30s\"");
-        var changed = read(detail(policy) + RANGE);
-        assertEquals("[null,5,5,null,null]", changed.at("/display/counts").toString());
-        assertEquals(15, changed.at("/trend/totals/starts").asInt());
+    @Test
+    void seedAndMockRunsLeaveBothEmptyAndPopulatedStatisticsAlone() throws Exception {
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM view_event", Integer.class));
+        aggregate(DAY);
+        aggregate(NEXT);
+        var empty = snapshot();
+        assertEquals(0, empty.getFirst().path("totalElements").asInt());
+        assertEquals("EMPTY", empty.get(1).at("/display/status").asString());
+        assertEquals("EMPTY", empty.get(2).at("/display/status").asString());
+        assertIsolated(empty, 0);
+        aggregate(DAY);
+        aggregate(NEXT);
+        assertEquals(0, read(API + RANGE).at("/trend/totals/starts").asInt());
+
+        // 실제 외부 전송 없이 해외 공개본의 생성 출처만 GMS로 바꿔 동일한 집계 계약을 검증한다.
+        assertEquals(1, db.update("UPDATE newstoon SET generation_source='GMS' WHERE toon_id=?", Long.parseLong(global)));
+        try {
+            String session = UUID.randomUUID().toString();
+            age(first, "\"20s\"");
+            for (var id : List.of(policy, global)) {
+                for (var type : List.of("START", "START", "FINISH", "FINISH")) {
+                    var at = type.equals("START") ? DAY + "T23:59:56+09:00" : NEXT + "T00:00:10+09:00";
+                    var event = Map.of("viewSessionId", session, "eventType", type, "occurredAt", at);
+                    send(TOONS + id + "/view-events", first, JSON.writeValueAsString(event), 204);
+                }
+            }
+            aggregate(DAY);
+            aggregate(NEXT);
+            var watched = snapshot();
+            for (int i = 0; i < watched.size(); i++) {
+                var result = watched.get(i);
+                int expected = i == 0 ? 2 : 1;
+                assertEquals(expected, result.at("/trend/days/0/metrics/starts").asInt());
+                assertEquals(expected, result.at("/trend/days/0/metrics/finishes").asInt());
+                assertEquals(0, result.at("/trend/days/1/metrics/starts").asInt());
+                assertEquals(0, result.at("/trend/days/1/metrics/finishes").asInt());
+                if (i > 0) assertEquals("SUPPRESSED", result.at("/display/status").asString());
+            }
+            assertIsolated(watched, 4);
+            aggregate(DAY);
+            aggregate(NEXT);
+            assertEquals(2, read(API + RANGE).at("/trend/totals/starts").asInt());
+        } finally {
+            db.update("UPDATE newstoon SET generation_source='PREGENERATED' WHERE toon_id=?", Long.parseLong(global));
+        }
+    }
+
+    private List<JsonNode> snapshot() throws Exception {
+        return List.of(read(API + RANGE), read(detail(policy) + RANGE), read(detail(global) + RANGE));
+    }
+
+    private void assertIsolated(List<JsonNode> before, int events) throws Exception {
+        var report = app.getBean(SeedImporter.class).run(uploads.resolveSibling("seed"));
+        assertEquals(2, report.count(SeedImporter.Status.SKIPPED), report::summary);
+        assertTrue(report.entries().stream().allMatch(entry -> "DUPLICATE".equals(entry.detail())));
+        assertEquals(before, snapshot());
+        var job = app.getBean(NewsToonCreateJob.class);
+        for (var provider : NewsToonCreateJob.Provider.values()) {
+            var run = job.run(provider, LocalDate.parse(DAY), GenerationPolicy.Mode.MOCK);
+            assertEquals("MOCK_COMPLETED", run.getExecutionContext().getString("result"));
+            assertEquals(events, db.queryForObject("SELECT COUNT(*) FROM view_event", Integer.class));
+            assertEquals(before, snapshot());
+        }
     }
 
     @Test
