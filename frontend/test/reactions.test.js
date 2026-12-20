@@ -216,3 +216,35 @@ test("다른 기사 및 로그아웃 뒤 도착한 투표를 무시하고 인증
   await poll.sync("A");
   assert.equal(login, 1);
 });
+
+test("읽음 요청은 목록에 있던 미확인 알림만 보내며 실패해도 배지를 보존한다", async () => {
+  const { createInbox } = await import("../src/readerNotifications.js");
+  let ok = false;
+  const inbox = createInbox({ notify() {}, expired: assert.fail, request: async (path, init) => {
+    if (!path.endsWith("/read")) return response({ enabled: true, items: [
+      { id: "toon-3", toonId: "3", read: true }, { id: "notice-2", noticeId: "2", read: false },
+    ] });
+    assert.deepEqual(JSON.parse(init.body), { ids: ["notice-2"] });
+    return ok ? response({ readIds: ["notice-2"] }) : new Response(null, { status: 503 });
+  } });
+  await inbox.reset("reader");
+  assert.equal(await inbox.mark(), false);
+  assert.equal(inbox.state.items[1].read, false);
+  ok = true;
+  await inbox.refresh();
+  assert.equal(await inbox.mark(), true);
+  assert.ok(inbox.state.items.every(n => n.read));
+});
+
+test("로그아웃 후 응답이 도착해도 이전 계정의 알림을 노출하지 않는다", async () => {
+  const { createInbox } = await import("../src/readerNotifications.js");
+  let done;
+  const inbox = createInbox({ notify: assert.fail, expired: assert.fail,
+    request: () => new Promise(resolve => { done = resolve; }) });
+  const loading = inbox.reset("reader");
+  await inbox.reset(null);
+  done(response({ enabled: true, items: [{ id: "toon-8", toonId: "8", read: false }] }));
+  await loading;
+  assert.equal(inbox.state.status, "guest");
+  assert.deepEqual(inbox.state.items, []);
+});
