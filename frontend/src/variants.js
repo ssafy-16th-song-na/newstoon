@@ -262,5 +262,12 @@ export function createVariants({ login, expired, request = fetch, decode = decod
     }
   }
 
-  return { state, context, open, apply, select, original, clearError, dispose: () => context(null, null) };
+  return {
+    state, context, open, apply, select, original, clearError, dispose: () => context(null, null),
+    availableStyles() {
+      if (!state.catalog || state.loading) return [];
+      return state.catalog.styles.filter(({ styleKey }) =>
+        ["ready", "request"].includes(state.availability[styleKey]));
+    },
+  };
 }

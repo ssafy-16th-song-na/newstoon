@@ -67,6 +67,26 @@ test("guest checks availability without generation and can view all four prepare
   await assert.rejects(fetch(url));
 });
 
+test("the picker lists only usable presets for the current article and cast", async t => {
+  const ctrl = await fixture(t);
+  const visible = () => ctrl.availableStyles().map(s => s.styleKey);
+  assert.deepEqual(visible(), [style]);
+  const pending = ctrl.select("BAMI");
+  assert.deepEqual(visible(), []);
+  await pending;
+  assert.deepEqual(visible(), []);
+  await ctrl.select();
+  assert.deepEqual(visible(), [style]);
+  ctrl.context("2", null);
+  assert.deepEqual(visible(), []);
+  await ctrl.open();
+  assert.deepEqual(visible(), []);
+  assert.ok(ctrl.calls.every(call => !call.method));
+
+  const local = await fixture(t, { local: true });
+  assert.deepEqual(local.availableStyles().map(s => s.styleKey), [style, "RETRO_COMIC"]);
+});
+
 test("a later cast wins over a slow lookup and characterIds retain selection order", async t => {
   const delayed = Promise.withResolvers();
   const { state, select, calls } = await fixture(t, {
@@ -259,7 +279,7 @@ test("proxy separates anonymous GET, reader POST and private JPEG and rejects ex
 test("a broken image after a successful POST retries with an anonymous GET only", async t => {
   let generated = false;
   let broken = true;
-  const { apply, state, calls } = await fixture(t, {
+  const { apply, state, calls, availableStyles } = await fixture(t, {
     token: "reader", local: true,
     handle(url) {
       if (url === path) generated = true;
@@ -270,9 +290,11 @@ test("a broken image after a successful POST retries with an anonymous GET only"
   await apply("RETRO_COMIC");
   assert.equal(state.active, null);
   assert.equal(state.availability.RETRO_COMIC, "retry");
+  assert.deepEqual(availableStyles().map(s => s.styleKey), [style]);
   broken = false;
   await apply(state.retry);
   assert.equal(state.active.styleKey, "RETRO_COMIC");
+  assert.deepEqual(availableStyles().map(s => s.styleKey), [style, "RETRO_COMIC"]);
   assert.equal(calls.filter(c => c.method === "POST").length, 1);
   assert.ok(calls.filter(c => c.method !== "POST").every(c => !c.headers?.Authorization));
 });

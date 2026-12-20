@@ -10,7 +10,8 @@ const props = defineProps({
 const { state } = props.variants;
 const prompt = computed(() => checkPrompt(state.draft, state.catalog?.customMaxLength));
 const busy = computed(() => Boolean(state.pending || state.loading));
-const status = { ready: "준비됨", request: "생성 요청", unavailable: "이용 불가", retry: "다시 보기", error: "확인 실패" };
+const availableStyles = computed(() => props.variants.availableStyles());
+const status = { ready: "준비됨", request: "생성 요청" };
 function names(ids) {
   return ids.map(id => state.catalog.characters.find(c => c.characterId === id)?.displayName).join(" · ");
 }
@@ -69,17 +70,17 @@ function current(key) {
               {{ state.loading ? "확인 중" : "다시 확인" }}
             </button>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button v-for="{ styleKey: key, visualDirection } in state.catalog.styles" :key="key"
+          <div v-if="availableStyles.length" class="grid grid-cols-2 gap-2">
+            <button v-for="{ styleKey: key, visualDirection } in availableStyles" :key="key"
               type="button" class="preset" :aria-pressed="current(key)" :title="visualDirection"
-              :disabled="busy || !['ready', 'request', 'retry'].includes(state.availability[key])"
+              :disabled="busy"
               @click="variants.apply(key)">
               <span class="flex flex-wrap items-center justify-between gap-1">
                 <strong>{{ labels[key] }}</strong>
                 <span class="flex items-center gap-0.5 text-[11px] font-semibold"
                   :class="{ 'text-[#AA321E] dark:text-orange-300': state.availability[key] === 'ready' }">
                   <Check v-if="current(key)" class="size-3" />
-                  {{ state.pending === key ? "준비 중" : current(key) ? "보는 중" : status[state.availability[key]] || "확인 중" }}
+                  {{ state.pending === key ? "준비 중" : current(key) ? "보는 중" : status[state.availability[key]] }}
                 </span>
               </span>
               <span class="mt-1 block text-[11px] leading-4">
@@ -89,11 +90,14 @@ function current(key) {
           </div>
           <p v-if="!state.loading && !Object.values(state.availability).some(s => ['error', 'retry'].includes(s))"
             class="mt-2 text-xs text-[#65635C] dark:text-stone-400">
-            <template v-if="state.catalog.localConfigured">
+            <template v-if="!availableStyles.length">
+              준비된 화풍이 없어요. {{ state.characterIds.length ? "기본 조합으로 돌아가 보세요." : "다른 기사를 확인해 보세요." }}
+            </template>
+            <template v-else-if="state.catalog.localConfigured">
               {{ state.signedIn ? "새 화풍을 요청해도 지원하지 않는 조합은 만들 수 없어요." : "준비된 화풍은 바로 볼 수 있어요. 새로 만들려면 로그인해 주세요." }}
             </template>
             <template v-else>
-              {{ Object.values(state.availability).includes("ready") ? "지금은 준비된 화풍만 볼 수 있어요." : "준비된 화풍이 없어요. 기본 조합이나 다른 기사를 확인해 보세요." }}
+              지금은 준비된 화풍만 볼 수 있어요.
             </template>
           </p>
         </div>
