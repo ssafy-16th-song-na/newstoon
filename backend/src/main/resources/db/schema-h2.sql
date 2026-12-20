@@ -274,6 +274,12 @@ CREATE TABLE IF NOT EXISTS generation_checkpoint (
 ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS not_sent_confirmed_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS not_sent_confirmed_by VARCHAR(255);
 
+CREATE TABLE IF NOT EXISTS reader_notification_read (
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    item_key VARCHAR(64) NOT NULL,
+    PRIMARY KEY (user_id, item_key)
+);
+
 CREATE TABLE IF NOT EXISTS notice (
     notice_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     category VARCHAR(16) NOT NULL CHECK (category IN ('SERVICE', 'UPDATE', 'MAINTENANCE', 'POLICY')),
