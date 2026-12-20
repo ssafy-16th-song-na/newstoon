@@ -1,23 +1,15 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { ArrowUpRight, MessageSquare, RefreshCw, RotateCcw, Send } from "lucide-vue-next";
-import { validQuestion } from "../readerChat.js";
+import { useChatSuggestions, validQuestion } from "../readerChat.js";
 
 const props = defineProps({
   chat: { type: Object, required: true },
-  sourceUrl: { type: String, required: true },
 });
 const { state, send, reset } = props.chat;
 const log = ref(null);
 const length = computed(() => [...state.input].length);
-const suggestions = {
-  "https://www.korea.kr/news/policyNewsView.do?newsId=148977599": [
-    "수리 업체에는 어떤 정보를 제공할 계획인가?", "EU에서는 어디에 있는 코드를 스캔하나?",
-  ],
-  "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/": [
-    "라자브가 센터 설립을 주도한 해와 당시 직책은?", "센터가 보고서와 호소문을 내는 두 언어는?",
-  ],
-};
+const { state: suggestions, retry } = useChatSuggestions(props.chat.currentId);
 
 watch(() => [state.messages, state.loading], () => {
   const box = log.value;
@@ -61,10 +53,11 @@ watch(() => [state.messages, state.loading], () => {
               class="border-t border-current/15 mt-2 pt-2 space-y-2 text-xs">
               <li v-for="source in msg.citations" :key="source.number">
                 <a :href="source.url" target="_blank" rel="noopener noreferrer"
-                  class="block hover:underline underline-offset-2" :title="source.locator">
+                  class="block hover:underline underline-offset-2">
                   <span class="block font-bold">[{{ source.number }}] {{ source.kind === 'ARTICLE' ? '원문' : '추가 자료' }}
                     · {{ source.publisher }} <ArrowUpRight class="inline size-3.5" /></span>
                   <span class="opacity-80">{{ source.title }}</span>
+                  <span class="block mt-0.5">{{ source.locator }}</span>
                 </a>
               </li>
             </ol>
@@ -83,10 +76,21 @@ watch(() => [state.messages, state.loading], () => {
         </div>
       </div>
 
-      <div v-if="suggestions[sourceUrl]" class="flex flex-wrap gap-1.5 px-3.5 pb-3">
-        <button v-for="q in suggestions[sourceUrl]" :key="q" type="button" :disabled="state.loading"
-          class="border border-current/20 rounded-md px-2 py-1 text-left text-[11.5px] hover:border-current disabled:opacity-50"
-          @click="send(q)">{{ q }}</button>
+      <div class="px-3.5 pb-3 text-xs leading-relaxed">
+        <div v-if="suggestions.status === 'ready'" role="group" aria-label="추천 질문" class="grid gap-1.5">
+          <button v-for="q in suggestions.questions" :key="q" type="button" :disabled="state.loading"
+            class="flex gap-2 items-start border border-current/20 rounded-md px-2.5 py-1.5 text-left break-keep [overflow-wrap:anywhere] hover:border-current disabled:opacity-50"
+            @click="send(q)">
+            <span class="flex-1">{{ q }}</span>
+            <ArrowUpRight class="mt-0.5 size-3.5 shrink-0 opacity-60" aria-hidden="true" />
+          </button>
+        </div>
+        <p v-else-if="suggestions.status === 'loading'" role="status">추천 질문을 불러오고 있어요.</p>
+        <div v-else-if="suggestions.status === 'error'" role="alert">
+          추천 질문을 불러오지 못했어요.
+          <button type="button" class="ml-1 font-bold underline underline-offset-2" @click="retry">다시 시도</button>
+        </div>
+        <p v-else role="status">이 기사에는 아직 근거가 확인된 추천 질문이 없어요.</p>
       </div>
       <form class="border-t border-current/10 p-2.5 rounded-b-lg bg-white dark:bg-[#1A1917]"
         @submit.prevent="send(state.input)">
