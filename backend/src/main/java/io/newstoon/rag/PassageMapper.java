@@ -36,11 +36,8 @@ interface PassageMapper {
                      String locator, String passageText, String features, String documentKey,
                      ArticleEvidence.Kind kind, String title, String publisher, String sourceUrl, LocalDate updatedOn) {}
 
-    // 다른 기사에 같은 문단 ID가 있어도 인용 정보는 문단이 속한 문서에서만 읽는다.
-    @Select("""
-            SELECT p.document_id, p.document_version, p.passage_id, p.part_no,
-                   p.locator, p.passage_text, p.features,
-                   d.document_key, d.kind, d.title, d.publisher, d.source_url, d.updated_on
+    // 질문 추천과 답변 검색 모두 현재 기사의 유효한 색인만 사용한다.
+    String CURRENT = """
               FROM newstoon n
               JOIN article a ON a.article_id = n.article_id
               JOIN article_document d ON d.article_id = a.article_id
@@ -49,6 +46,21 @@ interface PassageMapper {
                AND d.source_revision IS NOT DISTINCT FROM a.source_revision
                AND p.document_version = d.version
                AND p.encoder = #{encoder}
+            """;
+
+    record Anchor(String sourceProvider, String sourceArticleKey, String sourceRevision,
+                  String passageId, String passageText) {}
+
+    @Select("""
+            SELECT a.source_provider, a.source_article_key, a.source_revision, p.passage_id, p.passage_text
+            """ + CURRENT)
+    List<Anchor> anchors(long toonId, String encoder);
+
+    @Select("""
+            SELECT p.document_id, p.document_version, p.passage_id, p.part_no,
+                   p.locator, p.passage_text, p.features,
+                   d.document_key, d.kind, d.title, d.publisher, d.source_url, d.updated_on
+            """ + CURRENT + """
              ORDER BY d.document_key, p.passage_id, p.part_no
             """)
     List<Candidate> current(long toonId, String encoder);
