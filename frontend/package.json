@@ -13,6 +13,7 @@
     "dev:feed": "node server.js --mock-feed",
     "demo:batch": "pnpm build && node test/console-demo.js",
     "test:batch": "node --test test/batch.test.js",
+    "test:statistics": "node --test test/statistics.test.js",
     "test:members": "node --test test/members.test.js test/profileAge.test.js",
     "test:notices": "node --test test/notices.test.js",
     "test:chat": "node --test test/chat.test.js",
