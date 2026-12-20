@@ -90,6 +90,52 @@ Spring Boot 로컬 환경에서 공개 피드에 있는 뉴스툰 ID를 사용�
 
 가려진 수치는 API에서 제거한다. 예를 들어 구간별 인원이 5·5·5·5·4명이면 마지막 수, 총 24명, 비율을 함께 가린다. 전체 고유 회원 수나 응답률 등 차감 계산에 쓰일 보조 합계도 함께 노출하지 않는다. 시청 세션 수와 연령대 응답자 수는 단위가 다르다.
 
+## 관리자 통계 조회
+
+관리자 통계는 [관리자 인증](../auth.md) 후 조회한다. Spring Boot에 직접 요청할 때는 관리자 Bearer 토큰을, Vue에서는 기존 `adminApi`와 관리자 세션을 사용한다. 조회는 집계를 실행하지 않는다.
+
+| GET 경로 | 응답 |
+| --- | --- |
+| `/api/admin/statistics` | 필터 적용 후 기간 합계와 일별 추세, 뉴스툰 순위 |
+| `/api/admin/statistics/toons/{toonId}` | 한 뉴스툰의 기간 합계, 일별 추세, 응답 회원 연령대 분포 |
+
+- 두 요청 모두 `from`과 `to`를 `YYYY-MM-DD`로 지정한다. 한국 시간 시작일 기준으로 양끝을 포함한다. 예시는 `?from=2026-12-09&to=2026-12-10`이다.
+- 선택 필터 `provider`는 `POLICY_BRIEFING`(국내) 또는 `GLOBAL_VOICES`(해외), `category`는 `POLICY`, `ECONOMY`, `IT`, `SOCIETY`, `GLOBAL`이다. 생략하거나 `ALL`로 지정하면 해당 조건을 제한하지 않는다. 필터는 집계 당시 값에 적용한다. 기사 제목과 분류 정보는 현재 뉴스툰에서 읽는다.
+- 전체 조회만 `page`(기본 0)와 `size`(기본 20, 1~50)를 받는다. 시작 수 내림차순, 도달 수 내림차순, 뉴스툰 ID 오름차순으로 정렬한다. 페이지를 바꿔도 기간 합계와 추세는 전체 필터 기준이다.
+- 누락·중복·미지원 조건, 유효하지 않은 날짜나 역순 기간, 올바르지 않은 ID는 400(`INVALID_PARAMETER`)이다. 미인증은 401, 일반 회원은 403, 존재하지 않는 뉴스툰은 404(`TOON_NOT_FOUND`)다. ID는 양의 BIGINT 범위이며 문자열로 주고받는다.
+
+### 응답 해석
+
+공통 `trend`는 `from`, `to`, `lastAggregatedAt`, `totals`, `days`로 구성한다. `totals`와 각 날짜의 `metrics`에는 `starts`, `finishes`, `ratePercent`가 있다. 아래는 표본의 이틀간 전체 조회 예시다. 집계 시각은 예시 값이다.
+
+```json
+{
+  "trend": {
+    "from": "2026-12-09", "to": "2026-12-10",
+    "lastAggregatedAt": "2026-12-11T08:01:00+09:00",
+    "totals": {"starts": 22, "finishes": 11, "ratePercent": 50.00},
+    "days": [
+      {"date": "2026-12-09", "aggregatedAt": "2026-12-11T08:00:00+09:00",
+       "metrics": {"starts": 17, "finishes": 9, "ratePercent": 52.94}},
+      {"date": "2026-12-10", "aggregatedAt": "2026-12-11T08:01:00+09:00",
+       "metrics": {"starts": 5, "finishes": 2, "ratePercent": 40.00}}
+    ]
+  },
+  "items": [
+    {"article": {"toonId": "102", "title": "국내 정책 예시", "provider": "POLICY_BRIEFING", "category": "POLICY"},
+     "metrics": {"starts": 15, "finishes": 8, "ratePercent": 53.33}}
+  ],
+  "page": 0, "size": 1, "totalElements": 2, "hasNext": true
+}
+```
+
+- `days`는 날짜 오름차순이다. 집계한 날에 조건과 일치하는 기록이 없으면 시작·도달은 0, 도달률은 null이다. 미집계 날짜는 생략한다. `lastAggregatedAt`은 기간 내 일별 집계 시각 중 가장 최근 값이며 확인할 시각이 없으면 null이다.
+- 기사별 조회는 `article`, `trend`, `ageGroups`, `display`, `reaggregationDates`를 반환한다. `ageGroups`의 순서는 `["10s","20s","30s","40s","50p"]`로 고정한다. `display`의 `counts`(명)와 `shares`(%)도 이 순서다. 예를 들어 위 102번의 `display`는 `{"status":"PARTIAL","counts":[null,6,null,null,null],"respondents":null,"shares":null}`이다. 가림 기준은 [관리자에게 표시할 값](#관리자에게-표시할-값)을 따른다.
+- 시작 이벤트의 `aggregated_date`와 일별 집계 시각은 집계 결과와 함께 커밋된다. 늦게 도착한 시작은 재집계 전까지 연령대에도 포함하지 않는다. 이미 집계한 회원이 프로필 선택을 변경·해제하면 다음 조회부터 반영한다.
+- #42에서 저장한 이전 집계는 시각과 대상 세션을 확인할 수 없다. 기존 수치와 순위는 유지하고 해당 날짜의 `aggregatedAt`은 null로 둔다. 기사별 조회에 이런 날의 시작 기록이 포함되면 `display`가 null이고 `reaggregationDates`에 해당 날짜가 담긴다. 관리자 배치에서 이 날짜들을 다시 집계하면 목록이 비고 연령대 표시 상태가 제공된다.
+
+`backend`에서 `./mvnw -B -ntp "-Dtest=StatisticsApiTest" test`를 실행한다. [API 통합 테스트](../../../backend/src/test/java/io/newstoon/seed/StatisticsApiTest.java)가 표본의 11개 기대값, 반복 시청, 권한, 작은 구간 가림, 이전 집계 호환성과 현재 프로필 반영을 확인한다.
+
 ## 가상 입력으로 재현하기
 
 가상 회원 11명과 비회원이 15개 세션에서 국내 정책 기사 102와 해외 기사 101을 본다. 세션 안의 `authenticatedAs`는 서버 인증 결과, 이벤트의 `receivedAt`은 지연 도착을 재현하는 값이다. 생략하면 발생 즉시 수신한 것으로 본다. 이벤트에서 `toonId`는 경로에, 상위 세션의 UUID는 본문에 넣는다. 아래 원시 인원은 **테스트용 정답**이다.

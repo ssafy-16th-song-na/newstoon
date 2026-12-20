@@ -8,6 +8,7 @@ const cookieOptions = { path: "/api", httpOnly: true, sameSite: "strict" };
 // Only these routes may carry a server-held Spring access token.
 const adminGet = /^\/api\/(?:admin\/(?:verify|batch\/executions(?:\/[1-9]\d{0,18})?)|batch\/options)$/;
 const adminPost = /^\/api\/batch\/(?:run|statistics|executions\/[1-9]\d{0,18}\/retry)$/;
+const statisticsGet = /^\/api\/admin\/statistics(?:\/toons\/[1-9]\d{0,18})?$/;
 const memberGet = /^\/api\/admin\/members(?:\/[1-9]\d{0,18})?$/;
 const memberStatus = /^\/api\/admin\/members\/[1-9]\d{0,18}\/status$/;
 const publicNotices = /^\/api\/notices(?:\/[1-9]\d{0,18})?$/;
@@ -111,6 +112,10 @@ export function adminProxy(request = fetch) {
   });
   router.get(adminGet, forward);
   router.post(adminPost, forward);
+  router.get(statisticsGet, (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  }, forward);
   router.get(memberGet, forward);
   router.patch(memberStatus, forward);
 
