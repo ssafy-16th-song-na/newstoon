@@ -21,6 +21,7 @@ import { useViewExposure } from "../viewExposure.js";
 const props = defineProps({
   toon: { type: Object, required: true },
   events: { type: Object, default: null },
+  cover: Boolean,
   ending: Boolean,
   blocked: Boolean,
   cuts: { type: Array, required: true },
@@ -42,6 +43,7 @@ const props = defineProps({
 const emit = defineEmits([
   "selectCut",
   "nextCut",
+  "previousCut",
   "showEnding",
   "prevToon",
   "nextToon",
@@ -64,7 +66,7 @@ function formatCompactCount(n) {
 const stage = ref(null);
 const foreground = useViewExposure(stage, () => ({
   events: props.events, id: props.toon.id, ending: props.ending,
-  cuts: props.viewMode === "grid" ? props.cuts : [props.cuts[props.activeCutIndex]],
+  cuts: props.cover ? [] : props.viewMode === "grid" ? props.cuts : [props.cuts[props.activeCutIndex]],
 }));
 const progress = ref(0);
 
@@ -73,6 +75,7 @@ watch(
     foreground.value,
     props.blocked,
     props.ending,
+    props.cover,
     props.isPlaying,
     props.viewMode,
     props.isRemixing,
@@ -83,7 +86,7 @@ watch(
   ],
   (_newVal, _oldVal, onCleanup) => {
     progress.value = 0;
-    if (!foreground.value || props.blocked || !props.isPlaying || props.viewMode !== "reels" || props.isRemixing) return;
+    if (!foreground.value || props.ending || props.blocked || !props.isPlaying || props.viewMode !== "reels" || props.isRemixing) return;
 
     const tickMs = 60;
     const totalMs = props.autoPlaySeconds * 1000;
@@ -116,6 +119,7 @@ const pctA = computed(() => Math.round((countA.value / totalVotes.value) * 100))
 const pctB = computed(() => 100 - pctA.value);
 
 function cutFill(idx) {
+  if (props.cover) return 0;
   if (props.ending || idx < props.activeCutIndex) return 100;
   if (idx === props.activeCutIndex) {
     return props.viewMode === "reels" ? progress.value : 100;
@@ -139,12 +143,12 @@ function cutFill(idx) {
             :key="c.cutOrder"
             type="button"
             :aria-label="`${c.cutOrder}컷으로 이동`"
-            :aria-current="!ending && idx === activeCutIndex ? 'step' : undefined"
+            :aria-current="!cover && !ending && idx === activeCutIndex ? 'step' : undefined"
             class="h-1 rounded bg-[#E6E3DA] dark:bg-[#2F2E2A] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D9381E]"
             @click="emit('selectCut', idx)"
           >
             <div
-              class="h-full bg-[#171717] dark:bg-[#EDEDEA] transition-[width] duration-75 ease-linear"
+              class="h-full bg-[#171717] dark:bg-[#EDEDEA] transition-[width] motion-reduce:transition-none duration-75 ease-linear"
               :style="{ width: `${cutFill(idx)}%` }"
             />
           </button>
@@ -157,7 +161,7 @@ function cutFill(idx) {
             </span>
             <span aria-hidden="true">·</span>
             <span class="font-mono-num font-semibold text-[#171717] dark:text-[#EDEDEA] whitespace-nowrap">
-              {{ ending ? "마무리" : `${activeCutIndex + 1}/${cuts.length}컷` }}
+              {{ cover ? "표지" : ending ? "마무리" : `${activeCutIndex + 1}/${cuts.length}컷` }}
             </span>
             <span class="hidden sm:inline" aria-hidden="true">·</span>
             <span
@@ -206,7 +210,13 @@ function cutFill(idx) {
 
       <!-- Unobstructed Comic Panel Stage -->
       <div ref="stage" class="relative flex-1 min-h-[290px]">
-        <section v-if="ending" aria-label="마무리와 출처"
+        <button v-if="cover" type="button" @click="emit('nextCut')" aria-label="표지에서 첫 컷 보기"
+          class="absolute inset-0 flex w-full flex-col items-center justify-center gap-3 p-5 bg-[#FAF9F6] dark:bg-[#22211E]">
+          <img v-if="toon.thumbnailUrl" :src="toon.thumbnailUrl" alt="" class="min-h-0 max-h-[70%] object-contain rounded-lg" />
+          <span class="font-bold text-balance">{{ toon.title }}</span>
+          <span class="text-sm">{{ toon.sourceName }} · 첫 컷 보기 →</span>
+        </button>
+        <section v-else-if="ending" aria-label="마무리와 출처"
           class="flex h-full flex-col gap-4 overflow-y-auto bg-[#FAF9F6] px-6 py-5 dark:bg-[#22211E]">
           <div class="my-auto space-y-4">
             <h2 class="text-sm font-bold text-[#B8321B] dark:text-[#FF9B89]">마무리와 출처</h2>
@@ -225,7 +235,7 @@ function cutFill(idx) {
           </div>
           <div class="flex justify-between text-sm font-semibold">
             <button type="button" class="py-2" @click="emit('selectCut', 3)">← 4컷으로</button>
-            <button type="button" class="py-2" @click="emit('selectCut', 0)">처음부터 다시 보기 ↻</button>
+            <button type="button" class="py-2" @click="emit('togglePlay')">처음부터 다시 보기 ↻</button>
           </div>
         </section>
         <ComicPanelStage
@@ -237,6 +247,7 @@ function cutFill(idx) {
           :style-preset="stylePreset"
           :custom-style-label="customStyleLabel"
           @select-cut="(idx) => emit('selectCut', idx)"
+          @previous-cut="emit('previousCut')"
           @next-cut="emit('nextCut')"
         />
       </div>

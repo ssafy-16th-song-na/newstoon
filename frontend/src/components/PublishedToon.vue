@@ -1,6 +1,6 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from "vue";
-import { adjacentCut, readerKey } from "../reelNavigation.js";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { adjacentCut, motionReduced, readerKey } from "../reelNavigation.js";
 import { toReelCuts } from "../readerReels.js";
 import { useViewExposure } from "../viewExposure.js";
 import CutOverview from "./CutOverview.vue";
@@ -21,12 +21,24 @@ const external = link => /^https?:\/\//i.test(link) ? link : undefined;
 
 const overview = ref(false);
 const article = ref(null);
-useViewExposure(article, () => ({
+const foreground = useViewExposure(article, () => ({
   events: toon.value?.mock ? null : props.events, id: toon.value?.id,
   cuts: overview.value ? toon.value.cuts : cut.value ? [cut.value] : [],
   ending: !overview.value && index.value === 5,
 }));
 const gridIndex = computed(() => Math.min(3, Math.max(0, index.value - 1)));
+
+const playing = ref(!motionReduced());
+function togglePlay() {
+  if (index.value === 5) index.value = 0;
+  playing.value = !playing.value;
+}
+watch([index, playing, foreground, overview, toon], (_, __, cleanup) => {
+  if (overview.value || index.value === 5) playing.value = false;
+  if (!playing.value || !foreground.value || !toon.value) return;
+  const timer = window.setTimeout(() => index.value++, 3500);
+  cleanup(() => window.clearTimeout(timer));
+});
 
 async function openCut(i) {
   index.value = i + 1;
@@ -37,7 +49,10 @@ async function openCut(i) {
 
 function onKeyDown(event) {
   const key = readerKey(event, overview.value);
-  if (key === "openCut") {
+  if (key === "play") {
+    event.preventDefault();
+    togglePlay();
+  } else if (key === "openCut") {
     event.preventDefault();
     openCut(gridIndex.value);
   } else if (key === "previousCut" || key === "nextCut") {
@@ -48,7 +63,9 @@ function onKeyDown(event) {
   }
 }
 
+onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
 onMounted(async () => {
+  window.addEventListener("keydown", onKeyDown);
   try {
     const response = await fetch("/api/toons/" + props.id, { signal: AbortSignal.timeout(15000) });
     const data = await response.json();
@@ -64,7 +81,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-lg p-6 space-y-4" @keydown="onKeyDown">
+  <main class="mx-auto max-w-lg p-6 space-y-4" @focusin="$event.target.matches('input, textarea, a') && (playing = false)">
     <nav class="flex justify-between text-sm">
       <a class="underline" href="/">뉴스툰 홈</a>
       <a class="underline" href="/admin/batch">배치 현황</a>
@@ -77,6 +94,7 @@ onMounted(async () => {
           @click="overview ? openCut(gridIndex) : (overview = true)">
           {{ overview ? "한 컷씩" : "4컷 판" }}
         </button>
+        <button v-if="!overview" type="button" @click="togglePlay">{{ playing ? "일시정지" : index === 5 ? "다시 보기" : "재생" }}</button>
         <a class="underline" :href="external(toon.source.url)" target="_blank" rel="noopener noreferrer">
           {{ toon.source.publisher }} 원문
         </a>
