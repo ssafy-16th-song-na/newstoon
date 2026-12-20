@@ -2,7 +2,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { adminApi } from "./api.js";
 
 export function adminRoute(path) {
-  const match = /^\/admin(?:\/(batch|stats|members|notices)(?:\/([1-9]\d{0,18}))?)?\/?$/.exec(path);
+  const match = /^\/admin(?:\/(batch|stats|usage|members|notices)(?:\/([1-9]\d{0,18}))?)?\/?$/.exec(path);
   if (!match || (match[2] && match[1] !== "batch")) return null;
   return { tab: match[1] ?? "batch", id: match[2] ?? null };
 }
