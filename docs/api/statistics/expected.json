@@ -1,0 +1,60 @@
+[
+  {
+    "toonId": "102", "from": "2026-12-09", "to": "2026-12-09",
+    "starts": 12, "finishes": 6, "ratePercent": 50,
+    "uniqueMembers": 10, "respondents": 9, "rawCounts": [0, 5, 4, 0, 0],
+    "display": {"status": "PARTIAL", "counts": [null, 5, null, null, null], "respondents": null, "shares": null}
+  },
+  {
+    "toonId": "102", "from": "2026-12-10", "to": "2026-12-10",
+    "starts": 3, "finishes": 2, "ratePercent": 66.67,
+    "uniqueMembers": 2, "respondents": 2, "rawCounts": [0, 2, 0, 0, 0],
+    "display": {"status": "SUPPRESSED", "counts": null, "respondents": null, "shares": null}
+  },
+  {
+    "toonId": "102", "from": "2026-12-09", "to": "2026-12-10",
+    "starts": 15, "finishes": 8, "ratePercent": 53.33,
+    "uniqueMembers": 11, "respondents": 10, "rawCounts": [0, 6, 4, 0, 0],
+    "display": {"status": "PARTIAL", "counts": [null, 6, null, null, null], "respondents": null, "shares": null}
+  },
+  {
+    "toonId": "101", "from": "2026-12-09", "to": "2026-12-09",
+    "starts": 5, "finishes": 3, "ratePercent": 60,
+    "uniqueMembers": 5, "respondents": 5, "rawCounts": [0, 5, 0, 0, 0],
+    "display": {"status": "PARTIAL", "counts": [null, 5, null, null, null], "respondents": null, "shares": null}
+  },
+  {
+    "toonId": "101", "from": "2026-12-10", "to": "2026-12-10",
+    "starts": 2, "finishes": 0, "ratePercent": 0,
+    "uniqueMembers": 1, "respondents": 0, "rawCounts": [0, 0, 0, 0, 0],
+    "display": {"status": "NO_RESPONSES", "counts": null, "respondents": null, "shares": null}
+  },
+  {
+    "toonId": "101", "from": "2026-12-09", "to": "2026-12-10",
+    "starts": 7, "finishes": 3, "ratePercent": 42.86,
+    "uniqueMembers": 6, "respondents": 5, "rawCounts": [0, 5, 0, 0, 0],
+    "display": {"status": "PARTIAL", "counts": [null, 5, null, null, null], "respondents": null, "shares": null}
+  },
+  {
+    "toonId": "101", "from": "2026-12-11", "to": "2026-12-11",
+    "starts": 0, "finishes": 0, "ratePercent": null,
+    "uniqueMembers": 0, "respondents": 0, "rawCounts": [0, 0, 0, 0, 0],
+    "display": {"status": "EMPTY", "counts": null, "respondents": null, "shares": null}
+  },
+  {
+    "toonId": null, "from": "2026-12-09", "to": "2026-12-09",
+    "starts": 17, "finishes": 9, "ratePercent": 52.94
+  },
+  {
+    "toonId": null, "from": "2026-12-10", "to": "2026-12-10",
+    "starts": 5, "finishes": 2, "ratePercent": 40
+  },
+  {
+    "toonId": null, "from": "2026-12-09", "to": "2026-12-10",
+    "starts": 22, "finishes": 11, "ratePercent": 50
+  },
+  {
+    "toonId": null, "from": "2026-12-11", "to": "2026-12-11",
+    "starts": 0, "finishes": 0, "ratePercent": null
+  }
+]

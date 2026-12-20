@@ -1,0 +1,142 @@
+{
+  "profiles": {
+    "m1": "20s",
+    "m2": "20s",
+    "m3": "20s",
+    "m4": "20s",
+    "m5": "20s",
+    "m6": "30s",
+    "m7": "30s",
+    "m8": "30s",
+    "m9": "30s",
+    "m10": null,
+    "m11": "20s"
+  },
+  "sessions": [
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000001",
+      "authenticatedAs": "m1",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T23:59:56+09:00"},
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T23:59:56+09:00", "receivedAt": "2026-12-10T00:00:01+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-10T00:00:10+09:00", "receivedAt": "2026-12-10T09:00:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-10T00:00:10+09:00", "receivedAt": "2026-12-10T09:00:01+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-09T11:01:00+09:00"},
+        {"toonId": "101", "eventType": "FINISH", "occurredAt": "2026-12-09T11:01:20+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000002",
+      "authenticatedAs": "m1",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:02:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000003",
+      "authenticatedAs": "m2",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:03:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-09T10:03:20+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-09T11:03:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000004",
+      "authenticatedAs": "m3",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:04:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-09T10:04:20+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-09T11:04:00+09:00"},
+        {"toonId": "101", "eventType": "FINISH", "occurredAt": "2026-12-09T11:04:20+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000005",
+      "authenticatedAs": "m4",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:05:00+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-09T11:05:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000006",
+      "authenticatedAs": "m5",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:06:00+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-09T11:06:00+09:00"},
+        {"toonId": "101", "eventType": "FINISH", "occurredAt": "2026-12-09T11:06:20+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000007",
+      "authenticatedAs": "m6",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:07:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-09T10:07:20+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000008",
+      "authenticatedAs": "m7",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:08:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000009",
+      "authenticatedAs": "m8",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:09:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000010",
+      "authenticatedAs": "m9",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:10:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-09T10:10:20+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000011",
+      "authenticatedAs": "m10",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:11:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-09T10:11:20+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-10T11:11:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000012",
+      "authenticatedAs": null,
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T10:12:00+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000013",
+      "authenticatedAs": "m1",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-09T15:00:00Z"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-09T15:00:20Z"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000014",
+      "authenticatedAs": "m11",
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-10T10:14:00+09:00"},
+        {"toonId": "102", "eventType": "FINISH", "occurredAt": "2026-12-10T10:14:20+09:00"}
+      ]
+    },
+    {
+      "viewSessionId": "00000000-0000-4000-8000-000000000015",
+      "authenticatedAs": null,
+      "events": [
+        {"toonId": "102", "eventType": "START", "occurredAt": "2026-12-10T10:15:00+09:00"},
+        {"toonId": "101", "eventType": "START", "occurredAt": "2026-12-10T11:15:00+09:00"}
+      ]
+    }
+  ]
+}
