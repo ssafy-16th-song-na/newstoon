@@ -94,7 +94,8 @@ class NewsToonCreateJobTest {
         startServer();
         job = createJob("low");
         launches = new BatchLaunchService(job, app.getBean(JobRepository.class),
-                app.getBean(BatchExecutionMapper.class), app.getBean(GmsRunGuard.class));
+                app.getBean(BatchExecutionMapper.class), app.getBean(GmsRunGuard.class),
+                app.getBean(DailyViewStatisticsJob.class));
     }
 
     private NewsToonCreateJob createJob(String quality) {

@@ -33,6 +33,49 @@ function fixture(t, { enabled = true, row = null, post, get, storage = new Map()
   return { ...app, events, calls, writes: () => calls.filter(c => c.body) };
 }
 
+test("통계 접수는 날짜만 보내고 응답 유실 시 같은 날짜의 키를 재사용한다", async t => {
+  const storage = new Map();
+  const lost = fixture(t, { storage, post: () => { throw new Error("offline"); } });
+  await lost.refresh();
+  await lost.aggregate("");
+  await Promise.all([lost.aggregate("2026-12-09"), lost.aggregate("2026-12-09")]);
+  assert.equal(lost.writes().length, 1);
+  const app = fixture(t, { storage, post: () => ({ executionId: big }) });
+  await app.refresh();
+  await app.aggregate("2026-12-09");
+  assert.deepEqual(app.writes(), lost.writes());
+  const [request] = app.writes();
+  assert.equal(request.path, "/api/batch/statistics");
+  assert.deepEqual(request.body, { date: "2026-12-09" });
+  assert.equal(storage.size, 0);
+  assert.deepEqual(app.events.at(-1), ["select", big]);
+});
+
+test("생성 전용 필터 없이 통계 상세와 완료 실적을 다시 조회한다", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const row = {
+    executionId: big, jobName: "dailyViewStatisticsJob", status: "STARTED", generation: null,
+    statistics: { date: "2026-12-09", starts: null, finishes: null }, steps: [],
+  };
+  const app = fixture(t, { row });
+  await app.refresh(big);
+  assert.ok(app.calls.every(c => !c.path.includes("jobName=")));
+  assert.equal(app.state.runningId, big);
+  assert.equal(app.state.detail.statistics.date, "2026-12-09");
+  await app.submit(mock);
+  await app.aggregate("2026-12-10");
+  assert.equal(app.writes().length, 0);
+  row.status = "COMPLETED";
+  row.statistics = { date: "2026-12-09", starts: 17, finishes: 9 };
+  t.mock.timers.tick(2000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.locked(), false);
+  assert.equal(app.state.detail.statistics.finishes, 9);
+  assert.ok(app.calls.filter(c => c.path.endsWith("/" + big)).length >= 3);
+  assert.equal(publicPath(row), null);
+  assert.equal(retryable({ ...row, status: "FAILED" }), false);
+});
+
 test("관리자 탭과 실행 번호는 새로고침해도 정밀도를 잃지 않는다", () => {
   assert.deepEqual(adminRoute("/admin"), { tab: "batch", id: null });
   assert.deepEqual(adminRoute("/admin/batch/" + big), { tab: "batch", id: big });
@@ -187,6 +230,14 @@ test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 �
   assert.equal(upstream[2].url, "http://127.0.0.1:8080/api/batch/run");
   assert.deepEqual(upstream[2].headers, { Authorization: "Bearer fixture-token",
     "Content-Type": "application/json", "Idempotency-Key": session["Idempotency-Key"] });
+  const stats = "/api/batch/statistics";
+  const day = { date: "2026-12-09" };
+  assert.equal((await post(stats, day)).status, 401);
+  assert.equal((await post(stats, day, { ...session, Origin: "https://other.test" })).status, 403);
+  assert.equal((await post(stats, day, session)).status, 202);
+  assert.equal(upstream.at(-1).url, "http://127.0.0.1:8080" + stats);
+  assert.deepEqual(upstream.at(-1).headers, upstream[2].headers);
+  assert.deepEqual(JSON.parse(upstream.at(-1).body), day);
   assert.equal((await post("/api/admin/auth/logout", {}, session)).status, 204);
   assert.equal((await post("/api/batch/run", mock, session)).status, 401);
 });
