@@ -108,7 +108,12 @@ export function useReaderChat(currentId, ask = askArticle) {
     state.messages = [];
   }
 
-  async function send(value) {
+  function sendInput(cut) {
+    if (!validQuestion(state.input)) return;
+    return send(questionWithCut(state.input, cut), { clearInput: true });
+  }
+
+  async function send(value, { clearInput = false } = {}) {
     const id = currentId();
     if (pending || !publicId(id) || !validQuestion(value)) return;
     const question = value.trim();
@@ -120,7 +125,7 @@ export function useReaderChat(currentId, ask = askArticle) {
     state.messages = [...messages, user];
     state.loading = true;
     state.error = state.failed = "";
-    if (value === state.input) state.input = "";
+    if (clearInput) state.input = "";
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
       const result = await ask(id, question, signal);
@@ -145,5 +150,5 @@ export function useReaderChat(currentId, ask = askArticle) {
     }
   }
 
-  return { state, send, reset, currentId };
+  return { state, send, sendInput, reset, currentId };
 }

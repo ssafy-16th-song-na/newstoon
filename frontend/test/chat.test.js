@@ -285,12 +285,52 @@ test("컷 질문에만 선택한 장면을 붙이고 본문과 함께 300자 제
     sent.push(text);
     return { text: "본문", citations: [source] };
   });
-  await chat.send(questionWithCut(question, cut));
-  await chat.send(questionWithCut(question));
+  chat.state.input = question;
+  await chat.sendInput(cut);
+  assert.equal(chat.state.input, "");
+  await chat.send(question);
   assert.deepEqual(sent, ['[3컷] "환경 정보를 확인해요."\n' + question, question]);
   assert.equal(chat.state.messages[1].citations[0].publisher, "발행처");
   assert.equal(validQuestion(questionWithCut("가".repeat(300), cut)), false);
   const long = questionWithCut(question, { ...cut, primaryDialogue: "🌏".repeat(400) });
   assert.equal(validQuestion(long), true);
   assert.ok(long.endsWith(question));
+});
+
+test("컷 대사를 포함하면 300자를 넘겨도 기사 추천 질문은 원문으로 전송한다", async t => {
+  const cut = { cutOrder: 2, primaryDialogue: "긴 대사".repeat(40) };
+  const suggested = "가".repeat(299) + "?";
+  const sent = [];
+  const chat = session(t, async (_, text) => {
+    sent.push(text);
+    return { text: "답변" };
+  });
+  chat.state.input = "   ";
+  await chat.sendInput(cut);
+  chat.state.input = suggested;
+  await chat.sendInput(cut);
+  assert.deepEqual(sent, []);
+  assert.equal(chat.state.input, suggested);
+  await chat.send(suggested);
+  assert.deepEqual(sent, [suggested]);
+  assert.equal(chat.state.input, suggested);
+  await chat.sendInput();
+  assert.deepEqual(sent, [suggested, suggested]);
+  assert.equal(chat.state.input, "");
+});
+
+test("컷 질문을 다시 보내면 대사는 한 번만 붙고 새 초안은 유지된다", async t => {
+  const sent = [];
+  const chat = session(t, async (_, text) => {
+    sent.push(text);
+    if (sent.length === 1) throw new Error();
+    return { text: "답변" };
+  });
+  chat.state.input = "이 정보는 어디 있나요?";
+  await chat.sendInput({ cutOrder: 4, primaryDialogue: "제품 정보를 확인해요." });
+  chat.state.input = "새 질문";
+  await chat.send(chat.state.failed);
+  const expected = '[4컷] "제품 정보를 확인해요."\n이 정보는 어디 있나요?';
+  assert.deepEqual(sent, [expected, expected]);
+  assert.equal(chat.state.input, "새 질문");
 });
