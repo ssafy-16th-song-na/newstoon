@@ -118,6 +118,7 @@ h2 button:hover, .lines button:hover, .notice-list button:hover { color: var(--b
 .lead { grid-row: span 2; display: flex; flex-direction: column; padding: 0 26px 24px; }
 .lead .photo { order: -1; margin: 0 -26px 17px; min-height: clamp(240px, 23vw, 325px); flex: 1; border-radius: 0; }
 .lead .headline { width: 100%; }
+.lead .photo :deep(img) { object-position: 50% 50%; }
 .lead h2 { font-size: clamp(27px, 2.45vw, 35px); }
 .lead p { font-size: 16px; }
 .start { margin-top: 22px; gap: 20px; font-size: 15px; }

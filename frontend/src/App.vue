@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { createInbox } from "./readerNotifications.js";
 import { createPoll } from "./readerPoll.js";
 import { sessionExpiry } from "./readerSession.js";
-import { useReelNavigation } from "./reelNavigation.js";
+import { adjacentArticle, useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
 import { createVariants } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
@@ -56,7 +56,6 @@ const DEFAULT_SETTINGS = {
   defaultViewMode: "reels",
 };
 
-// Default to crisp Editorial Light Paper Mode
 const isDark = ref(readStorage(STORAGE_KEYS.theme, "light") === "dark");
 
 watch(
@@ -98,6 +97,10 @@ const searchQuery = ref("");
 const mobileSearchOpen = ref(false);
 const order = ref("feed");
 const main = ref(null);
+let homeScroll = 0;
+const mobile = window.matchMedia("(max-width: 1023px)");
+const smallScreen = ref(mobile.matches);
+function syncScreen() { smallScreen.value = mobile.matches; }
 
 // Persisted Reader State
 const settings = ref({ ...DEFAULT_SETTINGS, ...readStorage(STORAGE_KEYS.settings, {}) });
@@ -144,8 +147,10 @@ const { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, i
   useReelNavigation(settings.value.defaultViewMode);
 
 // Right Panel & Mobile Sheet
-const rightTab = ref("chat");
-const mobileSheetOpen = ref(false);
+const rightTab = ref("");
+const questionCut = ref(-1);
+const continueAfterEnd = ref(false);
+watch(ending, () => { if (!ending.value) continueAfterEnd.value = false; });
 
 const readerToons = ref(import.meta.env.NEWSTOON_DEMO === true ? INITIAL_TOONS : []);
 const feedStatus = ref("idle");
@@ -207,7 +212,7 @@ watch([userToken, activeSection], ([token, section]) => {
 });
 
 watch([userToken, readerToons, activeSection], () => {
-  if (userToken.value && ["home", "reels", "chat", "profile"].includes(activeSection.value)) {
+  if (userToken.value && ["home", "reels", "profile"].includes(activeSection.value)) {
     for (const toon of readerToons.value) reactions.sync(toon.id);
   }
 });
@@ -295,10 +300,14 @@ const activeToon = computed(
 );
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
 // Search and category changes can replace the visible article without a stepper click.
-watch(currentArticleId, resetSlides);
+watch(currentArticleId, () => {
+  resetSlides();
+  if (!currentArticleId.value) rightTab.value = "";
+  questionCut.value = -1;
+});
 const poll = createPoll({ login: () => openAuthModal("reader"), expired: expireReader, notify: showToast });
 watch([currentArticleId, userToken, activeSection, feedStatus], ([id, token, section, status]) => {
-  const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
+  const reading = !demo && status === "ready" && section === "reels";
   poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value.category);
 }, { immediate: true });
 const shownPoll = computed(() => demo ? activeToon.value.poll : poll.state.poll);
@@ -307,33 +316,37 @@ watch(activeCutIndex, () => {
   if (activeCutIndex.value !== 3) ending.value = false;
 });
 const chat = useReaderChat(() => currentArticleId.value);
-function loadCurrentComments() {
-  if (!demo && ["reels", "chat"].includes(activeSection.value)) {
-    comments.load(currentArticleId.value);
-  }
-}
-watch([currentArticleId, userToken, activeSection], loadCurrentComments);
-watch(rightTab, tab => {
-  if (tab === "comments") loadCurrentComments();
+watch([currentArticleId, userToken, activeSection, rightTab], ([id, , section, tab]) => {
+  if (!demo && id && section === "reels" && tab === "comments") comments.load(id);
 });
 
 const variants = createVariants({
   login: () => openAuthModal("reader"), expired: expireReader,
 });
-watch([currentArticleId, userToken, activeSection, rightTab, feedStatus], ([id, token, section, tab, status]) => {
-  const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
-  variants.context(reading ? id : null, token);
-  if (reading && tab === "detail") isPlaying.value = false;
-  if (reading && tab === "custom") {
-    isPlaying.value = false;
-    variants.open();
+const readingId = computed(() => !demo && feedStatus.value === "ready" && activeSection.value === "reels"
+  ? currentArticleId.value : null);
+watch([readingId, userToken], ([id, token]) => variants.context(id, token), { immediate: true });
+watch([readingId, rightTab], ([id, tab]) => {
+  if (id && tab === "custom") variants.open();
+});
+// Only restore existing artwork. A new generation always requires a deliberate selection.
+watch(readingId, async (id, _, onCleanup) => {
+  const key = settings.value.preferredStyle;
+  if (!id || !key || key === "EDITORIAL" || key === "CUSTOM") return;
+  let cancelled = false;
+  onCleanup(() => { cancelled = true; });
+  await variants.open();
+  const state = variants.state;
+  if (!cancelled && state.id === id && !state.active && !state.characterIds.length &&
+      !state.pending && state.availability[key] === "ready") {
+    await variants.apply(key);
   }
-}, { immediate: true });
+});
 
 const activeVariant = computed(() => variants.state.active);
 const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value.cuts);
-const isRemixing = computed(() => Boolean(variants.state.pending));
-const readerBlocked = computed(() => authModalOpen.value || mobileSheetOpen.value || mobileSearchOpen.value);
+const isRemixing = computed(() => Boolean(variants.state.pending || variants.state.loading));
+const readerBlocked = computed(() => authModalOpen.value || Boolean(rightTab.value) || mobileSearchOpen.value);
 const trackedReel = computed(() => !demo && feedStatus.value === "ready" && !readerBlocked.value &&
   !isRemixing.value && publicId(currentArticleId.value) ? viewEvents : null);
 const activeStylePreset = computed(() => ({
@@ -342,30 +355,48 @@ const activeStylePreset = computed(() => ({
 }));
 
 // Stepper Handlers
-function goToToonByIndex(nextIdx) {
-  if (filteredToons.value.length === 0) return;
-  const wrapped =
-    (nextIdx + filteredToons.value.length) % filteredToons.value.length;
-  activeToonId.value = filteredToons.value[wrapped].id;
-  activeCutIndex.value = 0;
+function stepArticle(delta) {
+  const index = adjacentArticle(activeToonIndex.value, delta, filteredToons.value.length);
+  if (index !== null) chooseArticle(filteredToons.value[index].id);
 }
 
-function handlePrevToon() {
-  goToToonByIndex(activeToonIndex.value - 1);
+function chooseArticle(id) {
+  rightTab.value = "";
+  if (currentArticleId.value !== id) activeToonId.value = id;
 }
 
-function handleNextToon() {
-  goToToonByIndex(activeToonIndex.value + 1);
+function handlePrevToon() { stepArticle(-1); }
+function handleNextToon() { stepArticle(1); }
+
+function advanceAutomatically() {
+  if (readerBlocked.value || document.hidden || isRemixing.value || viewMode.value !== "reels") return;
+  if (ending.value) {
+    if (continueAfterEnd.value) handleNextToon();
+  } else if (isPlaying.value) {
+    nextCut();
+    continueAfterEnd.value = ending.value && filteredToons.value.length > 1;
+  }
 }
 
-// Desktop keyboard navigation
 function onKeyDown(e) {
-  if (publishedId || !["reels", "chat"].includes(activeSection.value) ||
-      authModalOpen.value || mobileSheetOpen.value || !currentArticleId.value) return;
-  navigate(e, handlePrevToon, handleNextToon);
+  if (publishedId || activeSection.value !== "reels" || authModalOpen.value || !currentArticleId.value) return;
+  if (e.key === "Escape" && rightTab.value) {
+    e.preventDefault();
+    rightTab.value = "";
+    return;
+  }
+  if (readerBlocked.value || isRemixing.value) return;
+  if (!e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey &&
+      e.key === " " && continueAfterEnd.value && !e.target.closest?.("button, a, input, textarea, select")) {
+    e.preventDefault();
+    continueAfterEnd.value = false;
+    return;
+  }
+  navigate(e, handlePrevToon, handleNextToon, true);
 }
 
 onMounted(() => {
+  mobile.addEventListener("change", syncScreen);
   if (!publishedId && activeSection.value !== "admin") refreshFeed();
   inboxTimer = window.setInterval(refreshInbox, 60000);
   document.addEventListener("visibilitychange", refreshInbox);
@@ -375,6 +406,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  mobile.removeEventListener("change", syncScreen);
   window.clearInterval(inboxTimer);
   document.removeEventListener("visibilitychange", refreshInbox);
   inbox.reset(null);
@@ -391,24 +423,6 @@ onUnmounted(() => {
     window.clearTimeout(toastTimer);
   }
 });
-
-// Mobile vertical swipe for Reels
-let touchStartY = null;
-
-function handleTouchStart(e) {
-  if (activeSection.value !== "reels") return;
-  touchStartY = e.touches[0].clientY;
-}
-
-function handleTouchEnd(e) {
-  if (activeSection.value !== "reels" || touchStartY === null) return;
-  const deltaY = touchStartY - e.changedTouches[0].clientY;
-  touchStartY = null;
-  if (Math.abs(deltaY) > 65) {
-    if (deltaY > 0) handleNextToon();
-    else handlePrevToon();
-  }
-}
 
 // Actions
 function handleToggleLike(toonId) {
@@ -432,14 +446,15 @@ function handleVote(choice) {
   showToast(`'${label}'에 의견이 반영되었습니다.`);
 }
 
-function handleShare() {
-  const toon = activeToon.value;
-  const url = feedStatus.value === "ready" ? location.origin + "/toons/" + toon.id : location.href;
-  const shareText = `[뉴스툰] ${toon.title} - ${url}`;
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(shareText).catch(() => {});
+const shareUrl = computed(() => feedStatus.value === "ready"
+  ? location.origin + "/toons/" + currentArticleId.value : location.href);
+async function handleShare() {
+  try {
+    await navigator.clipboard.writeText(shareUrl.value);
+    showToast("기사 주소를 복사했습니다.");
+  } catch {
+    showToast("주소를 선택해 직접 복사해 주세요.");
   }
-  showToast("기사 주소를 복사했습니다.");
 }
 
 function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
@@ -454,7 +469,7 @@ function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
   if (demo) activeSection.value = "profile";
-  if (demo || !["comments", "custom"].includes(rightTab.value)) mobileSheetOpen.value = false;
+  if (demo) rightTab.value = "";
   showToast(
     isNewAccount
       ? `${user.nickname}님, 회원가입을 환영합니다.`
@@ -499,19 +514,14 @@ function handleUserAccountDeleted() {
 }
 
 function handleSelectSection(section) {
-  if (section === "admin") {
-    enterAdmin();
-    mobileSheetOpen.value = false;
-    return;
-  }
-  if (section === "chat") {
-    activeSection.value = "chat";
-    rightTab.value = "chat";
-    return;
+  rightTab.value = "";
+  mobileSearchOpen.value = false;
+  if (section === "admin") return enterAdmin();
+  if (section === "reels" && activeSection.value !== "reels") {
+    activeToonId.value = filteredToons.value[0]?.id ?? activeToonId.value;
+    changeViewMode("reels");
   }
   activeSection.value = section;
-  mobileSearchOpen.value = false;
-  mobileSheetOpen.value = false;
 }
 
 async function handleOpenToonInReels(toonId, openChat = false, cutIndex = null) {
@@ -534,6 +544,7 @@ async function handleOpenToonInReels(toonId, openChat = false, cutIndex = null) 
   }
   if (activeSection.value !== "home") handleResetFilters();
   activeToonId.value = toonId;
+  changeViewMode(settings.value.defaultViewMode);
   resetSlides();
   activeSection.value = "reels";
   // Wait for article and route watchers to initialize the new reel before seeking.
@@ -542,19 +553,18 @@ async function handleOpenToonInReels(toonId, openChat = false, cutIndex = null) 
     selectCut(cutIndex);
     isPlaying.value = false;
   }
-  if (openChat) {
-    rightTab.value = "chat";
-    if (window.innerWidth < 1024) {
-      mobileSheetOpen.value = true;
-    }
-  }
+  if (openChat) handleOpenPanelTab("chat", -1);
 }
 
-function handleOpenPanelTab(tab) {
+function handleOpenPanelTab(tab, index = cover.value || ending.value ? -1 : activeCutIndex.value) {
+  if (tab === "chat") questionCut.value = index;
   rightTab.value = tab;
-  if (window.innerWidth < 1024) {
-    mobileSheetOpen.value = true;
-  }
+}
+
+function openTranscriptCut(index) {
+  isPlaying.value = false;
+  selectCut(index);
+  rightTab.value = "";
 }
 
 function handleUpdateSettings(partial) {
@@ -598,7 +608,7 @@ function handleResetFilters() {
 function handleOpenUserNotices(noticeId = null) {
   selectedNoticeIdForUser.value = noticeId;
   activeSection.value = "notices";
-  mobileSheetOpen.value = false;
+  rightTab.value = "";
 }
 
 const {
@@ -606,9 +616,12 @@ const {
   change: noticeChange, refresh: refreshNotices,
 } = useHomeNotices();
 
-watch(activeSection, section => {
+watch(activeSection, (section, previous) => {
+  if (previous === "home") homeScroll = main.value?.scrollTop ?? 0;
+  if (section === "home") nextTick(() => main.value?.scrollTo(0, homeScroll));
   mobileSearchOpen.value = false;
   if (section === "reels") resetSlides();
+  else rightTab.value = "";
   openVersion++;
   if (section === "notifications") refreshInbox();
   if (section === "bookmarks" || section === "profile") reactions.bookmarks();
@@ -640,15 +653,12 @@ const myComments = computed(() => {
   }
   return list;
 });
-const showRightPanelOnDesktop = computed(
-  () => activeSection.value === "reels" || activeSection.value === "chat"
-);
 </script>
 
 <template>
   <PublishedToon v-if="publishedId" :id="publishedId" :events="demo ? null : viewEvents" />
   <div v-else class="reader-app" @click.capture="$event.target.closest('a[target=_blank], [data-caption]') && (isPlaying = false)">
-    <ReaderHeader
+    <ReaderHeader :class="{ 'hidden lg:block': activeSection === 'reels' && filteredToons.length && ['ready', 'sample'].includes(feedStatus) }"
       v-model:query="searchQuery" v-model:expanded="mobileSearchOpen"
       :active-section="activeSection" :bookmarks-count="bookmarkedToons.length"
       :unread-notifications="unreadNotifications" :notices-count="publishedNoticesCount"
@@ -657,14 +667,12 @@ const showRightPanelOnDesktop = computed(
       @select-section="handleSelectSection" @open-auth-modal="openAuthModal"
       @user-logout="handleUserLogout" @admin-logout="handleAdminLogout"
     />
-    <div class="flex flex-1 min-h-0">
+    <div class="reading-area flex flex-1 min-h-0" :class="{ 'is-reader': activeSection === 'reels' }">
       <!-- MAIN STAGE -->
-      <main ref="main" :key="activeSection"
+      <main ref="main" :key="activeSection" :inert="smallScreen && Boolean(rightTab)"
         class="flex-1 min-w-0 min-h-0 overflow-y-auto scrollbar-thin"
-        @touchstart="handleTouchStart"
-        @touchend="handleTouchEnd"
       >
-        <section v-if="['home', 'reels', 'chat'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
+        <section v-if="['home', 'reels'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
                  class="mx-auto max-w-lg p-10 text-center space-y-4" role="status">
           <p v-if="feedStatus === 'error'">기사를 불러오지 못했습니다. 연결을 확인해 주세요.</p>
           <p v-else-if="feedStatus === 'empty'">아직 발행된 뉴스툰이 없습니다.</p>
@@ -676,7 +684,7 @@ const showRightPanelOnDesktop = computed(
         <!-- 4-CUT REELS VIEW -->
         <div
           v-else-if="activeSection === 'reels'"
-          class="h-full pb-14 lg:pb-0 flex items-center justify-center"
+          class="h-full flex items-center justify-center"
         >
           <div
             v-if="filteredToons.length === 0"
@@ -716,10 +724,18 @@ const showRightPanelOnDesktop = computed(
             :events="trackedReel"
             :blocked="readerBlocked"
             :cover="cover"
-            @previous-cut="previousCut"
+            :active-tab="rightTab"
+            :question-cut="questionCut"
+            :continue-after-end="continueAfterEnd"
+            :bubbles="settings.bubbles !== false"
+            @back="handleSelectSection('home')"
+            @change-settings="handleUpdateSettings"
+            @advance="advanceAutomatically"
+            @cancel-next="continueAfterEnd = false"
+            @previous-cut="cover ? handlePrevToon() : previousCut()"
             :ending="ending"
             @show-ending="showEnding"
-            @next-cut="nextCut"
+            @next-cut="ending ? handleNextToon() : nextCut()"
             :toon="activeToon"
             :cuts="activeCuts"
             :toon-index="activeToonIndex"
@@ -747,66 +763,9 @@ const showRightPanelOnDesktop = computed(
             @toggle-bookmark="handleToggleBookmark(activeToon.id)"
             @vote="handleVote"
             @open-panel-tab="handleOpenPanelTab"
-            @share="handleShare"
+            @ask-cut="(i) => handleOpenPanelTab('chat', i)"
           />
         </div>
-
-        <!-- MOBILE DEDICATED Q&A VIEW -->
-        <template v-else-if="activeSection === 'chat'">
-          <div class="hidden lg:flex h-full items-center justify-center">
-            <ReelsViewer
-              :key="userToken ? 'member' : 'guest'"
-              :events="trackedReel"
-              :blocked="readerBlocked"
-              :cover="cover"
-              @previous-cut="previousCut"
-              :ending="ending"
-              @show-ending="showEnding"
-              @next-cut="nextCut"
-              :toon="activeToon"
-              :cuts="activeCuts"
-              :toon-index="activeToonIndex"
-              :total-toons="filteredToons.length"
-              :active-cut-index="activeCutIndex"
-              :view-mode="viewMode"
-              :is-playing="isPlaying"
-              :is-remixing="isRemixing"
-              :auto-play-seconds="settings.autoPlaySeconds"
-              :is-liked="activeToon.liked"
-              :is-bookmarked="activeToon.bookmarked"
-              :comments-count="activeToon.commentsCount"
-              :user-vote="selectedVote"
-              :poll="shownPoll"
-              :vote-busy="poll.state.busy"
-              :vote-failed="poll.state.failed"
-              :style-preset="activeStylePreset"
-              :custom-style-label="activeVariant?.styleLabel"
-              @select-cut="selectCut"
-              @prev-toon="handlePrevToon"
-              @next-toon="handleNextToon"
-              @change-view-mode="changeViewMode"
-              @toggle-play="togglePlay"
-              @toggle-like="handleToggleLike(activeToon.id)"
-              @toggle-bookmark="handleToggleBookmark(activeToon.id)"
-              @vote="handleVote"
-              @open-panel-tab="handleOpenPanelTab"
-              @share="handleShare"
-            />
-          </div>
-          <div class="lg:hidden h-full pb-14">
-            <RightContextPanel
-              :toon="activeToon"
-              :active-cuts="activeCuts"
-              :active-cut-index="cover || ending ? -1 : activeCutIndex"
-              :active-tab="rightTab"
-              :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-              :comments="comments"
-              :variants="variants" :preferred-style="settings.preferredStyle"
-              @select-cut="selectCut"
-              @change-tab="(tab) => (rightTab = tab)"
-            />
-          </div>
-        </template>
 
         <!-- BROADSHEET HOME VIEW -->
         <HomeFeedView
@@ -904,60 +863,21 @@ const showRightPanelOnDesktop = computed(
         </p>
       </main>
 
-    <!-- DESKTOP RIGHT CONTEXT PANEL -->
-    <aside
-      v-if="showRightPanelOnDesktop && filteredToons.length"
-      class="hidden lg:block w-[388px] xl:w-[412px] shrink-0 h-full"
-    >
       <RightContextPanel
-        :toon="activeToon"
-        :active-cuts="activeCuts"
+        v-if="activeSection === 'reels' && rightTab && filteredToons.length"
+        :toon="activeToon" :toons="filteredToons" :active-cuts="activeCuts"
         :active-cut-index="cover || ending ? -1 : activeCutIndex"
-        :active-tab="rightTab"
-        :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-        :comments="comments"
+        :active-tab="rightTab" :modal="smallScreen" v-model:question-cut="questionCut"
+        :chat="chat" :feed-status="feedStatus" :comments="comments"
         :variants="variants" :preferred-style="settings.preferredStyle"
-        @select-cut="selectCut"
-        @change-tab="(tab) => (rightTab = tab)"
+        :share-url="shareUrl"
+        @share="handleShare" @select-article="chooseArticle" @select-cut="openTranscriptCut"
+        @change-tab="handleOpenPanelTab" @close="rightTab = ''"
       />
-    </aside>
-    </div>
-
-    <!-- MOBILE BOTTOM SHEET -->
-    <div
-      v-if="mobileSheetOpen"
-      class="lg:hidden fixed inset-0 z-50 flex flex-col justify-end"
-    >
-      <button
-        type="button"
-        class="absolute inset-0 bg-black/50"
-        aria-label="배경 닫기"
-        @click="mobileSheetOpen = false"
-      />
-      <div class="relative z-10 h-[82vh] max-h-[680px] w-full">
-        <RightContextPanel
-          :toon="activeToon"
-          :active-cuts="activeCuts"
-          :active-cut-index="cover || ending ? -1 : activeCutIndex"
-          :active-tab="rightTab"
-          :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-          :comments="comments"
-          :variants="variants" :preferred-style="settings.preferredStyle"
-          is-mobile-sheet
-          @select-cut="
-            (idx) => {
-              selectCut(idx);
-              mobileSheetOpen = false;
-            }
-          "
-          @change-tab="(tab) => (rightTab = tab)"
-          @close-mobile-sheet="mobileSheetOpen = false"
-        />
-      </div>
     </div>
 
     <!-- MOBILE BOTTOM TAB BAR -->
-    <MobileBottomNav
+    <MobileBottomNav v-if="activeSection !== 'reels' || !filteredToons.length"
       :active-section="activeSection"
       :bookmarks-count="bookmarkedToons.length"
       @select-section="handleSelectSection"

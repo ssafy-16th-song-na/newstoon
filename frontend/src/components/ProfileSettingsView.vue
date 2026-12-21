@@ -779,6 +779,7 @@ async function handleDeleteAccount() {
           <label class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
             기본 선호 화풍
           </label>
+          <p class="text-sm text-[var(--secondary)]">준비된 화풍이 있는 기사에 자동으로 적용돼요. 다른 기사는 원본으로 열려요.</p>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
               v-for="preset in CHARACTER_STYLES"
@@ -864,8 +865,18 @@ async function handleDeleteAccount() {
               </template>
               <template v-else>
                 <Sun :stroke-width="1.75" class="w-3.5 h-3.5" />
-                <span>종이 라이트 모드</span>
+                <span>라이트 모드</span>
               </template>
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
+          <span class="text-sm font-semibold">대사 위치</span>
+          <div class="flex gap-2">
+            <button v-for="inside in [true, false]" :key="String(inside)" type="button"
+              class="rounded-xl px-4 py-2 text-sm font-semibold bg-[var(--soft)] aria-pressed:bg-[var(--tint)] aria-pressed:text-[var(--blue)]"
+              :aria-pressed="(settings.bubbles !== false) === inside" @click="emit('updateSettings', { bubbles: inside })">
+              {{ inside ? '그림 안 말풍선' : '그림 아래' }}
             </button>
           </div>
         </div>
