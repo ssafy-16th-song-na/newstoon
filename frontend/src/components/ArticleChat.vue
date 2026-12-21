@@ -7,16 +7,9 @@ const props = defineProps({
   cut: Object,
   chat: { type: Object, required: true },
 });
-const { state, send, reset } = props.chat;
+const { state, send, sendInput, reset } = props.chat;
 const log = ref(null);
-const question = computed(() => questionWithCut(state.input, props.cut));
-const length = computed(() => [...question.value].length);
-function submit(value) {
-  const full = questionWithCut(value, props.cut);
-  if (state.loading || !validQuestion(value) || !validQuestion(full)) return;
-  if (value === state.input) state.input = "";
-  send(full);
-}
+const length = computed(() => [...questionWithCut(state.input, props.cut)].length);
 const { state: suggestions, retry } = useChatSuggestions(props.chat.currentId);
 
 watch(() => [state.messages, state.loading], () => {
@@ -86,9 +79,10 @@ watch(() => [state.messages, state.loading], () => {
 
       <div class="px-3.5 pb-3 text-xs leading-relaxed">
         <div v-if="suggestions.status === 'ready'" role="group" aria-label="추천 질문" class="grid gap-1.5">
-          <button v-for="q in suggestions.questions" :key="q" type="button" :disabled="state.loading || !validQuestion(questionWithCut(q, cut))"
+          <p v-if="cut" class="font-bold">기사 전체 추천 질문</p>
+          <button v-for="q in suggestions.questions" :key="q" type="button" :disabled="state.loading"
             class="flex gap-2 items-start border border-current/20 rounded-md px-2.5 py-1.5 text-left break-keep [overflow-wrap:anywhere] hover:border-current disabled:opacity-50"
-            @click="submit(q)">
+            @click="send(q)">
             <span class="flex-1">{{ q }}</span>
             <ArrowUpRight class="mt-0.5 size-3.5 shrink-0 opacity-60" aria-hidden="true" />
           </button>
@@ -101,10 +95,10 @@ watch(() => [state.messages, state.loading], () => {
         <p v-else role="status">이 기사에는 아직 근거가 확인된 추천 질문이 없어요.</p>
       </div>
       <form class="border-t border-current/10 p-2.5 rounded-b-2xl bg-[var(--paper)]"
-        @submit.prevent="submit(state.input)">
+        @submit.prevent="sendInput(cut)">
         <div class="flex items-center gap-2">
           <input v-model="state.input" type="text" aria-label="기사 질문" :aria-invalid="length > 300"
-            placeholder="기사 속 조건이나 용어를 물어보세요"
+            :placeholder="cut ? cut.cutOrder + '컷에 대해 물어보세요' : '기사 속 조건이나 용어를 물어보세요'"
             class="min-w-0 flex-1 bg-[var(--soft)] rounded-xl px-3 py-2" />
           <button type="submit" :disabled="!validQuestion(state.input) || length > 300 || state.loading"
             class="grid place-items-center size-10 rounded-xl bg-[#2272eb] text-white disabled:opacity-30"
