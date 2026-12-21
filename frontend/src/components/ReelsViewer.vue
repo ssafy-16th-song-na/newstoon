@@ -98,7 +98,8 @@ function speed() {
 
 const wheelStep = createWheelStep();
 function onWheel(event) {
-  if (props.blocked || props.isRemixing || event.ctrlKey || event.metaKey) return;
+  const panel = stage.value;
+  if (!panel || props.blocked || props.isRemixing || event.ctrlKey || event.metaKey) return;
   const scroll = event.target.closest("[data-caption], .finish");
   if (scroll && scroll.scrollHeight > scroll.clientHeight) {
     if (props.continueAfterEnd) emit("cancelNext");
@@ -107,7 +108,7 @@ function onWheel(event) {
   }
   const direction = wheelStep(event);
   if (!direction) return;
-  if (stage.value.contains(event.target) && !grid.value && !event.shiftKey) {
+  if (panel.contains(event.target) && !grid.value && !event.shiftKey) {
     emit(direction > 0 ? "nextCut" : "previousCut");
   } else if (props.totalToons > 1) {
     emit(direction > 0 ? "nextToon" : "prevToon");
@@ -150,7 +151,7 @@ function swipe(event) {
       <div class="reader-card">
         <div ref="stage" class="stage" @touchstart.passive="startSwipe" @touchend="swipe" @touchcancel="cancelSwipe">
           <button v-if="cover" class="cover" aria-label="표지에서 첫 컷 보기" @click="emit('nextCut')">
-            <img :src="cuts[0].imageUrl" :alt="toon.title" />
+            <img :src="toon.thumbnailUrl || cuts[0]?.imageUrl" :alt="toon.title" />
             <span class="cover-text">
               <span>{{ toon.categoryLabel }} · [1] {{ toon.sourceName }}</span>
               <strong>{{ toon.title }}</strong>

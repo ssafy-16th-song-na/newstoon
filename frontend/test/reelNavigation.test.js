@@ -142,6 +142,10 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
     }));
     const cover = await show({ cover: true });
     assert.ok(cover.includes("[1] " + sample.source.publisher));
+    const dedicated = await show({ cover: true, toon: { ...toon, thumbnailUrl: "/images/cover.jpg" } });
+    assert.ok(dedicated.includes('src="/images/cover.jpg"'));
+    const fallback = await show({ cover: true, toon: { ...toon, thumbnailUrl: null } });
+    assert.ok(fallback.includes('src="' + toon.cuts[0].imageUrl + '"'));
     const scene = await show({});
     assert.ok(scene.includes(dialogue.trim()) && scene.includes("두 번째 화자입니다."));
     assert.match(scene, /data-caption/);
