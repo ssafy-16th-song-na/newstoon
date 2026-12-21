@@ -1,10 +1,9 @@
 <script setup>
 import {
   Bookmark,
-  BookOpen,
+  House,
   Clapperboard,
   Megaphone,
-  MessageSquare,
 } from "lucide-vue-next";
 
 defineProps({
@@ -15,20 +14,19 @@ defineProps({
 const emit = defineEmits(["selectSection"]);
 
 const MOBILE_TABS = [
+  { id: "home", label: "홈", icon: House },
   { id: "reels", label: "4컷 릴스", icon: Clapperboard },
-  { id: "home", label: "지면", icon: BookOpen },
-  { id: "chat", label: "AI 기사질문", icon: MessageSquare },
-  { id: "notices", label: "공지", icon: Megaphone },
   { id: "bookmarks", label: "저장함", icon: Bookmark },
+  { id: "notices", label: "공지", icon: Megaphone },
 ];
 </script>
 
 <template>
   <nav
-    class="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#FFFFFF] dark:bg-[#1A1917] border-t border-[#E2DFD6] dark:border-[#2A2926]"
+    class="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[var(--paper)] border-t border-[var(--line)]"
     aria-label="모바일 하단 내비게이션"
   >
-    <div class="grid grid-cols-5 h-full max-w-lg mx-auto">
+    <div class="grid grid-cols-4 h-full max-w-lg mx-auto">
       <button
         v-for="tab in MOBILE_TABS"
         :key="tab.id"
@@ -36,14 +34,14 @@ const MOBILE_TABS = [
         :class="[
           'relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors',
           activeSection === tab.id
-            ? 'text-[#D9381E] font-bold'
-            : 'text-[#6E6C64] dark:text-[#8E8C84] font-medium',
+            ? 'text-[var(--blue)] font-bold'
+            : 'text-[var(--secondary)] dark:text-[#8E8C84] font-medium',
         ]"
         @click="emit('selectSection', tab.id)"
       >
         <span
           v-if="activeSection === tab.id"
-          class="absolute top-0 left-4 right-4 h-[2px] bg-[#D9381E]"
+          class="absolute top-0 left-4 right-4 h-[2px] bg-[var(--blue)]"
           aria-hidden="true"
         />
         <div class="relative">
@@ -55,7 +53,7 @@ const MOBILE_TABS = [
             {{ bookmarksCount }}
           </span>
         </div>
-        <span class="text-[10.5px] whitespace-nowrap">{{ tab.label }}</span>
+        <span class="text-xs whitespace-nowrap">{{ tab.label }}</span>
       </button>
     </div>
   </nav>

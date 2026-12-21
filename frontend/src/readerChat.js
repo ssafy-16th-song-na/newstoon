@@ -37,6 +37,14 @@ export async function askArticle(id, question, signal, request = fetch) {
   return { text: answer, citations, label: citations.length ? "AI 답변" : "AI 배경 설명" };
 }
 
+// The chat API accepts one question. Keep the full question and count the cut text in its limit.
+export function questionWithCut(value, cut) {
+  if (!cut) return value;
+  const quote = [...cut.primaryDialogue.trim()];
+  const excerpt = quote.length > 85 ? quote.slice(0, 84).join("") + "…" : quote.join("");
+  return `[${cut.cutOrder}컷] "${excerpt}"\n${value}`;
+}
+
 export function validQuestion(value) {
   return Boolean(value.trim()) && [...value].length <= 300;
 }
@@ -100,7 +108,12 @@ export function useReaderChat(currentId, ask = askArticle) {
     state.messages = [];
   }
 
-  async function send(value) {
+  function sendInput(cut) {
+    if (!validQuestion(state.input)) return;
+    return send(questionWithCut(state.input, cut), { clearInput: true });
+  }
+
+  async function send(value, { clearInput = false } = {}) {
     const id = currentId();
     if (pending || !publicId(id) || !validQuestion(value)) return;
     const question = value.trim();
@@ -112,7 +125,7 @@ export function useReaderChat(currentId, ask = askArticle) {
     state.messages = [...messages, user];
     state.loading = true;
     state.error = state.failed = "";
-    if (value === state.input) state.input = "";
+    if (clearInput) state.input = "";
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
       const result = await ask(id, question, signal);
@@ -137,5 +150,5 @@ export function useReaderChat(currentId, ask = askArticle) {
     }
   }
 
-  return { state, send, reset, currentId };
+  return { state, send, sendInput, reset, currentId };
 }

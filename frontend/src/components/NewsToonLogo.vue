@@ -1,34 +1,12 @@
-<script setup>
-defineProps({
-  compact: {
-    type: Boolean,
-    default: false,
-  },
-});
-</script>
-
 <template>
-  <div class="flex items-center gap-2.5 shrink-0">
-    <!-- Minimal ink newspaper masthead stamp -->
-    <div
-      class="w-7 h-7 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] flex items-center justify-center font-editorial font-extrabold text-[15px] leading-none shrink-0"
-    >
-      뉴
-    </div>
-    <div class="flex items-baseline gap-1.5 whitespace-nowrap">
-      <span
-        :class="[
-          'font-editorial font-extrabold tracking-tight text-[#171717] dark:text-[#EDEDEA]',
-          compact ? 'text-[17px]' : 'text-[19px]',
-        ]"
-      >
-        뉴스툰
-      </span>
-      <span
-        class="font-mono-num text-[11px] font-semibold tracking-wider text-[#7A7870] dark:text-[#8E8C84]"
-      >
-        NEWSTOON
-      </span>
-    </div>
-  </div>
+  <span class="brand"><span aria-hidden="true">NT</span>뉴스툰</span>
 </template>
+
+<style scoped>
+.brand { display: flex; align-items: center; gap: 8px; font-size: 23px; font-weight: 850; letter-spacing: -.06em; white-space: nowrap; }
+.brand span { display: grid; place-items: center; background: #2477f3; color: white; width: 36px; height: 36px; border-radius: 12px 12px 12px 4px; font-size: 17px; letter-spacing: -.05em; }
+@media (max-width: 640px) {
+  .brand { font-size: 19px; gap: 6px; }
+  .brand span { width: 30px; height: 30px; font-size: 15px; border-radius: 10px 10px 10px 4px; }
+}
+</style>
