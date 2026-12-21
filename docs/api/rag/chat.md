@@ -1,6 +1,6 @@
 # 기사별 질문 API
 
-`POST /api/toons/{toonId}/chat`은 현재 공개된 뉴스툰에 연결된 근거에서 답을 발췌한다. 회원과 비회원 모두 사용할 수 있다. 질문은 저장하지 않고 조회수도 올리지 않는다. GMS 시연 배치가 활성화돼도 모델 호출이나 사용량 기록은 없다.
+`POST /api/toons/{toonId}/chat`은 현재 공개된 뉴스툰에 연결된 근거에서 답을 제공한다. 회원과 비회원 모두 사용할 수 있다. 질문은 저장하지 않고 조회수도 올리지 않는다. 기본값(`NEWSTOON_CHAT_ENABLED=false`)은 외부 모델 호출 없이 로컬 발췌(`answerType: "LOCAL"`)로 동작하며, `NEWSTOON_CHAT_ENABLED=true`와 `NEWSTOON_CHAT_*` 설정이 있을 때만 GMS LLM 답변(`answerType: "GMS"`)을 사용한다.
 
 ## 추천 질문 조회
 
@@ -70,6 +70,24 @@
 
 [검색](README.md#기사별-근거-검색) 결과가 비거나 [로컬 답변기](../../../backend/src/main/java/io/newstoon/rag/LocalAnswer.java)가 근거 부족으로 판단하면 출처를 표시하지 않는다. 질문의 글자 조합 중 30% 이상이 근거에 있어야 한다. 인원, 비용, 날짜, 시기나 특정 연도를 물으면 관련 수치와 표현이 있는지도 확인한다. 이 규칙은 질문의 의미를 완전히 판별할 수 없다. 동의어를 놓치거나 질문과 무관한 수치를 구별하지 못할 수 있다.
 
+### GMS LLM 답변 활성화 (선택)
+
+자연어 질문 의도 파악이나 기사에 직접 없는 배경 개념 설명이 필요할 때는 백엔드 환경(또는 `application-local.yml`)에 아래 값을 설정하고 서버를 재시작한다.
+
+```yaml
+NEWSTOON_CHAT_ENABLED: true
+NEWSTOON_CHAT_PROVIDER: OPENAI_COMPATIBLE
+NEWSTOON_CHAT_BASE_URL: https://gms.ssafy.io/gmsapi/api.openai.com/v1
+NEWSTOON_CHAT_MODEL: gpt-4o-mini
+NEWSTOON_CHAT_OUTPUT_PARAMETER: MAX_TOKENS
+NEWSTOON_CHAT_API_KEY: "<SSAFY GMS 키>"
+```
+
+- 서버는 현재 공개 기사의 본문·요약과 연결된 근거 문단(유사도 높은 문단 우선, 최대 6개)을 질문과 함께 GMS `/chat/completions`에 전달한다.
+- 응답의 `answerType`은 `"GMS"`다. 답변에서 실제 인용한 `[번호]`만 `1`부터 순차 재부여해 `citations`와 일치시킨다.
+- 기사 근거 밖의 일반 배경 개념을 설명한 경우에는 `status: "ANSWERED"`, `citations: []`로 반환하며 화면에 **AI 배경 설명**으로 표시한다.
+- 공급자 오류나 빈 응답은 내부 정보를 숨기고 `502 AI_UNAVAILABLE`로 반환한다.
+
 ## 오류 응답
 
 오류 본문은 `{"code":"INVALID_PARAMETER","message":"question에 공백이 아닌 1~300자의 질문을 입력하세요.","field":"question"}` 형식이다. 필드와 무관한 오류에는 `field`가 `null`이다.
@@ -85,7 +103,7 @@
 ## 화면 연동
 
 - [질문 패널](../../../frontend/src/components/ArticleChat.vue)은 릴스와 공개본 상세에서 같은 [질문 처리 코드](../../../frontend/src/readerChat.js)를 사용한다. Express가 질문 하나만 Spring Boot에 전달한다. 기사 본문, 이전 대화, 인증 정보, 스타일이나 모델 설정은 보내지 않는다.
-- `answerType: LOCAL`은 화면에서 ‘로컬 발췌’로 표시한다. 미리 저장한 예시 답변은 사용하지 않는다. `answer`를 일반 텍스트로 렌더링하고 출처 링크는 `citations`에서만 만든다.
+- `answerType: LOCAL`은 화면에서 ‘로컬 발췌’, `answerType: GMS`는 출처가 있으면 ‘AI 답변’, 배경 설명으로 출처가 없으면 ‘AI 배경 설명’으로 표시한다. 미리 저장한 예시 답변은 사용하지 않는다. `answer`를 일반 텍스트로 렌더링하고 출처 링크는 `citations`에서만 만든다.
 - 요청을 시작할 때의 ID와 현재 뉴스툰 ID를 대조하고, 작품이 바뀌면 이전 요청의 성공·오류를 현재 대화에 추가하지 않는다. `INSUFFICIENT_EVIDENCE`는 정상 결과로 처리한다.
 
 - 완료한 문답은 현재 페이지 메모리에서 기사별로 보관한다. 기사를 바꾸면 입력 중인 문장과 실패 상태를 지우고 진행 중인 요청을 취소한다. 초기화는 해당 기사의 대화만 지운다. 새로고침하면 모든 대화가 사라진다.

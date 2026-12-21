@@ -1,5 +1,6 @@
 package io.newstoon.rag;
 
+import io.newstoon.ai.GmsChatClient;
 import io.newstoon.rag.PassageIndex.Hit;
 import org.springframework.stereotype.Service;
 
@@ -22,13 +23,21 @@ public final class ChatService {
 
     private final ArticleRetrieval retrieval;
     private final Answerer answerer;
+    private final GmsChatClient gmsClient;
+    private final GmsChatAnswerer gmsAnswerer;
 
-    ChatService(ArticleRetrieval retrieval, Answerer answerer) {
+    ChatService(ArticleRetrieval retrieval, Answerer answerer, GmsChatClient gmsClient, GmsChatAnswerer gmsAnswerer) {
         this.retrieval = retrieval;
         this.answerer = answerer;
+        this.gmsClient = gmsClient;
+        this.gmsAnswerer = gmsAnswerer;
     }
 
     Optional<Reply> ask(long toonId, String question) {
+        if (gmsClient.isEnabled()) {
+            return retrieval.searchForGms(toonId, question)
+                    .map(context -> gmsAnswerer.answer(toonId, question, context));
+        }
         return retrieval.search(toonId, question).map(hits -> {
             var answer = hits.isEmpty() ? Optional.<String>empty() : answerer.answer(question, hits);
             if (answer.isEmpty()) {

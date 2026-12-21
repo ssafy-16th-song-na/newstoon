@@ -23,14 +23,18 @@ export async function askArticle(id, question, signal, request = fetch) {
   if (!response.ok) throw Object.assign(new Error(), { status: response.status });
   const data = await response.json();
   const { answer, citations, status } = data;
-  if (data.toonId !== id || data.answerType !== "LOCAL" || typeof answer !== "string" ||
+  if (data.toonId !== id || !["LOCAL", "GMS"].includes(data.answerType) || typeof answer !== "string" ||
       !answer.trim() || !Array.isArray(citations)) throw new Error();
 
   if (status === "INSUFFICIENT_EVIDENCE" && !citations.length) {
     return { text: answer, citations, label: "근거 부족" };
   }
-  if (status !== "ANSWERED" || !citations.length || !citations.every(validSource)) throw new Error();
-  return { text: answer, citations, label: "로컬 발췌" };
+  if (status !== "ANSWERED" || !citations.every(validSource)) throw new Error();
+  if (data.answerType === "LOCAL") {
+    if (!citations.length) throw new Error();
+    return { text: answer, citations, label: "로컬 발췌" };
+  }
+  return { text: answer, citations, label: citations.length ? "AI 답변" : "AI 배경 설명" };
 }
 
 export function validQuestion(value) {
@@ -110,7 +114,7 @@ export function useReaderChat(currentId, ask = askArticle) {
     state.error = state.failed = "";
     if (value === state.input) state.input = "";
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
       const result = await ask(id, question, signal);
       if (pending !== controller || currentId() !== id) return;
       state.messages = [...messages, user, { role: "assistant", ...result }];

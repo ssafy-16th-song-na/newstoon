@@ -86,9 +86,14 @@ test("성공과 근거 부족을 구분하고 잘못된 출처, 다른 기사, �
   assert.deepEqual(result.citations, sources);
   assert.deepEqual(await read({ status: "INSUFFICIENT_EVIDENCE", answer: "자료 부족", citations: [] }),
     { text: "자료 부족", label: "근거 부족", citations: [] });
+  assert.deepEqual(await read({ answerType: "GMS", answer: "요약 답변 [1]", citations: [source] }),
+    { text: "요약 답변 [1]", label: "AI 답변", citations: [source] });
+  assert.deepEqual(await read({ answerType: "GMS", answer: "기사에 직접 언급된 내용은 아니지만 배경을 설명하면...", citations: [] }),
+    { text: "기사에 직접 언급된 내용은 아니지만 배경을 설명하면...", label: "AI 배경 설명", citations: [] });
   for (const data of [
     { toonId: "2" }, { status: "UNKNOWN" }, { answerType: "EXAMPLE" }, { citations: [] },
     { status: "INSUFFICIENT_EVIDENCE" }, { citations: [{ ...source, number: 2 }] },
+    { answerType: "GMS", citations: [{ ...source, url: "javascript:alert(1)" }] },
     { citations: [{ ...source, url: "javascript:alert(1)" }] },
     { citations: [{ ...source, url: "https://person@example.org" }] },
   ]) await assert.rejects(read(data));
