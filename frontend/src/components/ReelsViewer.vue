@@ -2,22 +2,11 @@
 import { computed, ref, watch } from "vue";
 import { voteTotals } from "../readerPoll.js";
 import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Bookmark,
-  ChevronDown,
-  ChevronUp,
-  Grid2x2,
-  Heart,
-  MessageSquare,
-  Pause,
-  Play,
-  Share2,
-  ShieldCheck,
-  SlidersHorizontal,
-  SquarePlay,
+  ArrowLeft, Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Grid2x2, Heart,
+  List, MessageCircle, MessagesSquare, Newspaper, Palette, Pause, Play, RotateCcw, Share2, Sparkles, SquarePlay,
 } from "lucide-vue-next";
+import { createWheelStep, playbackDelay } from "../reelNavigation.js";
+import ArticleSource from "./ArticleSource.vue";
 import ComicPanelStage from "./ComicPanelStage.vue";
 import { useViewExposure } from "../viewExposure.js";
 
@@ -27,6 +16,10 @@ const props = defineProps({
   cover: Boolean,
   ending: Boolean,
   blocked: Boolean,
+  continueAfterEnd: Boolean,
+  questionCut: { type: Number, default: -1 },
+  activeTab: { type: String, default: "" },
+  bubbles: { type: Boolean, default: true },
   cuts: { type: Array, required: true },
   toonIndex: { type: Number, required: true },
   totalToons: { type: Number, required: true },
@@ -59,434 +52,275 @@ const emit = defineEmits([
   "toggleBookmark",
   "vote",
   "openPanelTab",
-  "share",
+  "back", "askCut", "advance", "cancelNext", "changeSettings",
 ]);
-
-function formatCompactCount(n) {
-  if (n >= 1000) {
-    return `${(n / 1000).toFixed(1)}K`;
-  }
-  return String(n);
-}
 
 const stage = ref(null);
 const foreground = useViewExposure(stage, () => ({
   events: props.events, id: props.toon.id, ending: props.ending,
   cuts: props.cover ? [] : props.viewMode === "grid" ? props.cuts : [props.cuts[props.activeCutIndex]],
 }));
-const progress = ref(0);
 
-watch(
-  () => [
-    foreground.value,
-    props.blocked,
-    props.ending,
-    props.cover,
-    props.isPlaying,
-    props.viewMode,
-    props.isRemixing,
-    props.activeCutIndex,
-    props.autoPlaySeconds,
-    props.cuts.length,
-    props.toon.id,
-  ],
-  (_newVal, _oldVal, onCleanup) => {
-    progress.value = 0;
-    if (!foreground.value || props.ending || props.blocked || !props.isPlaying || props.viewMode !== "reels" || props.isRemixing) return;
-
-    const tickMs = 60;
-    const totalMs = props.autoPlaySeconds * 1000;
-    const step = (tickMs / totalMs) * 100;
-
-    const timer = window.setInterval(() => {
-      if (progress.value + step >= 100) {
-        progress.value = 0;
-        emit("nextCut");
-      } else {
-        progress.value += step;
-      }
-    }, tickMs);
-
-    onCleanup(() => {
-      window.clearInterval(timer);
-    });
-  },
-  { immediate: true }
-);
-
-const currentCut = computed(() => props.cuts[props.activeCutIndex] ?? props.cuts[0]);
+const grid = computed(() => props.viewMode === "grid");
+const highlightedCut = computed(() => grid.value && props.activeTab === "chat" && props.questionCut >= 0
+  ? props.questionCut : props.activeCutIndex);
+const currentCut = computed(() => props.cuts[props.activeCutIndex]);
 const totals = computed(() => voteTotals(props.poll, props.userVote));
+const delay = computed(() => playbackDelay(props, foreground.value));
+const sceneKey = computed(() => [props.toon.id, props.cover, props.ending, props.activeCutIndex].join("-"));
 
-function cutFill(idx) {
-  if (props.cover) return 0;
-  if (props.ending || idx < props.activeCutIndex) return 100;
-  if (idx === props.activeCutIndex) {
-    return props.viewMode === "reels" && props.isPlaying ? progress.value : 100;
+watch([sceneKey, delay], ([, ms], _, onCleanup) => {
+  if (!ms) return;
+  const timer = setTimeout(() => emit("advance"), ms);
+  onCleanup(() => clearTimeout(timer));
+}, { immediate: true });
+
+const actions = computed(() => [
+  { id: "detail", label: "기사 핵심 요약", icon: Newspaper },
+  { id: "chat", label: "AI에게 질문하기", icon: Sparkles },
+  { id: "like", label: "좋아요", icon: Heart, pressed: props.isLiked, count: props.toon.likesCount },
+  { id: "comments", label: "댓글", icon: MessageCircle, count: props.commentsCount },
+  { id: "save", label: "저장", icon: Bookmark, pressed: props.isBookmarked },
+  { id: "share", label: "공유", icon: Share2 },
+  { id: "list", label: "기사 목록", icon: List },
+]);
+
+function activate(id) {
+  if (id === "like") return emit("toggleLike");
+  if (id === "save") return emit("toggleBookmark");
+  emit("openPanelTab", props.activeTab === id ? "" : id);
+}
+
+function speed() {
+  const speeds = [2.5, 3.5, 5];
+  emit("changeSettings", { autoPlaySeconds: speeds[(speeds.indexOf(props.autoPlaySeconds) + 1) % speeds.length] });
+}
+
+const wheelStep = createWheelStep();
+function onWheel(event) {
+  const panel = stage.value;
+  if (!panel || props.blocked || props.isRemixing || event.ctrlKey || event.metaKey) return;
+  const scroll = event.target.closest("[data-caption], .finish");
+  if (scroll && scroll.scrollHeight > scroll.clientHeight) {
+    if (props.continueAfterEnd) emit("cancelNext");
+    if (props.isPlaying) emit("togglePlay");
+    return;
   }
-  return 0;
+  const direction = wheelStep(event);
+  if (!direction) return;
+  if (panel.contains(event.target) && !grid.value && !event.shiftKey) {
+    emit(direction > 0 ? "nextCut" : "previousCut");
+  } else if (props.totalToons > 1) {
+    emit(direction > 0 ? "nextToon" : "prevToon");
+  }
+}
+
+let start;
+function startSwipe(event) {
+  start = !event.target.closest("[data-caption], .finish") && event.touches.length === 1 ? event.touches[0] : null;
+}
+function cancelSwipe() { start = null; }
+function swipe(event) {
+  if (!start || event.touches.length || props.blocked || props.isRemixing) return;
+  const x = start.clientX - event.changedTouches[0].clientX;
+  const y = start.clientY - event.changedTouches[0].clientY;
+  start = null;
+  if (Math.max(Math.abs(x), Math.abs(y)) < 60) return;
+  if (Math.abs(y) > Math.abs(x)) {
+    if (props.totalToons > 1) emit(y > 0 ? "nextToon" : "prevToon");
+  } else if (!grid.value) emit(x > 0 ? "nextCut" : "previousCut");
 }
 </script>
 
 <template>
-  <div class="reader-space flex size-full items-center justify-center p-3">
-    <article class="reader-frame grid h-full overflow-hidden rounded-lg border border-[#DDD9CE] bg-white dark:border-[#2E2D29] dark:bg-[#1C1B19]">
-      <div ref="stage" class="relative min-h-0 min-w-0 bg-[#F6F5F0] dark:bg-[#191816]">
-        <button v-if="cover" type="button" @click="emit('nextCut')" aria-label="표지에서 첫 컷 보기"
-          class="block size-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2">
-          <img v-if="toon.thumbnailUrl" :src="toon.thumbnailUrl" :alt="toon.title" class="size-full object-contain" />
-          <span v-else class="font-bold">{{ toon.title }}</span>
+  <div class="reader-space" @wheel="onWheel">
+    <article :class="['reader-frame', { gridview: grid }]">
+      <header>
+        <button class="round-action" aria-label="홈으로 돌아가기" @click="emit('back')"><ArrowLeft /></button>
+        <h1 class="truncate" :title="toon.title">{{ toon.title }}</h1>
+        <button class="round-action" :title="grid ? '한 컷씩 보기' : '4컷 모아보기'"
+          :aria-label="grid ? '한 컷씩 보기' : '4컷 모아보기'" @click="emit('changeViewMode', grid ? 'reels' : 'grid')">
+          <SquarePlay v-if="grid" /><Grid2x2 v-else />
         </button>
-        <section v-else-if="ending" aria-label="마무리와 출처"
-          class="flex h-full flex-col gap-4 overflow-y-auto bg-[#FAF9F6] px-6 py-5 dark:bg-[#22211E]">
-          <div class="my-auto space-y-4">
-            <h2 class="text-sm font-bold text-[#B8321B] dark:text-[#FF9B89]">마무리와 출처</h2>
-            <p class="text-base font-semibold leading-relaxed text-balance">{{ toon.subtitle }}</p>
-            <div data-view-end class="[overflow-wrap:anywhere] space-y-1 border-t border-stone-300 pt-3 text-xs leading-5 dark:border-stone-600">
-              <h3 class="font-bold">참고문헌</h3>
-              <p>[1] {{ toon.sourceAuthor ? toon.sourceAuthor + ' · ' : '' }}{{ toon.sourceName }} ({{ toon.publishedAt }})</p>
-              <a class="block font-semibold underline underline-offset-2" :href="toon.sourceUrl"
-                target="_blank" rel="noopener noreferrer">{{ toon.fullArticleContext || toon.title }}</a>
-              <p>
-                <a v-if="toon.licenseUrl" :href="toon.licenseUrl" target="_blank" rel="noopener noreferrer"
-                  class="underline">{{ toon.licenseType }}</a>
-                <span v-else>{{ toon.licenseType }}</span>
-                {{ toon.adaptation }}
-              </p>
-            </div>
-          </div>
-          <div class="flex flex-wrap justify-between text-sm font-semibold">
-            <button type="button" class="py-2" @click="emit('selectCut', 3)">← 4컷으로</button>
-            <button type="button" class="py-2" @click="emit('togglePlay')">처음부터 다시 보기 ↻</button>
-          </div>
-        </section>
-        <ComicPanelStage
-          v-else
-          :key="toon.id"
-          :cuts="cuts"
-          :active-cut-index="activeCutIndex"
-          :view-mode="viewMode"
-          :style-preset="stylePreset"
-          @select-cut="(idx) => emit('selectCut', idx)"
-          @previous-cut="emit('previousCut')"
-          @next-cut="emit('nextCut')"
-        />
-      </div>
-      <div class="flex min-h-0 min-w-0 flex-col">
-        <header class="shrink-0 px-4 pt-3">
-          <div class="flex items-center justify-between gap-2 text-xs font-bold">
-            <span class="text-[#C6351C] dark:text-orange-300">{{ toon.categoryLabel }}</span>
-            <div
-              class="flex items-center bg-[#F2F0E9] dark:bg-[#262522] p-0.5 rounded-md border border-[#E2DFD6] dark:border-[#32312C] shrink-0"
-            >
-              <button
-                type="button"
-                :class="[
-                  'flex items-center gap-1 px-2.5 py-1 rounded text-[11.5px] font-semibold transition-colors whitespace-nowrap',
-                  viewMode === 'reels'
-                    ? 'bg-[#FFFFFF] dark:bg-[#171614] text-[#171717] dark:text-[#EDEDEA] shadow-xs'
-                    : 'text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
-                ]"
-                :aria-pressed="viewMode === 'reels'"
-                @click="emit('changeViewMode', 'reels')"
-              >
-                <SquarePlay :stroke-width="1.75" class="w-3.5 h-3.5" />
-                <span>한 컷씩</span>
-              </button>
-              <button
-                type="button"
-                :class="[
-                  'flex items-center gap-1 px-2.5 py-1 rounded text-[11.5px] font-semibold transition-colors whitespace-nowrap',
-                  viewMode === 'grid'
-                    ? 'bg-[#FFFFFF] dark:bg-[#171614] text-[#171717] dark:text-[#EDEDEA] shadow-xs'
-                    : 'text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
-                ]"
-                :aria-pressed="viewMode === 'grid'"
-                @click="emit('changeViewMode', 'grid')"
-              >
-                <Grid2x2 :stroke-width="1.75" class="w-3.5 h-3.5" />
-                <span>4컷 판</span>
-              </button>
-            </div>
-          </div>
-          <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="4컷 진행 상태">
-            <button
-              v-for="(c, idx) in cuts"
-              :key="c.cutOrder"
-              type="button"
-              :aria-label="`${c.cutOrder}컷으로 이동`"
-              :aria-current="!cover && !ending && idx === activeCutIndex ? 'step' : undefined"
-              class="group h-6 py-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D9381E]"
-              @click="emit('selectCut', idx)"
-            >
-              <span class="block h-full overflow-hidden rounded bg-[#E6E3DA] dark:bg-[#2F2E2A]">
-                <span class="block h-full bg-[#171717] group-aria-[current=step]:bg-[#D9381E] transition-[width] duration-75 ease-linear motion-reduce:transition-none dark:bg-[#EDEDEA] dark:group-aria-[current=step]:bg-orange-300"
-                  :style="{ width: `${cutFill(idx)}%` }" />
-              </span>
-            </button>
-          </div>
-        </header>
+        <button class="round-action" :title="'화풍 변경 · ' + (customStyleLabel || stylePreset.displayName)"
+          aria-label="화풍 변경" :aria-expanded="activeTab === 'custom'" @click="activate('custom')"><Palette /></button>
+        <button class="round-action" aria-label="그림 안에 말풍선 표시" :title="bubbles ? '대사 따로 보기' : '그림 안에 말풍선 표시'"
+          :aria-pressed="bubbles" @click="emit('changeSettings', { bubbles: !bubbles })"><MessagesSquare /></button>
+      </header>
 
-        <div :key="[toon.id, viewMode, cover, ending, activeCutIndex].join(':')"
-          class="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2 break-keep [overflow-wrap:anywhere]">
-          <div>
-            <h1 class="reader-title text-balance font-bold leading-snug tracking-tight">{{ toon.title }}</h1>
-            <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
-              <a :href="toon.sourceUrl" target="_blank" rel="noopener noreferrer"
-                class="inline-flex items-center gap-0.5 font-semibold hover:underline">
-                <span>[1] {{ toon.sourceName }} 원문</span>
-                <ArrowUpRight class="size-3.5 shrink-0" />
-              </a>
-              <span class="inline-flex items-center gap-1 text-[#1F6E43] dark:text-[#5AB37D]">
-                <ShieldCheck class="size-3.5 shrink-0" />{{ toon.licenseType }}
-              </span>
-            </div>
-          </div>
-
-          <div v-if="cover" class="my-auto space-y-4">
-            <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-300">{{ toon.subtitle }}</p>
-            <button type="button" class="flex items-center gap-2 rounded-md bg-stone-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-stone-100 dark:text-stone-900"
-              @click="emit('nextCut')">첫 컷 보기 <ChevronRight class="size-4" /></button>
-          </div>
-          <div v-else-if="viewMode === 'grid'" class="my-auto">
-            <p class="mb-1 text-xs text-stone-600 dark:text-stone-300">← → 이동 · Enter로 한 컷 보기</p>
-            <button v-for="(cut, i) in cuts" :key="cut.cutOrder" type="button"
-              :class="['flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left text-[13px] leading-5 hover:underline',
-                i === activeCutIndex && 'bg-[#F6F5F0] dark:bg-stone-800']"
-              @click="emit('selectCut', i)">
-              <strong class="shrink-0 font-mono-num text-[#C6351C] dark:text-orange-300">0{{ cut.cutOrder }}</strong>
-              <span>{{ cut.primaryDialogue }}</span>
-            </button>
-          </div>
-          <div v-else-if="!ending" :key="currentCut.cutOrder" class="my-auto space-y-3" tabindex="0" data-caption aria-label="컷 대사">
-            <p class="text-[13px] leading-relaxed text-stone-600 dark:text-stone-300">{{ currentCut.sceneBanner }}</p>
-            <p class="reader-dialogue w-fit rounded-2xl rounded-bl-sm border-2 border-stone-900 bg-white px-3 py-2 text-stone-950">
-              <strong v-if="currentCut.speakerName" class="block text-xs">{{ currentCut.speakerName }}</strong>
-              {{ currentCut.primaryDialogue }}
-            </p>
-            <p v-if="currentCut.secondaryDialogue" class="reader-dialogue ml-auto w-fit rounded-2xl rounded-br-sm border-2 border-stone-900 bg-amber-50 px-3 py-2 text-stone-950">
-              <strong v-if="currentCut.secondarySpeaker" class="block text-xs">{{ currentCut.secondarySpeaker }}</strong>
-              {{ currentCut.secondaryDialogue }}
-            </p>
-          </div>
-
-          <div class="mt-auto space-y-2">
-            <button v-if="!ending && (viewMode === 'grid' || activeCutIndex === 3)" type="button"
-              class="text-xs font-semibold hover:underline" @click="emit('showEnding')">마무리와 출처 →</button>
-            <button v-if="voteFailed" type="button" class="text-xs underline" @click="emit('vote')">
-              투표 다시 불러오기 {{ userVote ? '(마지막 선택 ' + userVote + ')' : '' }}
-            </button>
-            <div v-else-if="poll"
-              class="rounded-md bg-[#F6F5F0] dark:bg-[#23221F] border border-[#E5E2D9] dark:border-[#302F2B] p-2.5 space-y-2"
-            >
-              <div class="flex items-center justify-between gap-2 text-[12px]">
-                <span class="font-bold text-[#171717] dark:text-[#EDEDEA]">
-                  {{ poll.question }}
-                </span>
-                <span class="font-mono-num text-[11px] text-[#7A7870] dark:text-[#8E8C84] shrink-0">
-                  {{ totals.total.toLocaleString() }}명 참여
-                </span>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  :class="[
-                    'flex flex-col items-center justify-center px-1 py-1 rounded-md text-[12px] font-semibold border transition-colors',
-                    userVote === 'A'
-                      ? 'border-[#D9381E] bg-[#D9381E] text-white'
-                      : 'border-[#DDD9CE] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1A1917] text-[#171717] dark:text-[#EDEDEA] hover:border-[#171717] dark:hover:border-[#8E8C84]',
-                  ]"
-                  :aria-pressed="userVote === 'A'" :disabled="voteBusy"
-                  @click="emit('vote', 'A')"
-                >
-                  <span>{{ poll.optionALabel }}</span>
-                  <span class="font-mono-num text-[11px]">{{ totals.pctA }}%</span>
-                </button>
-                <button
-                  type="button"
-                  :class="[
-                    'flex flex-col items-center justify-center px-1 py-1 rounded-md text-[12px] font-semibold border transition-colors',
-                    userVote === 'B'
-                      ? 'border-[#171717] bg-[#171717] text-[#F6F5F0] dark:border-[#EDEDEA] dark:bg-[#EDEDEA] dark:text-[#141413]'
-                      : 'border-[#DDD9CE] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1A1917] text-[#171717] dark:text-[#EDEDEA] hover:border-[#171717] dark:hover:border-[#8E8C84]',
-                  ]"
-                  :aria-pressed="userVote === 'B'" :disabled="voteBusy"
-                  @click="emit('vote', 'B')"
-                >
-                  <span>{{ poll.optionBLabel }}</span>
-                  <span class="font-mono-num text-[11px]">{{ totals.pctB }}%</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div
-          class="px-2 py-1 border-y border-[#E8E5DC] dark:border-[#2A2926] bg-[#FAF9F6] dark:bg-[#181715] flex flex-wrap items-center justify-between gap-1 shrink-0"
-        >
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              :class="[
-                'h-9 px-1.5 rounded-md flex items-center gap-1.5 text-[12px] font-semibold transition-colors',
-                isLiked
-                  ? 'bg-[#D9381E]/10 text-[#D9381E]'
-                  : 'text-[#464540] dark:text-[#B5B3AB] hover:bg-[#EFECE4] dark:hover:bg-[#252420]',
-              ]"
-              aria-label="좋아요"
-              :aria-pressed="isLiked"
-              :disabled="toon.busy"
-              @click="emit('toggleLike')"
-            >
-              <Heart :stroke-width="1.75" :class="['w-4 h-4', isLiked ? 'fill-current' : '']" />
-              <span class="font-mono-num">{{ toon.unavailable ? '다시 확인' : toon.likesCount == null ? '좋아요' : formatCompactCount(toon.likesCount) }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="h-9 px-1.5 rounded-md flex items-center gap-1.5 text-[12px] font-semibold text-[#464540] dark:text-[#B5B3AB] hover:bg-[#EFECE4] dark:hover:bg-[#252420] transition-colors"
-              aria-label="댓글 보기"
-              @click="emit('openPanelTab', 'comments')"
-            >
-              <MessageSquare :stroke-width="1.75" class="w-4 h-4" />
-              <span class="font-mono-num">{{ commentsCount }}</span>
-            </button>
-
-            <button
-              type="button"
-              :class="[
-                'h-9 px-1.5 rounded-md flex items-center gap-1.5 text-[12px] font-semibold transition-colors',
-                isBookmarked
-                  ? 'bg-[#171717] text-[#F6F5F0] dark:bg-[#EDEDEA] dark:text-[#141413]'
-                  : 'text-[#464540] dark:text-[#B5B3AB] hover:bg-[#EFECE4] dark:hover:bg-[#252420]',
-              ]"
-              :title="toon.unavailable ? '다시 확인' : isBookmarked ? '저장됨' : '저장'" aria-label="저장함에 보관"
-              :aria-pressed="isBookmarked"
-              :disabled="toon.busy"
-              @click="emit('toggleBookmark')"
-            >
-              <Bookmark
-                :stroke-width="1.75"
-                :class="['w-4 h-4', isBookmarked ? 'fill-current' : '']"
-              />
-            </button>
-          </div>
-
-          <div class="flex items-center gap-1">
-            <!-- Style Switch Trigger -->
-            <button
-              type="button"
-              aria-label="화풍 변경 패널 열기" :title="customStyleLabel || stylePreset.displayName"
-              :class="[
-                'h-9 px-1.5 rounded-md flex items-center gap-1.5 text-[12px] font-semibold border transition-colors whitespace-nowrap',
-                customStyleLabel
-                  ? 'border-[#D9381E] text-[#D9381E] bg-[#D9381E]/5'
-                  : 'border-[#E2DFD6] dark:border-[#32312C] text-[#464540] dark:text-[#B5B3AB] hover:border-[#171717] dark:hover:border-[#8E8C84]',
-              ]"
-              @click="emit('openPanelTab', 'custom')"
-            >
-              <SlidersHorizontal :stroke-width="1.75" class="size-4" />
-              <span class="style-name max-w-14 truncate">{{ isRemixing ? "전환 중…" : customStyleLabel || stylePreset.shortLabel }}</span>
-            </button>
-
-            <!-- 좁은 화면에서는 별도 질문 패널을 연다. -->
-            <button
-              type="button"
-              class="lg:hidden h-9 px-1.5 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-[12px] font-bold whitespace-nowrap"
-              @click="emit('openPanelTab', 'chat')"
-            >
-              질문
-            </button>
-
-            <button
-              type="button"
-              class="w-9 h-9 rounded-md flex items-center justify-center text-[#575650] dark:text-[#A4A29A] hover:bg-[#EFECE4] dark:hover:bg-[#252420] transition-colors"
-              aria-label="기사 링크 복사"
-              title="링크 복사"
-              @click="emit('share')"
-            >
-              <Share2 :stroke-width="1.75" class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-        <div class="flex shrink-0 items-center justify-between gap-1 px-2 py-1 text-xs">
-          <div class="flex items-center gap-1">
-            <button v-if="viewMode === 'reels' && !cover" type="button" aria-label="이전 장면" class="p-1.5"
-              @click="emit('previousCut')"><ChevronLeft class="size-4" /></button>
-            <span class="font-semibold">
-              {{ cover ? "표지" : ending ? "마무리" : viewMode === "grid" ? "모아보기" : `${activeCutIndex + 1} / ${cuts.length}컷` }}
+      <div class="reader-card">
+        <div ref="stage" class="stage" @touchstart.passive="startSwipe" @touchend="swipe" @touchcancel="cancelSwipe">
+          <button v-if="cover" class="cover" aria-label="표지에서 첫 컷 보기" @click="emit('nextCut')">
+            <img :src="toon.thumbnailUrl || cuts[0]?.imageUrl" :alt="toon.title" />
+            <span class="cover-text">
+              <span>{{ toon.categoryLabel }} · [1] {{ toon.sourceName }}</span>
+              <strong>{{ toon.title }}</strong>
+              <span class="first">첫 컷 보기 <ChevronRight :size="16" /></span>
             </span>
-            <button v-if="viewMode === 'reels' && !ending" type="button" aria-label="다음 장면" class="p-1.5"
-              @click="emit('nextCut')"><ChevronRight class="size-4" /></button>
-            <button v-if="viewMode === 'reels'"
-              type="button"
-              class="w-9 h-9 rounded-md flex items-center justify-center text-[#575650] dark:text-[#A4A29A] hover:bg-[#EFECE4] dark:hover:bg-[#252420] transition-colors"
-              :aria-label="isPlaying ? '자동 전환 멈춤' : '자동 전환 재생'"
-              :title="isPlaying ? '자동 전환 멈춤' : '자동 전환 재생'"
-              @click="emit('togglePlay')"
-            >
-              <Pause v-if="isPlaying" :stroke-width="1.75" class="w-4 h-4" />
-              <Play v-else :stroke-width="1.75" class="w-4 h-4" />
-            </button>
-          </div>
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              class="rounded p-1.5 hover:bg-stone-100 dark:hover:bg-stone-700"
-              aria-label="이전 뉴스툰"
-              title="이전 뉴스 (↑)"
-              @click="emit('prevToon')"
-            >
-              <ChevronUp :stroke-width="1.75" class="w-5 h-5" />
-            </button>
-            <span class="font-mono-num text-[11.5px] font-semibold text-[#6E6C64] dark:text-[#8E8C84]">
-              {{ toonIndex + 1 }}/{{ totalToons }}
-            </span>
-            <button
-              type="button"
-              class="rounded p-1.5 hover:bg-stone-100 dark:hover:bg-stone-700"
-              aria-label="다음 뉴스툰"
-              title="다음 뉴스 (↓)"
-              @click="emit('nextToon')"
-            >
-              <ChevronDown :stroke-width="1.75" class="w-5 h-5" />
-            </button>
-          </div>
+          </button>
+          <section v-else-if="ending" aria-label="마무리와 출처" class="finish scrollbar-thin"
+            @pointerdown="emit('cancelNext')" @focusin="emit('cancelNext')" @scroll="emit('cancelNext')">
+            <h2>한눈에 보는 핵심</h2>
+            <p>{{ toon.subtitle }}</p>
+            <div data-view-end><ArticleSource :toon="toon" /></div>
+            <button v-if="voteFailed" class="retry" @click="emit('vote')">투표 다시 불러오기</button>
+            <section v-else-if="poll" class="poll">
+              <h3>{{ poll.question }}</h3>
+              <p>{{ totals.total.toLocaleString() }}명 참여</p>
+              <button v-for="choice of ['A', 'B']" :key="choice" :aria-pressed="userVote === choice" :disabled="voteBusy"
+                @click="emit('vote', choice)">
+                {{ choice === 'A' ? poll.optionALabel : poll.optionBLabel }}
+                <strong>{{ choice === 'A' ? totals.pctA : totals.pctB }}%</strong>
+              </button>
+            </section>
+          </section>
+          <template v-else>
+            <ComicPanelStage :key="toon.id" :cuts="cuts" :active-cut-index="highlightedCut"
+              :view-mode="viewMode"
+              :style-preset="stylePreset" questions @ask="emit('askCut', $event)" @select-cut="emit('selectCut', $event)"
+              @previous-cut="emit('previousCut')" @next-cut="emit('nextCut')" />
+            <section v-if="!grid" :key="sceneKey" class="dialogue scrollbar-thin" :class="{ bubble: bubbles }"
+              data-caption tabindex="0" aria-label="컷 대사">
+              <strong v-if="currentCut.speakerName">{{ currentCut.speakerName }}</strong>
+              <p>{{ currentCut.primaryDialogue }}</p>
+              <p v-if="currentCut.secondaryDialogue"><strong>{{ currentCut.secondarySpeaker }}</strong> {{ currentCut.secondaryDialogue }}</p>
+            </section>
+          </template>
+          <span v-if="isRemixing" class="loading" role="status">화풍을 바꾸고 있어요</span>
         </div>
+
+        <div v-if="!grid" class="progress" role="group" aria-label="4컷 진행 상태">
+          <button v-for="(cut, i) in cuts" :key="cut.cutOrder" :aria-label="cut.cutOrder + '컷으로 이동'"
+            :aria-current="!cover && !ending && i === activeCutIndex ? 'step' : undefined" @click="emit('selectCut', i)">
+            <span :class="{ filled: ending || (!cover && i <= activeCutIndex) }">
+              <i v-if="delay && !cover && !ending && i === activeCutIndex" :key="sceneKey" :style="{ animationDuration: delay + 'ms' }" />
+            </span>
+          </button>
+        </div>
+        <footer v-if="grid">
+          <span>4컷 모아보기</span>
+          <button class="action-blue" @click="emit('showEnding')">마무리와 출처 <ChevronRight :size="17" /></button>
+        </footer>
+        <footer v-else>
+          <span>{{ cover ? '표지' : ending ? '마무리' : (activeCutIndex + 1) + ' / 4컷' }}</span>
+          <div class="playback">
+            <button class="round-action" aria-label="이전 장면" :disabled="cover && totalToons < 2" @click="emit('previousCut')"><ChevronLeft /></button>
+            <button v-if="ending" class="round-action resume" :aria-label="continueAfterEnd ? '다음 기사 자동 전환 취소' : '처음부터 다시 보기'"
+              @click="continueAfterEnd ? emit('cancelNext') : emit('togglePlay')">
+              <Pause v-if="continueAfterEnd" /><RotateCcw v-else />
+            </button>
+            <button v-else class="round-action resume" :aria-label="isPlaying ? '자동 전환 멈춤' : '자동 전환 재생'" @click="emit('togglePlay')">
+              <Pause v-if="isPlaying" fill="currentColor" /><Play v-else fill="currentColor" />
+            </button>
+            <button class="round-action" :aria-label="ending ? '다음 기사 보기' : '다음 장면'" :disabled="ending && totalToons < 2"
+              @click="emit('nextCut')"><ChevronRight /></button>
+          </div>
+          <button v-if="continueAfterEnd" class="speed" @click="emit('cancelNext')">자동 넘김 취소</button>
+          <button v-else class="speed" title="컷 자동 넘김 속도 변경" @click="speed">{{ autoPlaySeconds }}초</button>
+        </footer>
       </div>
+
+      <aside class="rail" aria-label="릴스 도구">
+        <div class="article-nav">
+          <button class="round-action" aria-label="이전 뉴스툰" title="이전 뉴스툰 (↑)" :disabled="totalToons < 2" @click="emit('prevToon')"><ChevronUp /></button>
+          <span>{{ toonIndex + 1 }} / {{ totalToons }}</span>
+          <button class="round-action" aria-label="다음 뉴스툰" title="다음 뉴스툰 (↓)" :disabled="totalToons < 2" @click="emit('nextToon')"><ChevronDown /></button>
+        </div>
+        <div class="reader-actions">
+          <button v-for="item in actions" :key="item.id" :class="['round-action', item.id]"
+            :disabled="item.pressed != null && toon.busy" :aria-pressed="item.pressed"
+            :aria-expanded="item.pressed == null ? activeTab === item.id : undefined"
+            :aria-label="item.label" :title="item.label + (Number.isInteger(item.count) ? ' · ' + item.count : '')"
+            @click="activate(item.id)">
+            <component :is="item.icon" :fill="item.pressed ? 'currentColor' : 'none'" />
+          </button>
+        </div>
+      </aside>
     </article>
   </div>
 </template>
 
 <style scoped>
-.reader-space {
-  container-type: size;
-}
-
-/* 양쪽 패널을 제외한 실제 가용 높이에서 9:16 원화 너비를 구한다. */
+.reader-space { width: 100%; height: 100%; display: grid; place-items: center; container-type: size; background: var(--soft); }
 .reader-frame {
-  width: min(100%, 56.25cqh + clamp(18rem, 36cqw, 24rem));
-  grid-template-columns: min(56.25cqh, 100% - 17rem) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  --width: clamp(330px, (100cqh - 146px) * .59, 462px);
+  display: grid; grid-template-columns: minmax(0,var(--width)) 46px; grid-template-rows: 44px minmax(0,1fr);
+  grid-template-areas: "title ." "card rail"; gap: 8px 18px; height: min(100% - 24px, 898px); max-width: 100%;
 }
-
-.reader-title {
-  font-size: clamp(18px, 2.5cqw, 24px);
+.reader-frame.gridview { --width: min(100cqw - 64px, 80cqh, 680px); }
+header, footer, .playback, .first, .poll button { display: flex; align-items: center; }
+header { grid-area: title; }
+h1 { flex: 1; font-size: 17px; font-weight: 720; margin: 0 5px; }
+.reader-card {
+  grid-area: card; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 24px;
+  background: var(--paper); box-shadow: 0 6px 32px #21364d0e, 0 1px 4px #21364d0a;
 }
-
-.reader-dialogue {
-  font-size: clamp(15px, 1.6cqw, 19px);
-  line-height: 1.6;
+.stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; touch-action: pinch-zoom; }
+.stage > :first-child { min-height: 0; flex: 1; }
+.cover { position: relative; background: #243850; overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover-text {
+  position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 9px; padding: 24% 7% 7%; text-align: left;
+  background: linear-gradient(transparent, #0e1c31c9 40%, #0e1c31ee); color: white; font-size: 14px; font-weight: 600;
 }
-
-@container (width < 54rem) {
-  .style-name {
-    display: none;
-  }
+.cover-text strong { font-size: clamp(22px, 3.5cqh, 32px); line-height: 1.3; font-weight: 780; word-break: keep-all; overflow-wrap: anywhere; }
+.first { margin-top: 5px; gap: 2px; }
+.dialogue {
+  flex: none; padding: 15px 21px; font-size: clamp(16px, 2.35cqh, 21px); font-weight: 660; line-height: 1.45;
+  word-break: keep-all; overflow-wrap: anywhere; max-height: 38%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
 }
-
-@container (width < 32rem) {
-  .reader-frame {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(30cqh, 100% - 19rem, 50cqh) minmax(0, 1fr);
-  }
+.dialogue strong { color: var(--blue); font-size: 14px; display: block; margin-bottom: 3px; }
+.dialogue.bubble {
+  position: absolute; bottom: 5%; left: 6%; right: 6%; background: var(--paper); border-radius: 21px;
+  box-shadow: 0 6px 24px #0b1d3933; cursor: text;
+}
+.stage:has(.bubble)::before { content: ""; position: absolute; z-index: 1; bottom: calc(5% - 9px); left: 18%; width: 25px; height: 14px; background: var(--paper); clip-path: polygon(0 0,100% 0,0 100%); }
+.loading { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); padding: 9px 16px; white-space: nowrap; border-radius: 25px; background: var(--paper); color: var(--blue); }
+.progress { display: flex; padding-inline: 15px; gap: 5px; }
+.progress button { flex: 1; padding-block: 8px; }
+.progress span { display: block; background: var(--line); border-radius: 4px; height: 4px; overflow: hidden; }
+.progress .filled { background: var(--blue); }
+.progress span:has(i) { background: var(--line); }
+.progress i { display: block; height: 100%; background: var(--blue); animation: fill linear forwards; }
+@keyframes fill { from { width: 0; } to { width: 100%; } }
+footer { justify-content: space-between; gap: 4px; min-height: 54px; padding: 0 17px 10px; font-size: 14px; color: var(--secondary); font-weight: 650; }
+footer > span { min-width: 60px; }
+.gridview footer { padding-top: 10px; }
+.resume, .resume:hover { color: white; background: #2776eb; }
+.speed { min-width: 60px; max-width: 78px; font-size: 13px; padding: 7px; background: var(--soft); border-radius: 12px; }
+.finish { touch-action: pan-y; overflow-y: auto; overscroll-behavior: contain; padding: clamp(14px, 3cqh, 26px); }
+.finish h2 { color: var(--blue); font-weight: 750; font-size: 17px; }
+.finish > p { line-height: 1.58; font-weight: 630; font-size: clamp(16px, 2.3cqh, 21px); margin-block: 10px 20px; word-break: keep-all; overflow-wrap: anywhere; }
+.poll, .retry { margin-top: 20px; font-size: 15px; }
+.poll h3 { font-weight: 700; }
+.poll p { color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
+.poll button { justify-content: space-between; text-align: left; padding: 10px 14px; width: 100%; border-radius: 12px; background: var(--soft); margin-top: 6px; }
+.poll button[aria-pressed=true] { color: var(--blue); background: var(--tint); outline: 1px solid; }
+.rail { grid-area: rail; display: flex; flex-direction: column; justify-content: space-between; padding-block: 5px; }
+.article-nav, .reader-actions { display: flex; flex-direction: column; align-items: center; gap: clamp(5px, 1.35cqh, 13px); }
+.article-nav span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.rail .round-action { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); width: clamp(35px, 6.9cqh, 46px); height: clamp(35px, 6.9cqh, 46px); }
+.rail .chat, .rail .round-action:hover { color: var(--blue); }
+.rail .round-action[aria-expanded=true], .rail .save[aria-pressed=true] { background: #2476ec; color: #fff; }
+.rail .like[aria-pressed=true] { color: #f04462; }
+@media (max-width: 1023px) {
+  .reader-frame { height: 100%; width: min(100%, 480px); grid-template-areas: "title" "card" "rail"; grid-template-columns: minmax(0,1fr); grid-template-rows: 50px minmax(0,1fr) auto; gap: 0; padding-inline: 7px; }
+  h1 { font-size: 16px; }
+  .reader-card { border-radius: 18px; }
+  .rail { padding: 7px 0 max(7px,env(safe-area-inset-bottom)); }
+  .reader-actions { flex-direction: row; justify-content: space-evenly; gap: 2px; }
+  .rail .round-action { width: clamp(37px, 10.7vw, 44px); height: clamp(37px, 10.7vw, 44px); }
+  .article-nav { display: none; }
+  footer { min-height: 47px; padding: 0 14px 6px; }
+}
+@container (height < 510px) {
+  .reader-frame { height: 100%; }
+  .article-nav { display: none; }
+  .rail { overflow: auto; }
+  .cover-text { padding: 10px; gap: 2px; }
+  .dialogue { padding: 8px 12px; max-height: 55%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress i { animation: none; }
 }
 </style>

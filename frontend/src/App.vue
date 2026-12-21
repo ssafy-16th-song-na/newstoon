@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { createInbox } from "./readerNotifications.js";
 import { createPoll } from "./readerPoll.js";
 import { sessionExpiry } from "./readerSession.js";
-import { useReelNavigation } from "./reelNavigation.js";
+import { adjacentArticle, useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
 import { createVariants } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
@@ -13,7 +13,6 @@ import { createReactions } from "./reactions.js";
 import { createProfileAge } from "./profileAge.js";
 import { createComments } from "./comments.js";
 import { publicId, useReaderChat } from "./readerChat.js";
-import { Bell, LogIn, Megaphone, Search, Shield, User, X } from "lucide-vue-next";
 import {
   CATEGORY_TABS as baseCategories,
   CHARACTER_STYLES,
@@ -22,8 +21,7 @@ import {
   INITIAL_TOONS,
 } from "./data/mockToons.js";
 import { useHomeNotices } from "./notices.js";
-import NewsToonLogo from "./components/NewsToonLogo.vue";
-import SidebarNav from "./components/SidebarNav.vue";
+import ReaderHeader from "./components/ReaderHeader.vue";
 import MobileBottomNav from "./components/MobileBottomNav.vue";
 import ReelsViewer from "./components/ReelsViewer.vue";
 import RightContextPanel from "./components/RightContextPanel.vue";
@@ -58,7 +56,6 @@ const DEFAULT_SETTINGS = {
   defaultViewMode: "reels",
 };
 
-// Default to crisp Editorial Light Paper Mode
 const isDark = ref(readStorage(STORAGE_KEYS.theme, "light") === "dark");
 
 watch(
@@ -92,23 +89,21 @@ function restoreFeed() {
 watch([activeSection, selectedCategory], ([section, category]) => {
   if (publishedId || !["home", "reels"].includes(section) || location.pathname.startsWith("/admin")) return;
   const path = "/" + section + (category === "ALL" ? "" : "/" + category);
-  if (location.pathname !== path && !(path === "/reels" && location.pathname === "/")) {
+  if (location.pathname !== path && !(path === "/home" && location.pathname === "/")) {
     history.pushState(null, "", path);
   }
 });
 const searchQuery = ref("");
 const mobileSearchOpen = ref(false);
-const mobileSearchInputRef = ref(null);
-
-watch(mobileSearchOpen, async (open) => {
-  if (open) {
-    await nextTick();
-    mobileSearchInputRef.value?.focus();
-  }
-});
+const order = ref("feed");
+const main = ref(null);
+let homeScroll = 0;
+const mobile = window.matchMedia("(max-width: 1023px)");
+const smallScreen = ref(mobile.matches);
+function syncScreen() { smallScreen.value = mobile.matches; }
 
 // Persisted Reader State
-const settings = ref(readStorage(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
+const settings = ref({ ...DEFAULT_SETTINGS, ...readStorage(STORAGE_KEYS.settings, {}) });
 const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const sampleNotifications = ref([...INITIAL_NOTIFICATIONS]);
 const selectedNoticeIdForUser = ref(null);
@@ -152,8 +147,10 @@ const { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, i
   useReelNavigation(settings.value.defaultViewMode);
 
 // Right Panel & Mobile Sheet
-const rightTab = ref("chat");
-const mobileSheetOpen = ref(false);
+const rightTab = ref("");
+const questionCut = ref(-1);
+const continueAfterEnd = ref(false);
+watch(ending, () => { if (!ending.value) continueAfterEnd.value = false; });
 
 const readerToons = ref(import.meta.env.NEWSTOON_DEMO === true ? INITIAL_TOONS : []);
 const feedStatus = ref("idle");
@@ -215,7 +212,7 @@ watch([userToken, activeSection], ([token, section]) => {
 });
 
 watch([userToken, readerToons, activeSection], () => {
-  if (userToken.value && ["home", "reels", "chat", "profile"].includes(activeSection.value)) {
+  if (userToken.value && ["home", "reels", "profile"].includes(activeSection.value)) {
     for (const toon of readerToons.value) reactions.sync(toon.id);
   }
 });
@@ -269,7 +266,7 @@ function showToast(msg) {
 // Filtered Toons
 const filteredToons = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  return readerToons.value.filter((t) => {
+  const matches = readerToons.value.filter((t) => {
     if (!matchesCategory(t, selectedCategory.value)) {
       return false;
     }
@@ -285,7 +282,12 @@ const filteredToons = computed(() => {
           c.primaryDialogue.toLowerCase().includes(q)
       )
     );
-  }).map(withReactions);
+  });
+  if (order.value !== "feed") {
+    const direction = order.value === "latest" ? -1 : 1;
+    matches.sort((a, b) => direction * (a.publishedAt ?? "").localeCompare(b.publishedAt ?? ""));
+  }
+  return matches.map(withReactions);
 });
 
 const activeToonIndex = computed(() => {
@@ -298,10 +300,14 @@ const activeToon = computed(
 );
 const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
 // Search and category changes can replace the visible article without a stepper click.
-watch(currentArticleId, resetSlides);
+watch(currentArticleId, () => {
+  resetSlides();
+  if (!currentArticleId.value) rightTab.value = "";
+  questionCut.value = -1;
+});
 const poll = createPoll({ login: () => openAuthModal("reader"), expired: expireReader, notify: showToast });
 watch([currentArticleId, userToken, activeSection, feedStatus], ([id, token, section, status]) => {
-  const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
+  const reading = !demo && status === "ready" && section === "reels";
   poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value.category);
 }, { immediate: true });
 const shownPoll = computed(() => demo ? activeToon.value.poll : poll.state.poll);
@@ -310,33 +316,37 @@ watch(activeCutIndex, () => {
   if (activeCutIndex.value !== 3) ending.value = false;
 });
 const chat = useReaderChat(() => currentArticleId.value);
-function loadCurrentComments() {
-  if (!demo && ["reels", "chat"].includes(activeSection.value)) {
-    comments.load(currentArticleId.value);
-  }
-}
-watch([currentArticleId, userToken, activeSection], loadCurrentComments);
-watch(rightTab, tab => {
-  if (tab === "comments") loadCurrentComments();
+watch([currentArticleId, userToken, activeSection, rightTab], ([id, , section, tab]) => {
+  if (!demo && id && section === "reels" && tab === "comments") comments.load(id);
 });
 
 const variants = createVariants({
   login: () => openAuthModal("reader"), expired: expireReader,
 });
-watch([currentArticleId, userToken, activeSection, rightTab, feedStatus], ([id, token, section, tab, status]) => {
-  const reading = !demo && status === "ready" && ["reels", "chat"].includes(section);
-  variants.context(reading ? id : null, token);
-  if (reading && tab === "detail") isPlaying.value = false;
-  if (reading && tab === "custom") {
-    isPlaying.value = false;
-    variants.open();
+const readingId = computed(() => !demo && feedStatus.value === "ready" && activeSection.value === "reels"
+  ? currentArticleId.value : null);
+watch([readingId, userToken], ([id, token]) => variants.context(id, token), { immediate: true });
+watch([readingId, rightTab], ([id, tab]) => {
+  if (id && tab === "custom") variants.open();
+});
+// Only restore existing artwork. A new generation always requires a deliberate selection.
+watch(readingId, async (id, _, onCleanup) => {
+  const key = settings.value.preferredStyle;
+  if (!id || !key || key === "EDITORIAL" || key === "CUSTOM") return;
+  let cancelled = false;
+  onCleanup(() => { cancelled = true; });
+  await variants.open();
+  const state = variants.state;
+  if (!cancelled && state.id === id && !state.active && !state.characterIds.length &&
+      !state.pending && state.availability[key] === "ready") {
+    await variants.apply(key);
   }
-}, { immediate: true });
+});
 
 const activeVariant = computed(() => variants.state.active);
 const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value.cuts);
-const isRemixing = computed(() => Boolean(variants.state.pending));
-const readerBlocked = computed(() => authModalOpen.value || mobileSheetOpen.value || mobileSearchOpen.value);
+const isRemixing = computed(() => Boolean(variants.state.pending || variants.state.loading));
+const readerBlocked = computed(() => authModalOpen.value || Boolean(rightTab.value) || mobileSearchOpen.value);
 const trackedReel = computed(() => !demo && feedStatus.value === "ready" && !readerBlocked.value &&
   !isRemixing.value && publicId(currentArticleId.value) ? viewEvents : null);
 const activeStylePreset = computed(() => ({
@@ -345,30 +355,48 @@ const activeStylePreset = computed(() => ({
 }));
 
 // Stepper Handlers
-function goToToonByIndex(nextIdx) {
-  if (filteredToons.value.length === 0) return;
-  const wrapped =
-    (nextIdx + filteredToons.value.length) % filteredToons.value.length;
-  activeToonId.value = filteredToons.value[wrapped].id;
-  activeCutIndex.value = 0;
+function stepArticle(delta) {
+  const index = adjacentArticle(activeToonIndex.value, delta, filteredToons.value.length);
+  if (index !== null) chooseArticle(filteredToons.value[index].id);
 }
 
-function handlePrevToon() {
-  goToToonByIndex(activeToonIndex.value - 1);
+function chooseArticle(id) {
+  rightTab.value = "";
+  if (currentArticleId.value !== id) activeToonId.value = id;
 }
 
-function handleNextToon() {
-  goToToonByIndex(activeToonIndex.value + 1);
+function handlePrevToon() { stepArticle(-1); }
+function handleNextToon() { stepArticle(1); }
+
+function advanceAutomatically() {
+  if (readerBlocked.value || document.hidden || isRemixing.value || viewMode.value !== "reels") return;
+  if (ending.value) {
+    if (continueAfterEnd.value) handleNextToon();
+  } else if (isPlaying.value) {
+    nextCut();
+    continueAfterEnd.value = ending.value && filteredToons.value.length > 1;
+  }
 }
 
-// Desktop keyboard navigation
 function onKeyDown(e) {
-  if (publishedId || !["reels", "chat"].includes(activeSection.value) ||
-      authModalOpen.value || mobileSheetOpen.value || !currentArticleId.value) return;
-  navigate(e, handlePrevToon, handleNextToon);
+  if (publishedId || activeSection.value !== "reels" || authModalOpen.value || !currentArticleId.value) return;
+  if (e.key === "Escape" && rightTab.value) {
+    e.preventDefault();
+    rightTab.value = "";
+    return;
+  }
+  if (readerBlocked.value || isRemixing.value) return;
+  if (!e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey &&
+      e.key === " " && continueAfterEnd.value && !e.target.closest?.("button, a, input, textarea, select")) {
+    e.preventDefault();
+    continueAfterEnd.value = false;
+    return;
+  }
+  navigate(e, handlePrevToon, handleNextToon, true);
 }
 
 onMounted(() => {
+  mobile.addEventListener("change", syncScreen);
   if (!publishedId && activeSection.value !== "admin") refreshFeed();
   inboxTimer = window.setInterval(refreshInbox, 60000);
   document.addEventListener("visibilitychange", refreshInbox);
@@ -378,6 +406,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  mobile.removeEventListener("change", syncScreen);
   window.clearInterval(inboxTimer);
   document.removeEventListener("visibilitychange", refreshInbox);
   inbox.reset(null);
@@ -394,24 +423,6 @@ onUnmounted(() => {
     window.clearTimeout(toastTimer);
   }
 });
-
-// Mobile vertical swipe for Reels
-let touchStartY = null;
-
-function handleTouchStart(e) {
-  if (activeSection.value !== "reels") return;
-  touchStartY = e.touches[0].clientY;
-}
-
-function handleTouchEnd(e) {
-  if (activeSection.value !== "reels" || touchStartY === null) return;
-  const deltaY = touchStartY - e.changedTouches[0].clientY;
-  touchStartY = null;
-  if (Math.abs(deltaY) > 65) {
-    if (deltaY > 0) handleNextToon();
-    else handlePrevToon();
-  }
-}
 
 // Actions
 function handleToggleLike(toonId) {
@@ -435,14 +446,15 @@ function handleVote(choice) {
   showToast(`'${label}'에 의견이 반영되었습니다.`);
 }
 
-function handleShare() {
-  const toon = activeToon.value;
-  const url = feedStatus.value === "ready" ? location.origin + "/toons/" + toon.id : location.href;
-  const shareText = `[뉴스툰] ${toon.title} - ${url}`;
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(shareText).catch(() => {});
+const shareUrl = computed(() => feedStatus.value === "ready"
+  ? location.origin + "/toons/" + currentArticleId.value : location.href);
+async function handleShare() {
+  try {
+    await navigator.clipboard.writeText(shareUrl.value);
+    showToast("기사 주소를 복사했습니다.");
+  } catch {
+    showToast("주소를 선택해 직접 복사해 주세요.");
   }
-  showToast("기사 주소를 복사했습니다.");
 }
 
 function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
@@ -457,7 +469,7 @@ function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
     settings.value = { ...settings.value, nickname: user.nickname };
   }
   if (demo) activeSection.value = "profile";
-  if (demo || !["comments", "custom"].includes(rightTab.value)) mobileSheetOpen.value = false;
+  if (demo) rightTab.value = "";
   showToast(
     isNewAccount
       ? `${user.nickname}님, 회원가입을 환영합니다.`
@@ -502,21 +514,17 @@ function handleUserAccountDeleted() {
 }
 
 function handleSelectSection(section) {
-  if (section === "admin") {
-    enterAdmin();
-    mobileSheetOpen.value = false;
-    return;
-  }
-  if (section === "chat") {
-    activeSection.value = "chat";
-    rightTab.value = "chat";
-    return;
+  rightTab.value = "";
+  mobileSearchOpen.value = false;
+  if (section === "admin") return enterAdmin();
+  if (section === "reels" && activeSection.value !== "reels") {
+    activeToonId.value = filteredToons.value[0]?.id ?? activeToonId.value;
+    changeViewMode("reels");
   }
   activeSection.value = section;
-  mobileSheetOpen.value = false;
 }
 
-async function handleOpenToonInReels(toonId, openChat = false) {
+async function handleOpenToonInReels(toonId, openChat = false, cutIndex = null) {
   const version = ++openVersion;
   if (activeSection.value === "bookmarks" || !readerToons.value.some(toon => toon.id === toonId)) {
     try {
@@ -534,24 +542,29 @@ async function handleOpenToonInReels(toonId, openChat = false) {
       return;
     }
   }
-  selectedCategory.value = "ALL";
-  searchQuery.value = "";
+  if (activeSection.value !== "home") handleResetFilters();
   activeToonId.value = toonId;
+  changeViewMode(settings.value.defaultViewMode);
   resetSlides();
   activeSection.value = "reels";
-  if (openChat) {
-    rightTab.value = "chat";
-    if (window.innerWidth < 1024) {
-      mobileSheetOpen.value = true;
-    }
+  // Wait for article and route watchers to initialize the new reel before seeking.
+  if (cutIndex !== null) {
+    await nextTick();
+    selectCut(cutIndex);
+    isPlaying.value = false;
   }
+  if (openChat) handleOpenPanelTab("chat", -1);
 }
 
-function handleOpenPanelTab(tab) {
+function handleOpenPanelTab(tab, index = cover.value || ending.value ? -1 : activeCutIndex.value) {
+  if (tab === "chat") questionCut.value = index;
   rightTab.value = tab;
-  if (window.innerWidth < 1024) {
-    mobileSheetOpen.value = true;
-  }
+}
+
+function openTranscriptCut(index) {
+  isPlaying.value = false;
+  selectCut(index);
+  rightTab.value = "";
 }
 
 function handleUpdateSettings(partial) {
@@ -579,7 +592,7 @@ async function handleClickNotification(n) {
 
 function handleSelectCategory(catKey) {
   selectedCategory.value = catKey;
-  activeCutIndex.value = 0;
+  main.value?.scrollTo(0, 0);
 }
 
 function handleQuickKeyword(kw) {
@@ -595,7 +608,7 @@ function handleResetFilters() {
 function handleOpenUserNotices(noticeId = null) {
   selectedNoticeIdForUser.value = noticeId;
   activeSection.value = "notices";
-  mobileSheetOpen.value = false;
+  rightTab.value = "";
 }
 
 const {
@@ -603,8 +616,12 @@ const {
   change: noticeChange, refresh: refreshNotices,
 } = useHomeNotices();
 
-watch(activeSection, section => {
+watch(activeSection, (section, previous) => {
+  if (previous === "home") homeScroll = main.value?.scrollTop ?? 0;
+  if (section === "home") nextTick(() => main.value?.scrollTo(0, homeScroll));
+  mobileSearchOpen.value = false;
   if (section === "reels") resetSlides();
+  else rightTab.value = "";
   openVersion++;
   if (section === "notifications") refreshInbox();
   if (section === "bookmarks" || section === "profile") reactions.bookmarks();
@@ -636,257 +653,26 @@ const myComments = computed(() => {
   }
   return list;
 });
-const showRightPanelOnDesktop = computed(
-  () => activeSection.value === "reels" || activeSection.value === "chat"
-);
 </script>
 
 <template>
   <PublishedToon v-if="publishedId" :id="publishedId" :events="demo ? null : viewEvents" />
-  <div v-else @click.capture="$event.target.closest('a[target=_blank], [data-caption]') && (isPlaying = false)" class="min-h-screen flex bg-[#F6F5F0] dark:bg-[#141413] text-[#171717] dark:text-[#EDEDEA]">
-    <!-- LEFT DESKTOP SIDEBAR -->
-    <SidebarNav
-      :active-section="activeSection"
-      :bookmarks-count="bookmarkedToons.length"
-      :unread-notifications="unreadNotifications"
-      :notices-count="publishedNoticesCount"
-      :failed-batches-count="failedBatchesCount"
-      :is-admin-authenticated="isAdminAuthenticated"
-      :admin-email="adminEmail"
+  <div v-else class="reader-app" @click.capture="$event.target.closest('a[target=_blank], [data-caption]') && (isPlaying = false)">
+    <ReaderHeader :class="{ 'hidden lg:block': activeSection === 'reels' && filteredToons.length && ['ready', 'sample'].includes(feedStatus) }"
+      v-model:query="searchQuery" v-model:expanded="mobileSearchOpen"
+      :active-section="activeSection" :bookmarks-count="bookmarkedToons.length"
+      :unread-notifications="unreadNotifications" :notices-count="publishedNoticesCount"
+      :failed-batches-count="failedBatchesCount" :is-admin-authenticated="isAdminAuthenticated"
       :current-user="currentUser"
-      :is-dark="isDark"
-      @select-section="handleSelectSection"
-      @toggle-theme="isDark = !isDark"
-      @open-settings="activeSection = 'profile'"
-      @open-auth-modal="openAuthModal"
-      @user-logout="handleUserLogout"
-      @admin-logout="handleAdminLogout"
+      @select-section="handleSelectSection" @open-auth-modal="openAuthModal"
+      @user-logout="handleUserLogout" @admin-logout="handleAdminLogout"
     />
-
-    <!-- CENTER WORKSPACE -->
-    <div class="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
-      <!-- TOP HEADER BAR -->
-      <header
-        class="h-12 lg:h-14 px-4 lg:px-6 border-b border-[#E2DFD6] dark:border-[#2A2926] bg-[#FFFFFF] dark:bg-[#1A1917] flex items-center justify-between gap-4 shrink-0 z-30"
-      >
-        <div class="lg:hidden flex items-center">
-          <button
-            type="button"
-            class="focus-visible:outline-none"
-            @click="activeSection = 'reels'"
-          >
-            <NewsToonLogo compact />
-          </button>
-        </div>
-
-        <!-- Desktop Search Input -->
-        <div class="hidden lg:flex items-center flex-1 max-w-sm relative">
-          <Search
-            :stroke-width="1.75"
-            class="w-4 h-4 text-[#8E8C84] absolute left-3 pointer-events-none"
-          />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="기사 제목, 키워드, 출처 검색"
-            class="w-full pl-9 pr-8 py-1.5 rounded-md bg-[#F6F5F0] dark:bg-[#23221F] border border-[#E2DFD6] dark:border-[#302F2B] text-[13px] text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none transition-colors"
-          />
-          <button
-            v-if="searchQuery"
-            type="button"
-            class="absolute right-2.5 text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA] p-0.5"
-            aria-label="검색어 지우기"
-            @click="searchQuery = ''"
-          >
-            <X :stroke-width="1.75" class="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <!-- Right Header Controls -->
-        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-          <span class="hidden xl:inline text-[12px] text-[#6E6C64] dark:text-[#8E8C84]">
-            불러온 기사
-            <strong class="font-mono-num text-[#171717] dark:text-[#EDEDEA]">
-              {{ readerToons.length }}
-            </strong>
-            편
-          </span>
-          <button
-            v-if="currentUser"
-            type="button"
-            :class="[
-              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-bold transition-colors whitespace-nowrap shrink-0',
-              activeSection === 'profile'
-                ? 'border-[#171717] dark:border-[#EDEDEA] bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413]'
-                : 'border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#23221F] text-[#171717] dark:text-[#EDEDEA] hover:border-[#171717]',
-            ]"
-            @click="activeSection = 'profile'"
-          >
-            <User :stroke-width="1.75" class="w-3.5 h-3.5" />
-            <span class="max-w-[84px] truncate">{{ currentUser.nickname }}</span>
-          </button>
-          <button
-            v-else-if="!isAdminAuthenticated"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
-            @click="openAuthModal('reader')"
-          >
-            <LogIn :stroke-width="1.75" class="w-3.5 h-3.5" />
-            <span>로그인</span>
-          </button>
-          <button
-            type="button"
-            class="lg:hidden w-9 h-9 rounded-md flex items-center justify-center text-[#464540] dark:text-[#B5B3AB] hover:bg-[#F2F0E9] dark:hover:bg-[#262522]"
-            aria-label="검색 열기"
-            @click="mobileSearchOpen = !mobileSearchOpen"
-          >
-            <Search :stroke-width="1.75" class="w-[18px] h-[18px]" />
-          </button>
-          <button
-            v-if="isAdminAuthenticated"
-            type="button"
-            :class="[
-              'lg:hidden w-9 h-9 rounded-md flex items-center justify-center transition-colors',
-              activeSection === 'admin'
-                ? 'bg-[#EFECE4] dark:bg-[#262522] text-[#D9381E]'
-                : 'text-[#464540] dark:text-[#B5B3AB] hover:bg-[#F2F0E9] dark:hover:bg-[#262522]',
-            ]"
-            aria-label="관리자 콘솔 열기"
-            @click="handleSelectSection('admin')"
-          >
-            <Shield :stroke-width="1.75" class="w-[18px] h-[18px]" />
-          </button>
-          <button
-            type="button"
-            class="relative w-9 h-9 rounded-md flex items-center justify-center text-[#464540] dark:text-[#B5B3AB] hover:bg-[#F2F0E9] dark:hover:bg-[#262522] transition-colors"
-            aria-label="알림 보기"
-            @click="activeSection = 'notifications'"
-          >
-            <Bell :stroke-width="1.75" class="w-[18px] h-[18px]" />
-            <span
-              v-if="unreadNotifications > 0"
-              class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#D9381E]"
-            />
-          </button>
-        </div>
-      </header>
-
-      <!-- Mobile Expandable Search -->
-      <div
-        v-if="mobileSearchOpen"
-        class="lg:hidden px-4 py-2 border-b border-[#E2DFD6] dark:border-[#2A2926] bg-[#FFFFFF] dark:bg-[#1A1917] shrink-0"
-      >
-        <div class="relative flex items-center">
-          <Search :stroke-width="1.75" class="w-4 h-4 text-[#8E8C84] absolute left-3" />
-          <input
-            ref="mobileSearchInputRef"
-            v-model="searchQuery"
-            type="text"
-            placeholder="기사 제목, 키워드, 출처 검색"
-            class="w-full pl-9 pr-8 py-2 rounded-md bg-[#F6F5F0] dark:bg-[#23221F] text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none"
-          />
-          <button
-            type="button"
-            class="absolute right-2.5 text-[#8E8C84]"
-            aria-label="검색 닫기"
-            @click="
-              searchQuery = '';
-              mobileSearchOpen = false;
-            "
-          >
-            <X :stroke-width="1.75" class="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      <!-- EDITORIAL SECTION FILTER STRIP -->
-      <div
-        v-if="activeSection === 'reels' || activeSection === 'home'"
-        class="px-4 lg:px-6 border-b border-[#E2DFD6] dark:border-[#2A2926] bg-[#FAF9F6] dark:bg-[#171614] flex items-center justify-between gap-4 shrink-0"
-      >
-        <div class="flex items-center gap-5 overflow-x-auto no-scrollbar">
-          <button
-            v-for="cat in CATEGORY_TABS"
-            :key="cat.key"
-            type="button"
-            :class="[
-              'relative py-2.5 text-[13px] whitespace-nowrap shrink-0 transition-colors',
-              selectedCategory === cat.key
-                ? 'font-bold text-[#171717] dark:text-[#EDEDEA]'
-                : 'font-medium text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
-            ]"
-            @click="handleSelectCategory(cat.key)"
-          >
-            {{ cat.label }}
-            <span
-              v-if="selectedCategory === cat.key"
-              class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#D9381E]"
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-
-        <div
-          class="hidden xl:flex items-center gap-2 text-[12px] text-[#6E6C64] dark:text-[#8E8C84] truncate min-w-0"
-        >
-          <span class="font-bold text-[#D9381E] shrink-0">주요 이슈</span>
-          <template v-for="(item, index) in readerToons.slice(0, 2)" :key="item.id">
-            <span v-if="index" aria-hidden="true">/</span>
-            <button type="button" class="hover:underline truncate" @click="handleOpenToonInReels(item.id)">
-              {{ item.title }}
-            </button>
-          </template>
-        </div>
-      </div>
-
-      <!-- PINNED NOTICE BANNER (USER-FACING) -->
-      <div
-        v-if="
-          (activeSection === 'reels' || activeSection === 'home') &&
-          noticePreview.banner
-        "
-        class="px-4 lg:px-6 py-2 border-b border-[#E2DFD6] dark:border-[#2A2926] bg-[#FFFFFF] dark:bg-[#1C1B19] flex items-center justify-between gap-3 shrink-0"
-      >
-        <button
-          type="button"
-          class="flex items-center gap-2 min-w-0 text-left group"
-          @click="handleOpenUserNotices(noticePreview.banner.id)"
-        >
-          <Megaphone :stroke-width="1.75" class="w-3.5 h-3.5 text-[#D9381E] shrink-0" />
-          <span class="text-[11.5px] font-bold text-[#D9381E] shrink-0">공지</span>
-          <span
-            class="text-[12.5px] text-[#2E2D2A] dark:text-[#D7D5CE] group-hover:text-[#D9381E] transition-colors truncate"
-          >
-            {{ noticePreview.banner.title }}
-          </span>
-        </button>
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            v-if="activeSection !== 'home' || !noticePreview.items.length"
-            type="button"
-            class="text-[11.5px] font-semibold text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA] whitespace-nowrap"
-            @click="handleOpenUserNotices(null)"
-          >
-            전체 공지
-          </button>
-          <button
-            type="button"
-            class="text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA] p-0.5"
-            aria-label="공지 배너 닫기"
-            @click="dismissedBanner = noticePreview.key"
-          >
-            <X :stroke-width="1.75" class="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
+    <div class="reading-area flex flex-1 min-h-0" :class="{ 'is-reader': activeSection === 'reels' }">
       <!-- MAIN STAGE -->
-      <main
-        class="flex-1 min-h-0 overflow-y-auto scrollbar-thin"
-        @touchstart="handleTouchStart"
-        @touchend="handleTouchEnd"
+      <main ref="main" :key="activeSection" :inert="smallScreen && Boolean(rightTab)"
+        class="flex-1 min-w-0 min-h-0 overflow-y-auto scrollbar-thin"
       >
-        <section v-if="['home', 'reels', 'chat'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
+        <section v-if="['home', 'reels'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
                  class="mx-auto max-w-lg p-10 text-center space-y-4" role="status">
           <p v-if="feedStatus === 'error'">기사를 불러오지 못했습니다. 연결을 확인해 주세요.</p>
           <p v-else-if="feedStatus === 'empty'">아직 발행된 뉴스툰이 없습니다.</p>
@@ -898,7 +684,7 @@ const showRightPanelOnDesktop = computed(
         <!-- 4-CUT REELS VIEW -->
         <div
           v-else-if="activeSection === 'reels'"
-          class="h-full pb-14 lg:pb-0 flex items-center justify-center"
+          class="h-full flex items-center justify-center"
         >
           <div
             v-if="filteredToons.length === 0"
@@ -938,10 +724,18 @@ const showRightPanelOnDesktop = computed(
             :events="trackedReel"
             :blocked="readerBlocked"
             :cover="cover"
-            @previous-cut="previousCut"
+            :active-tab="rightTab"
+            :question-cut="questionCut"
+            :continue-after-end="continueAfterEnd"
+            :bubbles="settings.bubbles !== false"
+            @back="handleSelectSection('home')"
+            @change-settings="handleUpdateSettings"
+            @advance="advanceAutomatically"
+            @cancel-next="continueAfterEnd = false"
+            @previous-cut="cover ? handlePrevToon() : previousCut()"
             :ending="ending"
             @show-ending="showEnding"
-            @next-cut="nextCut"
+            @next-cut="ending ? handleNextToon() : nextCut()"
             :toon="activeToon"
             :cuts="activeCuts"
             :toon-index="activeToonIndex"
@@ -969,79 +763,25 @@ const showRightPanelOnDesktop = computed(
             @toggle-bookmark="handleToggleBookmark(activeToon.id)"
             @vote="handleVote"
             @open-panel-tab="handleOpenPanelTab"
-            @share="handleShare"
+            @ask-cut="(i) => handleOpenPanelTab('chat', i)"
           />
         </div>
-
-        <!-- MOBILE DEDICATED Q&A VIEW -->
-        <template v-else-if="activeSection === 'chat'">
-          <div class="hidden lg:flex h-full items-center justify-center">
-            <ReelsViewer
-              :key="userToken ? 'member' : 'guest'"
-              :events="trackedReel"
-              :blocked="readerBlocked"
-              :cover="cover"
-              @previous-cut="previousCut"
-              :ending="ending"
-              @show-ending="showEnding"
-              @next-cut="nextCut"
-              :toon="activeToon"
-              :cuts="activeCuts"
-              :toon-index="activeToonIndex"
-              :total-toons="filteredToons.length"
-              :active-cut-index="activeCutIndex"
-              :view-mode="viewMode"
-              :is-playing="isPlaying"
-              :is-remixing="isRemixing"
-              :auto-play-seconds="settings.autoPlaySeconds"
-              :is-liked="activeToon.liked"
-              :is-bookmarked="activeToon.bookmarked"
-              :comments-count="activeToon.commentsCount"
-              :user-vote="selectedVote"
-              :poll="shownPoll"
-              :vote-busy="poll.state.busy"
-              :vote-failed="poll.state.failed"
-              :style-preset="activeStylePreset"
-              :custom-style-label="activeVariant?.styleLabel"
-              @select-cut="selectCut"
-              @prev-toon="handlePrevToon"
-              @next-toon="handleNextToon"
-              @change-view-mode="changeViewMode"
-              @toggle-play="togglePlay"
-              @toggle-like="handleToggleLike(activeToon.id)"
-              @toggle-bookmark="handleToggleBookmark(activeToon.id)"
-              @vote="handleVote"
-              @open-panel-tab="handleOpenPanelTab"
-              @share="handleShare"
-            />
-          </div>
-          <div class="lg:hidden h-full pb-14">
-            <RightContextPanel
-              :toon="activeToon"
-              :active-cuts="activeCuts"
-              :active-cut-index="cover || ending ? -1 : activeCutIndex"
-              :active-tab="rightTab"
-              :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-              :comments="comments"
-              :variants="variants" :preferred-style="settings.preferredStyle"
-              @select-cut="selectCut"
-              @change-tab="(tab) => (rightTab = tab)"
-            />
-          </div>
-        </template>
 
         <!-- BROADSHEET HOME VIEW -->
         <HomeFeedView
           v-else-if="activeSection === 'home'"
           :notices="noticePreview.items"
-          :show-example-keywords="feedStatus !== 'ready'"
+          v-model:order="order"
+          :categories="CATEGORY_TABS" :category="selectedCategory" :query="searchQuery.trim()"
+          :banner="noticePreview.banner || undefined"
+          @dismiss-banner="dismissedBanner = noticePreview.key"
+          @select-category="handleSelectCategory"
           @open-notice="handleOpenUserNotices"
           :toons="filteredToons"
           @toggle-like="handleToggleLike"
           @open-toon-in-reels="handleOpenToonInReels"
           @toggle-bookmark="handleToggleBookmark"
           @reset-filters="handleResetFilters"
-          @quick-search="handleQuickKeyword"
         />
 
         <!-- BOOKMARKS VIEW -->
@@ -1122,61 +862,22 @@ const showRightPanelOnDesktop = computed(
           {{ authModalOpen ? '관리자 로그인이 필요합니다.' : '관리자 권한을 확인하고 있습니다.' }}
         </p>
       </main>
-    </div>
 
-    <!-- DESKTOP RIGHT CONTEXT PANEL -->
-    <aside
-      v-if="showRightPanelOnDesktop && filteredToons.length"
-      class="hidden lg:block w-[388px] xl:w-[412px] shrink-0 h-screen sticky top-0"
-    >
       <RightContextPanel
-        :toon="activeToon"
-        :active-cuts="activeCuts"
+        v-if="activeSection === 'reels' && rightTab && filteredToons.length"
+        :toon="activeToon" :toons="filteredToons" :active-cuts="activeCuts"
         :active-cut-index="cover || ending ? -1 : activeCutIndex"
-        :active-tab="rightTab"
-        :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-        :comments="comments"
+        :active-tab="rightTab" :modal="smallScreen" v-model:question-cut="questionCut"
+        :chat="chat" :feed-status="feedStatus" :comments="comments"
         :variants="variants" :preferred-style="settings.preferredStyle"
-        @select-cut="selectCut"
-        @change-tab="(tab) => (rightTab = tab)"
+        :share-url="shareUrl"
+        @share="handleShare" @select-article="chooseArticle" @select-cut="openTranscriptCut"
+        @change-tab="handleOpenPanelTab" @close="rightTab = ''"
       />
-    </aside>
-
-    <!-- MOBILE BOTTOM SHEET -->
-    <div
-      v-if="mobileSheetOpen"
-      class="lg:hidden fixed inset-0 z-50 flex flex-col justify-end"
-    >
-      <button
-        type="button"
-        class="absolute inset-0 bg-black/50"
-        aria-label="배경 닫기"
-        @click="mobileSheetOpen = false"
-      />
-      <div class="relative z-10 h-[82vh] max-h-[680px] w-full">
-        <RightContextPanel
-          :toon="activeToon"
-          :active-cuts="activeCuts"
-          :active-cut-index="cover || ending ? -1 : activeCutIndex"
-          :active-tab="rightTab"
-          :chat="chat" :feed-status="feedStatus" @refresh-feed="refreshFeed"
-          :comments="comments"
-          :variants="variants" :preferred-style="settings.preferredStyle"
-          is-mobile-sheet
-          @select-cut="
-            (idx) => {
-              selectCut(idx);
-              mobileSheetOpen = false;
-            }
-          "
-          @change-tab="(tab) => (rightTab = tab)"
-          @close-mobile-sheet="mobileSheetOpen = false"
-        />
-      </div>
     </div>
 
     <!-- MOBILE BOTTOM TAB BAR -->
-    <MobileBottomNav
+    <MobileBottomNav v-if="activeSection !== 'reels' || !filteredToons.length"
       :active-section="activeSection"
       :bookmarks-count="bookmarkedToons.length"
       @select-section="handleSelectSection"

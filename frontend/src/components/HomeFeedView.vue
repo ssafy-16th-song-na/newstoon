@@ -1,302 +1,164 @@
 <script setup>
-import { computed } from "vue";
-import { ArrowUpRight, Globe, Play } from "lucide-vue-next";
+import { ArrowRight, ChevronDown, ChevronRight, Megaphone, Sparkles, X } from "lucide-vue-next";
 import FeedReactions from "./FeedReactions.vue";
+import ComicImageWithFallback from "./ComicImageWithFallback.vue";
 
-const props = defineProps({
+defineProps({
   notices: { type: Array, default: () => [] },
+  banner: Object,
   toons: { type: Array, required: true },
-  showExampleKeywords: Boolean,
+  categories: { type: Array, required: true },
+  category: { type: String, required: true },
+  query: String,
 });
-
+const order = defineModel("order", { type: String, default: "feed" });
 const emit = defineEmits([
-  "openNotice",
-  "openToonInReels",
-  "toggleLike",
-  "toggleBookmark",
-  "resetFilters",
-  "quickSearch",
+  "openNotice", "dismissBanner", "openToonInReels", "toggleLike", "toggleBookmark",
+  "resetFilters", "selectCategory",
 ]);
-
-const featured = computed(() => props.toons[0]);
-const others = computed(() => props.toons.slice(1));
-const globalToon = computed(
-  () => others.value.find((t) => t.category === "GLOBAL")
-);
-const domesticList = computed(() =>
-  others.value.filter((t) => t.id !== globalToon.value?.id)
-);
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-12 space-y-8">
-    <!-- Masthead Date Line -->
-    <div class="flex items-baseline justify-between border-b-2 border-[#171717] dark:border-[#EDEDEA] pb-2.5">
-      <div class="flex items-baseline gap-2.5">
-        <h1 class="font-editorial text-xl sm:text-2xl font-extrabold text-[#171717] dark:text-[#EDEDEA]">
-          오늘의 지면
-        </h1>
-        <span class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-          국내 정책 보도자료 · 해외 외신 4컷 편성
-        </span>
-      </div>
-      <span class="font-mono-num text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-        {{ featured?.publishedAt?.replaceAll("-", ".") ?? "" }}
-      </span>
+  <div class="page-width edition">
+    <h1 class="sr-only">오늘의 뉴스툰</h1>
+    <div class="filters">
+      <nav aria-label="기사 분야" class="no-scrollbar">
+        <button v-for="item in categories" :key="item.key" :aria-pressed="category === item.key"
+          @click="emit('selectCategory', item.key)">{{ item.label }}</button>
+      </nav>
+      <label>
+        <select v-model="order" aria-label="기사 정렬">
+          <option value="feed">주요 뉴스순</option>
+          <option value="latest">최신순</option>
+          <option value="oldest">과거순</option>
+        </select>
+        <ChevronDown :size="16" />
+      </label>
     </div>
-
-    <section v-if="notices.length" aria-label="홈 공지" class="border-b border-[#DDD9CE] dark:border-[#32312C] pb-2 -mt-4">
-      <div class="flex justify-between items-center">
-        <h2 class="text-sm font-bold">공지사항</h2>
-        <button type="button" class="text-xs py-1 underline" @click="emit('openNotice', null)">전체 공지</button>
-      </div>
-      <button
-        v-for="notice in notices" :key="notice.id" type="button"
-        class="flex items-center gap-3 w-full py-2 text-left text-sm hover:text-[#D9381E]"
-        @click="emit('openNotice', notice.id)"
-      >
-        <span class="shrink-0 text-xs text-[#D9381E] font-bold">{{ notice.categoryLabel }}</span>
-        <span class="truncate flex-1">{{ notice.title }}</span>
-        <time class="shrink-0 text-xs font-mono-num" :datetime="notice.createdAt">{{ notice.createdAt.slice(0, 10) }}</time>
+    <div v-if="banner" class="announcement">
+      <Megaphone :size="17" />
+      <button class="truncate" @click="emit('openNotice', banner.id)">{{ banner.title }}</button>
+      <button class="ml-auto" aria-label="공지 배너 닫기" @click="emit('dismissBanner')"><X :size="17" /></button>
+    </div>
+    <button v-if="query" class="search-info" @click="emit('resetFilters')">
+      <span class="truncate">‘{{ query }}’ 검색 결과 {{ toons.length }}건</span><X :size="16" />
+    </button>
+    <section v-if="!toons.length" class="empty" role="status">
+      <h2>조건에 맞는 기사가 없어요</h2>
+      <button class="action-blue" @click="emit('resetFilters')">전체 뉴스 보기</button>
+    </section>
+    <section v-else aria-label="뉴스 지면" class="paper-grid" :class="{ pair: toons.length === 2, single: toons.length === 1 }">
+      <article v-for="(toon, i) in toons" :key="toon.id" :class="i === 0 || toons.length === 2 ? 'lead' : i < 3 ? 'feature' : 'digest'">
+        <div class="byline">
+          <span class="category">{{ toon.categoryLabel }}</span>
+          <span class="truncate">{{ toon.sourceName }}</span>
+          <time>{{ toon.publishedAt?.replaceAll('-', '.') }}</time>
+          <FeedReactions class="ml-auto" :toon="toon" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
+        </div>
+        <button class="photo" :aria-label="toon.title + ' 읽기'" @click="emit('openToonInReels', toon.id)">
+          <ComicImageWithFallback :src="toon.thumbnailUrl || toon.cuts[0].imageUrl" :alt="toon.cuts[0].sceneBanner"
+            :loading="i < 3 ? 'eager' : 'lazy'" img-class="size-full object-cover" />
+        </button>
+        <div class="headline">
+          <h2><button @click="emit('openToonInReels', toon.id)">{{ toon.title }}</button></h2>
+          <p v-if="i < 3">{{ toon.subtitle }}</p>
+        </div>
+        <div v-if="i === 0 || toons.length === 2" class="start">
+          <button class="action-blue" @click="emit('openToonInReels', toon.id)">4컷으로 보기 <ArrowRight :size="18" /></button>
+          <button class="ask" @click="emit('openToonInReels', toon.id, true)"><Sparkles :size="17" /> AI 질문</button>
+        </div>
+        <div v-else class="lines">
+          <button v-for="cut in toon.cuts.slice(1, 3)" :key="cut.cutOrder"
+            @click="emit('openToonInReels', toon.id, false, cut.cutOrder - 1)">
+            <span class="truncate">{{ cut.primaryDialogue }}</span><ChevronRight :size="15" />
+          </button>
+        </div>
+      </article>
+    </section>
+    <section v-if="notices.length" class="notice-list">
+      <button class="font-bold" @click="emit('openNotice', null)">공지사항 <ChevronRight :size="16" /></button>
+      <button v-for="notice in notices" :key="notice.id" @click="emit('openNotice', notice.id)">
+        <span class="truncate">{{ notice.title }}</span><time>{{ notice.createdAt.slice(0, 10) }}</time>
       </button>
-    </section>
-    <!-- Empty Search Result State -->
-    <div v-if="toons.length === 0" class="max-w-xl mx-auto px-5 py-20 text-center space-y-4">
-      <div class="space-y-1.5">
-        <p class="font-editorial text-lg font-bold text-[#171717] dark:text-[#EDEDEA]">
-          찾으시는 조건의 기사가 아직 없습니다
-        </p>
-        <p class="text-sm text-[#6E6C64] dark:text-[#8E8C84]">
-          검색어를 바꾸거나 전체 지면으로 돌아가 보세요.
-        </p>
-      </div>
-      <div v-if="showExampleKeywords" class="flex flex-wrap items-center justify-center gap-2 pt-1">
-        <button
-          v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
-          :key="kw"
-          type="button"
-          class="px-3 py-1.5 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#171717] dark:text-[#EDEDEA] hover:border-[#D9381E] transition-colors"
-          @click="emit('quickSearch', kw)"
-        >
-          #{{ kw }}
-        </button>
-      </div>
-      <div>
-        <button
-          type="button"
-          class="px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
-          @click="emit('resetFilters')"
-        >
-          전체 지면으로 돌아가기
-        </button>
-      </div>
-    </div>
-
-    <!-- ASYMMETRIC LEAD ISSUE -->
-    <section
-      v-if="featured"
-      class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch pb-8 border-b border-[#DDD9CE] dark:border-[#2A2926]"
-    >
-      <!-- Left 7 Columns: 4-Cut Print Comic Strip -->
-      <div class="lg:col-span-7 grid grid-cols-2 gap-2">
-        <button
-          v-for="cut in featured.cuts"
-          :key="cut.cutOrder"
-          type="button"
-          class="group relative aspect-[4/3] rounded-md overflow-hidden border border-[#171717]/80 dark:border-[#3A3934] text-left bg-[#EFECE4] dark:bg-[#23221F]"
-          @click="emit('openToonInReels', featured.id, false)"
-        >
-          <img
-            :src="cut.imageUrl"
-            :alt="cut.sceneBanner"
-            referrerpolicy="no-referrer"
-            :class="[
-              'w-full h-full object-cover',
-              cut.imagePosition || 'object-center',
-            ]"
-          />
-          <span
-            class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#171717] text-[#F6F5F0] font-mono-num text-[10px] font-bold"
-          >
-            0{{ cut.cutOrder }}
-          </span>
-          <div
-            class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-2.5 pb-2 pt-6"
-          >
-            <p class="text-[11.5px] font-semibold text-white line-clamp-2 leading-snug">
-              {{ cut.primaryDialogue }}
-            </p>
-          </div>
-        </button>
-      </div>
-
-      <!-- Right 5 Columns: Broadsheet Lead Column -->
-      <div class="lg:col-span-5 flex flex-col justify-between gap-4">
-        <div class="space-y-3">
-          <div class="flex items-center gap-2 text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-            <span class="font-bold text-[#D9381E]">머리기사 · {{ featured.categoryLabel }}</span>
-            <span aria-hidden="true">·</span>
-            <span>{{ featured.sourceName }}</span>
-          </div>
-          <h2
-            class="font-editorial text-xl sm:text-2xl font-extrabold leading-snug text-[#171717] dark:text-[#EDEDEA] text-balance"
-          >
-            {{ featured.title }}
-          </h2>
-          <p class="text-[13.5px] text-[#464540] dark:text-[#B5B3AB] leading-relaxed">
-            {{ featured.subtitle }}
-          </p>
-          <ul class="space-y-1.5 pt-1 text-[13px] text-[#2E2D2A] dark:text-[#D7D5CE]">
-            <li
-              v-for="(pt, i) in featured.aiSummaryPoints"
-              :key="pt"
-              class="flex items-start gap-2"
-            >
-              <span class="font-mono-num text-[11px] font-bold text-[#D9381E] mt-0.5">
-                0{{ i + 1 }}
-              </span>
-              <span class="leading-snug">{{ pt }}</span>
-            </li>
-          </ul>
-        </div>
-        <FeedReactions :toon="featured" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
-        <div class="flex items-center gap-2 pt-2">
-          <button
-            type="button"
-            class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-[#171717] dark:bg-[#EDEDEA] hover:bg-[#D9381E] dark:hover:bg-[#D9381E] dark:hover:text-white text-[#F6F5F0] dark:text-[#141413] text-xs font-bold transition-colors whitespace-nowrap"
-            @click="emit('openToonInReels', featured.id, false)"
-          >
-            <Play :stroke-width="1.75" class="w-3.5 h-3.5 fill-current" />
-            <span>릴스로 바로 보기</span>
-          </button>
-          <button
-            type="button"
-            class="px-4 py-2.5 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#171717] dark:text-[#EDEDEA] hover:border-[#171717] dark:hover:border-[#8E8C84] text-xs font-semibold transition-colors whitespace-nowrap"
-            @click="emit('openToonInReels', featured.id, true)"
-          >
-            AI 기사질문
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ASYMMETRIC LOWER SECTION -->
-    <section v-if="featured" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      <!-- Left 8 Columns: Hairline-divided Newspaper List -->
-      <div class="lg:col-span-8 space-y-2">
-        <div
-          class="flex items-center justify-between pb-2 border-b border-[#DDD9CE] dark:border-[#2A2926]"
-        >
-          <h2 class="text-sm font-bold text-[#171717] dark:text-[#EDEDEA]">
-            다른 기사
-          </h2>
-          <span class="font-mono-num text-xs text-[#7A7870] dark:text-[#8E8C84]">
-            {{ domesticList.length }}건
-          </span>
-        </div>
-
-        <div class="divide-y divide-[#E5E2D9] dark:divide-[#2A2926]">
-          <article
-            v-for="toon in domesticList"
-            :key="toon.id"
-            class="py-4 flex items-start justify-between gap-4 group"
-          >
-            <div class="flex-1 min-w-0 space-y-1.5">
-              <div class="flex items-center gap-2 text-[11.5px] text-[#6E6C64] dark:text-[#8E8C84]">
-                <span class="font-bold text-[#D9381E]">{{ toon.categoryLabel }}</span>
-                <span aria-hidden="true">·</span>
-                <span>{{ toon.sourceName }}</span>
-                <span aria-hidden="true">·</span>
-                <span class="font-mono-num">{{ toon.publishedAt }}</span>
-              </div>
-
-              <button
-                type="button"
-                class="text-left block"
-                @click="emit('openToonInReels', toon.id)"
-              >
-                <h3
-                  class="font-editorial text-[16px] font-bold text-[#171717] dark:text-[#EDEDEA] group-hover:text-[#D9381E] transition-colors leading-snug"
-                >
-                  {{ toon.title }}
-                </h3>
-              </button>
-
-              <p class="text-[13px] text-[#575650] dark:text-[#A4A29A] line-clamp-2 leading-relaxed">
-                {{ toon.subtitle }}
-              </p>
-
-              <FeedReactions :toon="toon" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
-            </div>
-
-            <button
-              type="button"
-              class="w-28 sm:w-32 aspect-[4/3] rounded-md overflow-hidden border border-[#DDD9CE] dark:border-[#32312C] shrink-0 bg-[#EFECE4] dark:bg-[#23221F]"
-              @click="emit('openToonInReels', toon.id)"
-            >
-              <img
-                :src="toon.cuts[0].imageUrl"
-                :alt="toon.title"
-                referrerpolicy="no-referrer"
-                class="w-full h-full object-cover"
-              />
-            </button>
-          </article>
-        </div>
-      </div>
-
-      <!-- Right 4 Columns: Foreign Desk Spotlight -->
-      <aside
-        class="lg:col-span-4 space-y-6 lg:border-l lg:border-[#E5E2D9] dark:lg:border-[#2A2926] lg:pl-6"
-      >
-        <div v-if="globalToon" class="space-y-3">
-          <div
-            class="flex items-center gap-1.5 text-xs font-bold text-[#171717] dark:text-[#EDEDEA] pb-2 border-b border-[#DDD9CE] dark:border-[#2A2926]"
-          >
-            <Globe :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-            <span>해외 외신 데스크 · {{ globalToon.sourceName }}</span>
-          </div>
-
-          <button
-            type="button"
-            class="block w-full aspect-[4/3] rounded-md overflow-hidden border border-[#DDD9CE] dark:border-[#32312C]"
-            @click="emit('openToonInReels', globalToon.id)"
-          >
-            <img
-              :src="globalToon.cuts[0].imageUrl"
-              :alt="globalToon.title"
-              referrerpolicy="no-referrer"
-              class="w-full h-full object-cover"
-            />
-          </button>
-
-          <div class="space-y-1.5">
-            <button
-              type="button"
-              class="text-left block"
-              @click="emit('openToonInReels', globalToon.id)"
-            >
-              <h3
-                class="font-editorial text-[15.5px] font-bold text-[#171717] dark:text-[#EDEDEA] hover:text-[#D9381E] leading-snug transition-colors"
-              >
-                {{ globalToon.title }}
-              </h3>
-            </button>
-            <p class="text-[12.5px] text-[#575650] dark:text-[#A4A29A] leading-relaxed">
-              {{ globalToon.subtitle }}
-            </p>
-            <FeedReactions :toon="globalToon" @like="emit('toggleLike', $event)" @bookmark="emit('toggleBookmark', $event)" />
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 text-xs font-bold text-[#D9381E] pt-1 hover:underline"
-              @click="emit('openToonInReels', globalToon.id)"
-            >
-              <span>4컷 번역 만화로 읽기</span>
-              <ArrowUpRight :stroke-width="1.75" class="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </aside>
     </section>
   </div>
 </template>
+
+<style scoped>
+.edition { padding: 24px 0 64px; }
+.filters, nav, .filters label, .byline, .start, .ask, .lines button, .announcement, .notice-list button, .search-info {
+  display: flex; align-items: center; gap: 9px;
+}
+.filters { justify-content: space-between; margin-bottom: 19px; }
+nav { overflow-x: auto; padding: 3px; margin: -3px; }
+nav button { flex: none; border-radius: 24px; padding: 10px 20px; background: var(--paper); color: var(--secondary); font-size: 15px; font-weight: 650; }
+nav button:hover { color: var(--blue); }
+nav button[aria-pressed=true] { color: var(--paper); background: var(--ink); }
+.filters label { position: relative; color: var(--secondary); font-size: 14px; font-weight: 600; }
+.filters select { appearance: none; padding: 8px 21px 8px 4px; width: 6.4em; }
+.filters label svg { position: absolute; right: 0; pointer-events: none; }
+.announcement, .search-info { margin-bottom: 15px; font-size: 14px; color: var(--blue); max-width: 100%; font-weight: 650; }
+svg, time { flex: none; }
+.paper-grid { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 18px; }
+article, .empty, .notice-list { min-width: 0; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); }
+article { overflow: hidden; display: grid; padding: 14px 20px 9px; column-gap: 20px; grid-template-columns: 42% minmax(0,1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "by by" "pic head" "lines lines"; }
+.byline { grid-area: by; min-width: 0; margin-bottom: 10px; color: var(--secondary); font-weight: 650; font-size: 14px; }
+.category { flex: none; font-size: 12px; font-weight: 750; background: var(--tint); color: var(--blue); border-radius: 8px; padding: 4px 8px; }
+time { color: var(--muted); font-size: 13px; font-weight: 500; }
+.photo { grid-area: pic; overflow: hidden; position: relative; background: var(--soft); border-radius: 13px; }
+.photo :deep(img) { position: absolute; inset: 0; object-position: 50% 44%; }
+.headline { grid-area: head; min-width: 0; align-self: center; }
+h2 { font-size: clamp(19px, 1.8vw, 25px); line-height: 1.32; letter-spacing: -.04em; font-weight: 770; word-break: keep-all; overflow-wrap: anywhere; }
+h2 button, .headline p { text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+h2 button:hover, .lines button:hover, .notice-list button:hover { color: var(--blue); }
+.headline p { color: var(--secondary); font-size: 15px; line-height: 1.55; margin-top: 10px; word-break: keep-all; overflow-wrap: anywhere; }
+.lines { grid-area: lines; margin-top: 12px; min-width: 0; }
+.lines button { width: 100%; justify-content: space-between; color: var(--secondary); font-size: 14px; border-top: 1px solid var(--line); min-height: 37px; }
+.lines svg { color: var(--muted); }
+.lead { grid-row: span 2; display: flex; flex-direction: column; padding: 0 26px 24px; }
+.lead .photo { order: -1; margin: 0 -26px 17px; min-height: clamp(240px, 23vw, 325px); flex: 1; border-radius: 0; }
+.lead .headline { width: 100%; }
+.lead .photo :deep(img) { object-position: 50% 50%; }
+.lead h2 { font-size: clamp(27px, 2.45vw, 35px); }
+.lead p { font-size: 16px; }
+.start { margin-top: 22px; gap: 20px; font-size: 15px; }
+.ask { color: var(--blue); font-weight: 650; gap: 6px; }
+.feature .photo { min-height: clamp(130px, 12vw, 169px); }
+.digest { grid-template-areas: "pic by" "pic head" "pic lines"; grid-template-columns: 25% minmax(0,1fr); padding-block: 15px; gap: 0 17px; }
+.digest h2 { font-size: 19px; }
+.digest .byline { margin-bottom: 5px; }
+.digest .lines { margin-top: 8px; }
+.digest .lines button { min-height: 32px; }
+.pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.single { grid-template-columns: minmax(0, 680px); justify-content: center; }
+.empty { text-align: center; padding: 80px 20px; }
+.empty h2 { margin-bottom: 22px; }
+.notice-list { padding: 18px 24px; margin-top: 18px; }
+.notice-list button { width: 100%; justify-content: space-between; padding: 6px 0; color: var(--secondary); }
+@media (max-width: 1023px) {
+  .edition { padding: 16px 0 88px; }
+  .paper-grid { gap: 14px; }
+  .digest .byline time { display: none; }
+  nav button { padding: 9px 15px; font-size: 14px; }
+  .byline { font-size: 13px; gap: 6px; }
+  .feature { padding-inline: 15px; column-gap: 13px; }
+}
+@media (max-width: 820px) {
+  .paper-grid { grid-template-columns: minmax(0,1fr); }
+  .lead { padding: 0 18px 19px; }
+  .lead .photo { margin: 0 -18px 12px; min-height: clamp(194px, 53vw, 330px); }
+  .lead h2 { font-size: 25px; }
+  .lead p { font-size: 15px; }
+  .start { margin-top: 16px; }
+  .filters { margin-bottom: 14px; }
+  .filters label { font-size: 12px; }
+  .feature .photo { min-height: 108px; }
+  .feature .headline p { font-size: 13px; margin-top: 6px; }
+  .digest { grid-template-columns: 28% minmax(0,1fr); padding: 12px; column-gap: 12px; }
+  .digest .byline { margin-bottom: 2px; }
+  .digest h2 { font-size: 17px; }
+  .digest .lines button { font-size: 13px; }
+  .digest .category { display: none; }
+  time { font-size: 11px; }
+}
+</style>

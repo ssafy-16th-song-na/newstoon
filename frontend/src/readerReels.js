@@ -55,7 +55,7 @@ export async function loadReel(id, request = fetch, signal = AbortSignal.timeout
 
 export function feedRoute(path) {
   const [, section, category] = /^\/(home|reels)(?:\/(DOMESTIC|POLICY|ECONOMY|IT|SOCIETY|GLOBAL))?\/?$/.exec(path) ?? [];
-  return { section: section ?? "reels", category: category ?? "ALL" };
+  return { section: section ?? "home", category: category ?? "ALL" };
 }
 
 export function matchesCategory(toon, filter) {

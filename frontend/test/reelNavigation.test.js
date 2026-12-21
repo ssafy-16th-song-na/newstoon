@@ -4,7 +4,7 @@ import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createServer } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { isReaderInput, readerKey, useReelNavigation } from "../src/reelNavigation.js";
+import { adjacentArticle, createWheelStep, isReaderInput, playbackDelay, readerKey, useReelNavigation } from "../src/reelNavigation.js";
 import { loadReel, toReelCuts } from "../src/readerReels.js";
 import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
 import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
@@ -142,6 +142,10 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
     }));
     const cover = await show({ cover: true });
     assert.ok(cover.includes("[1] " + sample.source.publisher));
+    const dedicated = await show({ cover: true, toon: { ...toon, thumbnailUrl: "/images/cover.jpg" } });
+    assert.ok(dedicated.includes('src="/images/cover.jpg"'));
+    const fallback = await show({ cover: true, toon: { ...toon, thumbnailUrl: null } });
+    assert.ok(fallback.includes('src="' + toon.cuts[0].imageUrl + '"'));
     const scene = await show({});
     assert.ok(scene.includes(dialogue.trim()) && scene.includes("두 번째 화자입니다."));
     assert.match(scene, /data-caption/);
@@ -188,4 +192,68 @@ test("모션 감소를 설정한 독자는 새 기사에서도 수동으로 시�
   p.nextCut();
   p.resetSlides();
   assert.ok(p.cover.value && !p.isPlaying.value);
+});
+
+test("필터가 비거나 한 건이면 기사 이동으로 같은 기사를 다시 열지 않는다", () => {
+  for (const count of [0, 1]) {
+    for (const delta of [-1, 1]) assert.equal(adjacentArticle(0, delta, count), null);
+  }
+  assert.equal(adjacentArticle(2, 1, 3), 0);
+  assert.equal(adjacentArticle(0, -1, 3), 2);
+  const player = useReelNavigation();
+  player.showEnding();
+  let calls = 0;
+  player.navigate({ key: "ArrowRight", preventDefault() {} }, assert.fail, () => calls++, true);
+  assert.equal(calls, 1);
+  assert.equal(player.ending.value, true);
+});
+
+test("휠 임계값과 연속 입력 제한을 적용하고 확대·입력·패널 스크롤은 통과시킨다", () => {
+  const step = createWheelStep();
+  const move = (timeStamp, deltaY, extra) => step({ timeStamp, deltaY, deltaX: 0, preventDefault() {}, ...extra });
+  assert.equal(move(0, 15), 0);
+  assert.equal(move(14, 30), 1);
+  assert.equal(move(38, 100), 0);
+  assert.equal(move(120, 80), 0);
+  assert.equal(move(350, 3, { deltaMode: 1 }), 1);
+  assert.equal(move(361, -1, { deltaMode: 2 }), -1);
+  for (const extra of [{ ctrlKey: true }, { deltaX: 1000 }, { target: { isContentEditable: true } },
+    { target: { closest: selector => selector.includes("data-reader-scroll") } }]) {
+    assert.equal(move(560, 100, { ...extra, preventDefault: assert.fail }), 0);
+  }
+});
+
+test("자동 넘김은 재생 중에만 작동하고 출처 뒤에만 6초간 대기한다", () => {
+  const active = { viewMode: "reels", isPlaying: true, autoPlaySeconds: 5 };
+  assert.equal(playbackDelay(active, true), 5000);
+  assert.equal(playbackDelay(active, false), 0);
+  for (const props of [{ blocked: true }, { isRemixing: true }, { viewMode: "grid" }, { isPlaying: false }, { ending: true }]) {
+    assert.equal(playbackDelay({ ...active, ...props }, true), 0);
+  }
+  const end = { ...active, ending: true, isPlaying: false, continueAfterEnd: true };
+  assert.equal(playbackDelay(end, true), 6000);
+  assert.equal(playbackDelay({ ...end, blocked: true }, true), 0);
+  assert.equal(playbackDelay({ ...end, continueAfterEnd: false }, true), 0);
+});
+
+test("홈은 기사 수에 따라 대표·주요·후속 기사를 중복 없이 배치한다", async t => {
+  const vite = await createServer({
+    configFile: false, plugins: [vue()], appType: "custom", optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const { default: home } = await vite.ssrLoadModule("/src/components/HomeFeedView.vue");
+  const sample = await loadReel(policy.id, async () => Response.json(policy));
+  for (const count of [0, 1, 2, 3, 5]) {
+    const toons = Array.from({ length: count }, (_, i) => ({ ...sample, id: String(i + 1), title: "기사" + i }));
+    const html = await renderToString(createSSRApp(home, { toons, categories: [], category: "ALL" }));
+    assert.equal(html.match(/<article\b/g)?.length ?? 0, count);
+    for (const toon of toons) assert.equal(html.split(toon.title + " 읽기").length, 2);
+    if (count === 0) assert.match(html, /조건에 맞는 기사가 없어요/);
+    if (count >= 3) {
+      assert.equal(html.match(/class="lead"/g)?.length, 1);
+      assert.equal(html.match(/class="feature"/g)?.length, 2);
+      assert.equal(html.match(/class="digest"/g)?.length ?? 0, count - 3);
+    }
+  }
 });

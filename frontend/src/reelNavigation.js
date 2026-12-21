@@ -92,19 +92,54 @@ export function useReelNavigation(initialMode, reduced = motionReduced) {
     else activeCutIndex.value = adjacentCut(activeCutIndex.value, -1);
   }
 
-  function navigate(event, previousArticle, nextArticle) {
+  function navigate(event, previousArticle, nextArticle, crossArticles = false) {
     const action = readerKey(event, viewMode.value === "grid");
     if (!action) return;
     event.preventDefault();
     switch (action) {
       case "previousArticle": return previousArticle();
       case "nextArticle": return nextArticle();
-      case "previousCut": previousCut(); break;
-      case "nextCut": nextCut(); break;
+      case "previousCut": return crossArticles && cover.value ? previousArticle() : previousCut();
+      case "nextCut": return crossArticles && ending.value ? nextArticle() : nextCut();
       case "openCut": selectCut(activeCutIndex.value); break;
       case "play": togglePlay(); break;
     }
   }
 
   return { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut };
+}
+
+export function adjacentArticle(index, delta, count) {
+  if (count < 2) return null;
+  return (index + delta + count) % count;
+}
+
+// Touchpads emit many increasingly small events after a single wheel gesture.
+export function createWheelStep() {
+  let last = -Infinity;
+  let total = 0;
+  let moved = false;
+  return event => {
+    const { deltaY, deltaX, deltaMode, timeStamp } = event;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+        !deltaY || Math.abs(deltaX) > Math.abs(deltaY) || isReaderInput(event.target) ||
+        event.target?.closest?.("[data-reader-scroll]")) return 0;
+    event.preventDefault();
+    if (timeStamp - last > 180 || Math.sign(total) !== Math.sign(deltaY)) {
+      total = 0;
+      moved = false;
+    }
+    last = timeStamp;
+    total += deltaY * (deltaMode === 1 ? 18 : deltaMode === 2 ? 600 : 1);
+    if (moved || Math.abs(total) < 44) return 0;
+    moved = true;
+    return Math.sign(total);
+  };
+}
+
+export function playbackDelay({ blocked, isPlaying, isRemixing, viewMode, ending, continueAfterEnd, autoPlaySeconds }, visible) {
+  if (!visible || blocked || isRemixing || viewMode !== "reels") return 0;
+  if (ending) return continueAfterEnd ? 6000 : 0;
+  if (!isPlaying) return 0;
+  return [2.5, 3.5, 5].includes(autoPlaySeconds) ? autoPlaySeconds * 1000 : 3500;
 }

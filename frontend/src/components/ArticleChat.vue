@@ -1,14 +1,15 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { ArrowUpRight, MessageSquare, RefreshCw, RotateCcw, Send } from "lucide-vue-next";
-import { useChatSuggestions, validQuestion } from "../readerChat.js";
+import { questionWithCut, useChatSuggestions, validQuestion } from "../readerChat.js";
 
 const props = defineProps({
+  cut: Object,
   chat: { type: Object, required: true },
 });
-const { state, send, reset } = props.chat;
+const { state, send, sendInput, reset } = props.chat;
 const log = ref(null);
-const length = computed(() => [...state.input].length);
+const length = computed(() => [...questionWithCut(state.input, props.cut)].length);
 const { state: suggestions, retry } = useChatSuggestions(props.chat.currentId);
 
 watch(() => [state.messages, state.loading], () => {
@@ -21,10 +22,10 @@ watch(() => [state.messages, state.loading], () => {
 </script>
 
 <template>
-  <section class="space-y-3 text-[13px] text-[#171717] dark:text-[#EDEDEA]">
+  <section class="space-y-3 text-[14px] text-[var(--ink)]">
     <div class="flex items-center justify-between">
       <h2 class="flex items-center gap-2 font-bold">
-        <MessageSquare class="size-4" /> 기사 내용 바로 묻기
+        <MessageSquare class="size-4" /> 기사에서 근거 찾기
       </h2>
       <button type="button" class="inline-flex items-center gap-1 text-xs opacity-75 hover:underline"
         aria-label="대화 초기화" @click="reset">
@@ -32,7 +33,7 @@ watch(() => [state.messages, state.loading], () => {
       </button>
     </div>
 
-    <div class="rounded-lg border border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#161513]">
+    <div class="rounded-2xl border border-[var(--line)] bg-[var(--soft)]">
       <div ref="log" role="log" aria-label="기사 질문과 답변"
         class="relative p-3.5 space-y-3 max-h-[42vh] overflow-y-auto scrollbar-thin">
         <p v-if="!state.messages.length" class="text-xs leading-relaxed text-[#66645C] dark:text-[#B6B4AA]">
@@ -40,12 +41,12 @@ watch(() => [state.messages, state.loading], () => {
         </p>
         <div v-for="(msg, i) in state.messages" :key="i" class="flex items-start gap-2.5">
           <span class="size-5 rounded text-[11px] font-bold grid place-items-center shrink-0 text-white mt-1"
-            :class="msg.role === 'user' ? 'bg-[#262522]' : 'bg-[#C53720]'">
+            :class="msg.role === 'user' ? 'bg-[#262522]' : 'bg-[#2272eb]'">
             {{ msg.role === 'user' ? 'Q' : 'A' }}
           </span>
           <div class="flex-1 min-w-0 rounded-md px-3 py-2 leading-relaxed [overflow-wrap:anywhere]"
-            :class="msg.role === 'user' ? 'bg-white dark:bg-[#22211E]' : 'bg-[#F2F0E9] dark:bg-[#262522]'">
-            <p v-if="msg.label" class="mb-1 font-bold text-[11.5px] text-[#AE321F] dark:text-[#FF9986]">
+            :class="msg.role === 'user' ? 'bg-white dark:bg-[#22211E]' : 'bg-[var(--tint)]'">
+            <p v-if="msg.label" class="mb-1 font-bold text-[11.5px] text-[var(--blue)]">
               {{ msg.label }}
             </p>
             <p class="whitespace-pre-line">{{ msg.text }}</p>
@@ -78,6 +79,7 @@ watch(() => [state.messages, state.loading], () => {
 
       <div class="px-3.5 pb-3 text-xs leading-relaxed">
         <div v-if="suggestions.status === 'ready'" role="group" aria-label="추천 질문" class="grid gap-1.5">
+          <p v-if="cut" class="font-bold">기사 전체 추천 질문</p>
           <button v-for="q in suggestions.questions" :key="q" type="button" :disabled="state.loading"
             class="flex gap-2 items-start border border-current/20 rounded-md px-2.5 py-1.5 text-left break-keep [overflow-wrap:anywhere] hover:border-current disabled:opacity-50"
             @click="send(q)">
@@ -92,18 +94,18 @@ watch(() => [state.messages, state.loading], () => {
         </div>
         <p v-else role="status">이 기사에는 아직 근거가 확인된 추천 질문이 없어요.</p>
       </div>
-      <form class="border-t border-current/10 p-2.5 rounded-b-lg bg-white dark:bg-[#1A1917]"
-        @submit.prevent="send(state.input)">
+      <form class="border-t border-current/10 p-2.5 rounded-b-2xl bg-[var(--paper)]"
+        @submit.prevent="sendInput(cut)">
         <div class="flex items-center gap-2">
           <input v-model="state.input" type="text" aria-label="기사 질문" :aria-invalid="length > 300"
-            placeholder="기사 속 조건이나 용어를 물어보세요"
-            class="min-w-0 flex-1 bg-[#F6F5F0] dark:bg-[#242320] rounded-md px-3 py-2" />
-          <button type="submit" :disabled="!validQuestion(state.input) || state.loading"
-            class="grid place-items-center size-9 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-white dark:text-[#141413] disabled:opacity-30"
+            :placeholder="cut ? cut.cutOrder + '컷에 대해 물어보세요' : '기사 속 조건이나 용어를 물어보세요'"
+            class="min-w-0 flex-1 bg-[var(--soft)] rounded-xl px-3 py-2" />
+          <button type="submit" :disabled="!validQuestion(state.input) || length > 300 || state.loading"
+            class="grid place-items-center size-10 rounded-xl bg-[#2272eb] text-white disabled:opacity-30"
             aria-label="질문 보내기"><Send class="size-4" /></button>
         </div>
         <p v-if="length > 250" class="text-right text-xs mt-1" :class="{ 'text-red-600': length > 300 }"
-          role="status">{{ length }} / 300자</p>
+          role="status">{{ cut ? "컷 대사 포함 " : "" }}{{ length }} / 300자</p>
       </form>
     </div>
   </section>
