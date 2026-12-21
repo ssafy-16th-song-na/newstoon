@@ -43,3 +43,66 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@font-face {
+  font-family: Pretendard;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
+}
+
+:root {
+  --background: #eef1f5;
+  --paper: #fff;
+  --soft: #f3f5f8;
+  --line: #e8ebf0;
+  --ink: #191f28;
+  --secondary: #4e5968;
+  --muted: #697586;
+  --blue: #1769df;
+  --tint: #eaf3ff;
+  --shadow: 0 2px 8px #20385206, 0 1px 2px #20385206;
+}
+:root.dark {
+  color-scheme: dark;
+  --background: #11151c;
+  --paper: #1d232e;
+  --soft: #282f3b;
+  --line: #343c48;
+  --ink: #f2f4f7;
+  --secondary: #c5cdd8;
+  --muted: #a4afbf;
+  --blue: #81b6ff;
+  --tint: #203c61;
+}
+.reader-app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  color: var(--ink);
+  background: var(--background);
+  font-family: Pretendard, "Noto Sans KR", sans-serif;
+  letter-spacing: -.02em;
+}
+.reader-app :where(button:not(:disabled), select) { cursor: pointer; }
+.reader-app :where(button:disabled) { cursor: default; opacity: .45; }
+.reader-app :where(button, a, select):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.reader-app ::selection { background: #3182f644; color: inherit; }
+.page-width { width: min(1260px, 92.5%); margin-inline: auto; }
+.round-action {
+  display: grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  position: relative;
+  place-items: center;
+  color: var(--secondary);
+  border-radius: 50%;
+}
+.round-action svg { width: 21px; height: 21px; stroke-width: 1.9; }
+.round-action:is(:hover, [aria-expanded=true], [aria-pressed=true]) { color: var(--blue); background: var(--tint); }
+.action-blue { background: #216fe4; color: white; font-weight: 700; border-radius: 13px; padding: 12px 18px; display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+.action-blue:hover { background: #115fce; }
+@media (max-width: 640px) {
+  .page-width { width: calc(100% - 28px); }
+}
