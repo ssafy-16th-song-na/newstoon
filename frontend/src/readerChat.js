@@ -37,6 +37,14 @@ export async function askArticle(id, question, signal, request = fetch) {
   return { text: answer, citations, label: citations.length ? "AI 답변" : "AI 배경 설명" };
 }
 
+// The chat API accepts one question. Keep the full question and count the cut text in its limit.
+export function questionWithCut(value, cut) {
+  if (!cut) return value;
+  const quote = [...cut.primaryDialogue.trim()];
+  const excerpt = quote.length > 85 ? quote.slice(0, 84).join("") + "…" : quote.join("");
+  return `[${cut.cutOrder}컷] "${excerpt}"\n${value}`;
+}
+
 export function validQuestion(value) {
   return Boolean(value.trim()) && [...value].length <= 300;
 }
