@@ -4,7 +4,7 @@ import test from "node:test";
 import express from "express";
 import { effectScope, ref } from "vue";
 import { adminProxy } from "../adminProxy.js";
-import { askArticle, loadSuggestions, useChatSuggestions, useReaderChat, validQuestion } from "../src/readerChat.js";
+import { askArticle, loadSuggestions, questionWithCut, useChatSuggestions, useReaderChat, validQuestion } from "../src/readerChat.js";
 import { loadReels, feedRoute, matchesCategory } from "../src/readerReels.js";
 import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
 import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
@@ -275,4 +275,22 @@ test("잘못된 인증 응답과 재로그인 전의 만료 콜백을 무시한�
   timer.cancel();
   queue[2].fn();
   assert.equal(expired, 1);
+});
+
+test("컷 질문에만 선택한 장면을 붙이고 본문과 함께 300자 제한을 검사한다", async t => {
+  const cut = { cutOrder: 3, primaryDialogue: "환경 정보를 확인해요." };
+  const question = "어디에서 확인할까요?";
+  const sent = [];
+  const chat = session(t, async (_, text) => {
+    sent.push(text);
+    return { text: "본문", citations: [source] };
+  });
+  await chat.send(questionWithCut(question, cut));
+  await chat.send(questionWithCut(question));
+  assert.deepEqual(sent, ['[3컷] "환경 정보를 확인해요."\n' + question, question]);
+  assert.equal(chat.state.messages[1].citations[0].publisher, "발행처");
+  assert.equal(validQuestion(questionWithCut("가".repeat(300), cut)), false);
+  const long = questionWithCut(question, { ...cut, primaryDialogue: "🌏".repeat(400) });
+  assert.equal(validQuestion(long), true);
+  assert.ok(long.endsWith(question));
 });
