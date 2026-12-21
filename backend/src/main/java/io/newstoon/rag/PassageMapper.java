@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Mapper
 interface PassageMapper {
@@ -64,4 +65,16 @@ interface PassageMapper {
              ORDER BY d.document_key, p.passage_id, p.part_no
             """)
     List<Candidate> current(long toonId, String encoder);
+
+    record ArticleContext(String toonTitle, String toonSummary, String articleTitle, String body,
+                          String publisher, String author, LocalDate publishedDate, String sourceLang) {}
+
+    @Select("""
+            SELECT n.title AS toon_title, n.summary AS toon_summary, a.title AS article_title,
+                   a.body, a.publisher, a.author, a.published_date, a.source_lang
+              FROM newstoon n
+              JOIN article a ON a.article_id = n.article_id
+             WHERE n.toon_id = #{toonId}
+            """)
+    Optional<ArticleContext> articleContext(long toonId);
 }

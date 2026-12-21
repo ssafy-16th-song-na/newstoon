@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -80,12 +81,29 @@ public class PassageIndex {
         var query = LocalEmbedding.encode(question);
         if (query.isEmpty()) return List.of();
         return mapper.current(toonId, LocalEmbedding.ENCODER).stream()
-                .map(p -> new Hit(p.documentId(), p.documentVersion(), p.passageId(), p.partNo(),
-                        p.locator(), p.passageText(), LocalEmbedding.cosine(query, p.features()),
-                        new Source(p.documentKey(), p.kind(), p.title(), p.publisher(), p.sourceUrl(), p.updatedOn())))
+                .map(p -> toHit(p, LocalEmbedding.cosine(query, p.features())))
                 .filter(hit -> hit.score() > 0)
                 .sorted(Comparator.comparingDouble(Hit::score).reversed())
                 .limit(limit)
                 .toList();
+    }
+
+    /** 현재 뉴스툰에 연결된 유효 근거 문단을 순서대로 최대 limit건까지 반환한다. */
+    List<Hit> all(long toonId, int limit) {
+        if (limit < 1) throw new IllegalArgumentException("문단 수는 양수여야 합니다.");
+        return mapper.current(toonId, LocalEmbedding.ENCODER).stream()
+                .limit(limit)
+                .map(p -> toHit(p, 0.0))
+                .toList();
+    }
+
+    Optional<PassageMapper.ArticleContext> articleContext(long toonId) {
+        return mapper.articleContext(toonId);
+    }
+
+    private static Hit toHit(PassageMapper.Candidate p, double score) {
+        return new Hit(p.documentId(), p.documentVersion(), p.passageId(), p.partNo(),
+                p.locator(), p.passageText(), score,
+                new Source(p.documentKey(), p.kind(), p.title(), p.publisher(), p.sourceUrl(), p.updatedOn()));
     }
 }
