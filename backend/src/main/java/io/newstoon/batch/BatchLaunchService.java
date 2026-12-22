@@ -13,6 +13,7 @@ import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.batch.core.launch.support.TaskExecutorJobOperator;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,8 @@ final class BatchLaunchService implements SmartInitializingSingleton {
     private final BatchExecutionMapper mapper;
     private final GmsRunGuard guard;
     private final TaskExecutorJobOperator operator = new TaskExecutorJobOperator();
+    @Value("${newstoon.batch.recover-on-startup:true}")
+    private boolean recoverOnStartup = true;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("toon-batch").factory());
 
     BatchLaunchService(NewsToonCreateJob job, JobRepository jobs, BatchExecutionMapper mapper,
@@ -50,7 +53,8 @@ final class BatchLaunchService implements SmartInitializingSingleton {
 
     @Override
     public void afterSingletonsInstantiated() {
-        // 로컬 H2 파일은 한 프로세스만 연다. 서버가 요청을 받기 전, 비정상 종료된 실행의 상태만 정리한다.
+        // 공유 DB의 다른 서버가 실행 중인 작업은 복구 대상으로 취급하지 않는다.
+        if (!recoverOnStartup) return;
         for (String name : JOBS) {
             Long interrupted = mapper.running(name);
             if (interrupted != null) operator.recover(jobs.getJobExecution(interrupted));

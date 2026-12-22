@@ -20,7 +20,7 @@ const jar = join(backend, "target/newstoon-api-0.1.0-SNAPSHOT.jar");
 const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin/java") : "java";
 const variants = join(repo, "docs/api/verify-variants.mjs");
 const host = "127.0.0.1";
-const api = "http://" + host + ":8080";
+const api = "http://" + host + ":8000";
 const web = "http://" + host + ":3000";
 const text = file => readFileSync(file, "utf8");
 const json = file => JSON.parse(text(file));
@@ -52,7 +52,7 @@ function runtime(build) {
 }
 
 async function freePorts() {
-  for (const port of [8080, 3000]) {
+  for (const port of [8000, 3000]) {
     const listener = createServer();
     await new Promise((ok, reject) => {
       listener.once("error", () => reject(new Error(port + " 포트를 사용할 수 없습니다. 기존 서버를 확인한 후 다시 실행하세요.")));
@@ -177,7 +177,7 @@ async function start(id) {
   }
   try {
     launch(java, ["-jar", jar, "--spring.profiles.active=local", "--spring.config.location=classpath:/application.yml",
-      "--server.address=" + host, "--server.port=8080", "--spring.batch.job.enabled=false",
+      "--server.address=" + host, "--server.port=8000", "--spring.batch.job.enabled=false",
       "--spring.batch.jdbc.initialize-schema=never", "--spring.datasource.url=jdbc:h2:file:./db/news;IFEXISTS=TRUE;WRITE_DELAY=0",
       "--NEWSTOON_UPLOAD_ROOT=./uploads", "--NEWSTOON_GMS_ENABLED=false", "--NEWSTOON_VARIANT_LOCAL_PORT=0"]);
     launch(process.execPath, [join(frontend, "server.js"), "--offline-demo"], { NODE_ENV: "production", PORT: "3000", HOST: host });

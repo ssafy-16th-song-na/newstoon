@@ -117,15 +117,29 @@ public final class TeamSeed {
     }
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 2) throw new IllegalArgumentException("node scripts/seed.mjs setup <ZIP>");
+        boolean postgres = args.length == 3 && "--postgres".equals(args[2]);
+        if (args.length != 2 && !postgres) throw new IllegalArgumentException("TeamSeed <manifest> <ZIP> [--postgres]");
         var items = JSON.readValue(Path.of(args[0]).toFile(), Item[].class);
         var app = new SpringApplication(NewsToonApplication.class);
         app.setWebApplicationType(WebApplicationType.NONE);
         try (var zip = new ZipFile(args[1]);
-             var context = app.run("--spring.profiles.active=local",
-                     "--spring.config.location=classpath:/application.yml,optional:file:./application-local.yml,optional:file:./config/application-local.yml",
+             var context = app.run("--spring.profiles.active=" + (postgres ? "postgres" : "local"),
+                     "--spring.config.location=classpath:/application.yml" + (postgres ? "" :
+                             ",optional:file:./application-local.yml,optional:file:./config/application-local.yml"),
+                     "--newstoon.batch.recover-on-startup=false",
+                     "--spring.sql.init.mode=" + (postgres ? "never" : "always"),
+                     "--spring.batch.jdbc.initialize-schema=" + (postgres ? "never" : "always"),
                      "--spring.batch.job.enabled=false", "--NEWSTOON_GMS_ENABLED=false", "--NEWSTOON_CHAT_ENABLED=false",
                      "--spring.main.banner-mode=off", "--logging.level.root=WARN")) {
+            if (postgres) {
+                var db = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+                if (!Boolean.TRUE.equals(db.queryForObject("""
+                        SELECT current_database() = 'newstoon' AND current_schema() = 'public'
+                           AND NOT EXISTS (SELECT 1 FROM batch_job_execution WHERE status IN ('STARTING','STARTED','STOPPING'))
+                        """, Boolean.class))) {
+                    throw new IllegalStateException("대상 DB 이름, 스키마와 배치 진행 상태를 확인하세요.");
+                }
+            }
             var result = new TeamSeed(context).sync(List.of(items), zip);
             System.out.printf("팀 자료 %d편 확인 · 신규 %d편 · 추가 화풍 %d세트 · 근거 신규 %d건, 보완 %d건%n",
                     items.length, result.articles(), result.variants(), result.documents(), result.updated());

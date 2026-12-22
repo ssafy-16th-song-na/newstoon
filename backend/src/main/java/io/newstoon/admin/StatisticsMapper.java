@@ -18,9 +18,9 @@ interface StatisticsMapper {
     record Band(String ageGroup, long members) { }
 
     String FILTER = """
-              AND (#{filter.provider} IS NULL OR d.source_provider = #{filter.provider})
-              AND (#{filter.category} IS NULL OR d.category = #{filter.category})
-              AND (#{filter.toonId} IS NULL OR d.toon_id = #{filter.toonId})
+              AND (CAST(#{filter.provider} AS VARCHAR) IS NULL OR d.source_provider = #{filter.provider})
+              AND (CAST(#{filter.category} AS VARCHAR) IS NULL OR d.category = #{filter.category})
+              AND (CAST(#{filter.toonId} AS BIGINT) IS NULL OR d.toon_id = #{filter.toonId})
             """;
 
     // 집계가 완료된 날만 반환한다. 필터에 일치하는 시청이 없는 날도 0건으로 남긴다.

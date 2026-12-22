@@ -153,7 +153,7 @@ class CommentApiTest extends InteractionApiFixture {
         byte[] image = Files.readAllBytes(last);
         try {
             Files.delete(last);
-            db.update("UPDATE newstoon SET generation_source='LOCAL' WHERE toon_id = ?", policy);
+            db.update("UPDATE newstoon SET generation_source='LOCAL' WHERE toon_id = ?", Long.parseLong(policy));
             for (String toon : List.of("1", policy, global)) {
                 assertEquals("TOON_NOT_FOUND", send(path(toon), null, null, 404).get("code").asString());
                 assertEquals("TOON_NOT_FOUND", send(path(toon), first, body("글"), 404).get("code").asString());
@@ -162,7 +162,7 @@ class CommentApiTest extends InteractionApiFixture {
             assertEquals(204, delete(id, first).statusCode());
         } finally {
             Files.write(last, image);
-            db.update("UPDATE newstoon SET generation_source='PREGENERATED' WHERE toon_id = ?", policy);
+            db.update("UPDATE newstoon SET generation_source='PREGENERATED' WHERE toon_id = ?", Long.parseLong(policy));
         }
     }
 

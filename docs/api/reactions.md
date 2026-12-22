@@ -71,7 +71,7 @@ Invoke-RestMethod -Method Post -Uri "$url/like" -Headers $headers
 
 ## 한 줄 댓글
 
-[Spring Boot](../../backend/src/main/java/io/newstoon/feed/FeedController.java)의 기본 주소는 `http://127.0.0.1:8080`이다. [로그인](auth.md)한 회원은 `Authorization: Bearer <accessToken>`을 보낸다.
+[Spring Boot](../../backend/src/main/java/io/newstoon/feed/FeedController.java)의 기본 주소는 `http://127.0.0.1:8000`이다. [로그인](auth.md)한 회원은 `Authorization: Bearer <accessToken>`을 보낸다.
 
 | 요청 | 인증 | 성공 결과 |
 | --- | --- | --- |

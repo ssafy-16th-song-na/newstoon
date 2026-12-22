@@ -4,7 +4,7 @@
 
 ## 실제 Spring Boot 연동
 
-1. [로컬 실행](../../README.md#로컬-실행)과 [관리자 계정 준비](auth.md#로컬에서-확인하기)를 따른다. Spring Boot는 `127.0.0.1:8080`, Express는 `127.0.0.1:3000`으로 실행한다. 별도 관리자 초기 암호나 최초 설정 화면은 없다.
+1. [로컬 실행](../../README.md#로컬-실행)과 [관리자 계정 준비](auth.md#로컬에서-확인하기)를 따른다. Spring Boot는 `127.0.0.1:8000`, Express는 `127.0.0.1:3000`으로 실행한다. 별도 관리자 초기 암호나 최초 설정 화면은 없다.
 2. 로그인 창에서 **관리자 로그인**을 선택하거나 [배치 현황](http://127.0.0.1:3000/admin/batch)으로 이동한다. `/admin`도 배치 탭을 연다. [회원 관리](auth.md#관리자-회원-api)는 Spring Boot 회원을 조회한다. `/admin/notices`에서 [공지를 작성하고 게시](notices.md)한다. `/admin/stats`는 기존 로컬 데이터를 유지한다. 독자 인증은 #15에서 연결한다.
 3. 정책브리핑 또는 Global Voices를 선택해 **MOCK**으로 수동 실행한다. [실행 ID](#배치-실행-요청)를 받으면 `/admin/batch/{executionId}`를 연다. 새로고침해도 같은 ID를 조회한다. [이력](#배치-실행-이력)의 단계별 기록에서 읽기·쓰기·제외 수와 실패 사유를 확인한다. 실패 필터에는 차단 이력도 포함된다.
 4. 진행 중에는 새 실행을 잠그고 2초마다 해당 ID의 상세만 갱신한다. 접수 응답이 유실되면 이력을 먼저 확인한다. 최초 실행의 공급원과 모드별 요청 키를 탭의 `sessionStorage`에 보관해 같은 조건 재요청에 재사용한다. 자동으로 다시 전송하지 않는다.
@@ -45,7 +45,7 @@
 웹 서버가 켜진 상태에서 PowerShell의 `$session`에 로그인 응답을 저장한다. 아래 예시는 외부 통신 없이 해외 샘플을 처리한다.
 
 ```powershell
-$base = 'http://127.0.0.1:8080'
+$base = 'http://127.0.0.1:8000'
 $headers = @{ Authorization = "Bearer $($session.accessToken)" }
 $headers['Idempotency-Key'] = [guid]::NewGuid().ToString()
 $receipt = Invoke-RestMethod -Method Post -Uri "$base/api/batch/run" -Headers $headers -ContentType 'application/json' -Body '{"provider":"GLOBAL_VOICES"}'
@@ -111,7 +111,7 @@ Invoke-RestMethod -Uri $detail -Headers $headers
 3. 아래 명령으로 최신 뉴스툰 생성 이력과 개별 실행을 확인한다. 화면에서는 목록에서 선택한 `executionId`를 보관하고 실행 중인 동안 해당 상세만 갱신한다.
 
 ```powershell
-$base = 'http://127.0.0.1:8080/api/admin/batch/executions'
+$base = 'http://127.0.0.1:8000/api/admin/batch/executions'
 $headers = @{ Authorization = "Bearer $($session.accessToken)" }
 $page = Invoke-RestMethod -Uri "${base}?jobName=newsToonCreateJob&size=10" -Headers $headers
 $page.items | Select-Object executionId, jobName, status, result, startedAt, endedAt

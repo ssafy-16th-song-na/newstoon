@@ -14,7 +14,7 @@ public final class StatisticsDemo {
         var root = Files.createTempDirectory(Files.createDirectories(Path.of("target")), "statistics-demo-");
         var demo = new StatisticsApiTest();
         try {
-            demo.startServer(root.toAbsolutePath(), 8080, input);
+            demo.startServer(root.toAbsolutePath(), 8000, input);
             demo.operator();
             demo.replaySample();
             demo.verifySample();

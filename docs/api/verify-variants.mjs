@@ -53,7 +53,7 @@ if (process.argv[2] === "--paths") {
   process.exit(0);
 }
 
-const port = Number(process.argv[2] ?? 8080);
+const port = Number(process.argv[2] ?? 8000);
 assert.ok(Number.isInteger(port) && port > 0 && port < 65536);
 async function get(path, status = 200) {
   assert.ok(path.startsWith("/"));

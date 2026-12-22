@@ -2,7 +2,7 @@
 
 ## 시연용 공지와 회원 등록
 
-일반 개발 DB와 분리된 `data/newstoon-demo/`에서만 아래 자료를 만든다. 저장소 루트에서 3000·8080 포트를 비운 뒤 실행한다. `scripts/seed.mjs setup`은 개발용 기사만 등록한다.
+일반 개발 DB와 분리된 `data/newstoon-demo/`에서만 아래 자료를 만든다. 저장소 루트에서 3000·8000 포트를 비운 뒤 실행한다. `scripts/seed.mjs setup`은 개발용 기사만 등록한다.
 
 ```powershell
 node demo.mjs setup "../NewsToon-Images-11.zip"

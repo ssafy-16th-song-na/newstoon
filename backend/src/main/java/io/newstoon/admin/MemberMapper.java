@@ -18,10 +18,10 @@ interface MemberMapper {
     String SELECT = "SELECT user_id, email, nickname, role, status, created_at, preferred_style_key FROM users ";
     // LIKE 패턴을 받지 않으므로 이메일의 %와 _도 일반 문자로 검색한다.
     String FILTER = """
-            WHERE (#{role} IS NULL OR role = #{role})
-              AND (#{status} IS NULL OR status = #{status})
-              AND (#{q} = '' OR LOCATE(LOWER(#{q}), LOWER(nickname)) > 0
-                             OR LOCATE(LOWER(#{q}), LOWER(email)) > 0)
+            WHERE (CAST(#{role} AS VARCHAR) IS NULL OR role = #{role})
+              AND (CAST(#{status} AS VARCHAR) IS NULL OR status = #{status})
+              AND (#{q} = '' OR POSITION(LOWER(#{q}) IN LOWER(nickname)) > 0
+                             OR POSITION(LOWER(#{q}) IN LOWER(email)) > 0)
             """;
 
     @Select("SELECT COUNT(*) FROM users " + FILTER)

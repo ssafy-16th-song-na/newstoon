@@ -298,7 +298,7 @@ test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 �
   assert.equal((await post("/api/batch/other", mock, session)).status, 404);
   assert.equal((await post("/api/batch/run", mock, session)).status, 202);
   assert.equal(upstream.length, 3);
-  assert.equal(upstream[2].url, "http://127.0.0.1:8080/api/batch/run");
+  assert.equal(upstream[2].url, "http://127.0.0.1:8000/api/batch/run");
   assert.deepEqual(upstream[2].headers, { Authorization: "Bearer fixture-token",
     "Content-Type": "application/json", "Idempotency-Key": session["Idempotency-Key"] });
   const stats = "/api/batch/statistics";
@@ -306,7 +306,7 @@ test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 �
   assert.equal((await post(stats, day)).status, 401);
   assert.equal((await post(stats, day, { ...session, Origin: "https://other.test" })).status, 403);
   assert.equal((await post(stats, day, session)).status, 202);
-  assert.equal(upstream.at(-1).url, "http://127.0.0.1:8080" + stats);
+  assert.equal(upstream.at(-1).url, "http://127.0.0.1:8000" + stats);
   assert.deepEqual(upstream.at(-1).headers, upstream[2].headers);
   assert.deepEqual(JSON.parse(upstream.at(-1).body), day);
   const report = "/api/admin/statistics";
@@ -320,7 +320,7 @@ test("프록시는 관리자만 허용하고 JWT를 숨기며 로그아웃 후 �
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(upstream.at(-1).method, "GET");
     assert.deepEqual(upstream.at(-1).headers, { Authorization: "Bearer fixture-token" });
-    assert.equal(upstream.at(-1).url, "http://127.0.0.1:8080" + path + query);
+    assert.equal(upstream.at(-1).url, "http://127.0.0.1:8000" + path + query);
   }
   assert.equal((await post(report, day, session)).status, 404);
   assert.equal((await fetch(base + report + "/raw", { headers: { ...headers, ...session } })).status, 404);

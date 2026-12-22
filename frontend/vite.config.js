@@ -16,6 +16,7 @@ export default defineConfig({
     },
   },
   server: {
+    ws: { host: "127.0.0.1" },
     hmr,
     watch: hmr ? {} : null,
   },

@@ -220,7 +220,7 @@ test("관리자 프록시는 회원 조회와 상태 PATCH만 전달하고 응�
   await assert.rejects(adminPatch(path, { status: "SUSPENDED" }), /관리자 계정/);
   await assert.rejects(adminApi(api + "/2"), /회원을 찾을 수 없습니다/);
   await assert.rejects(adminApi(api + "?q=invalid"), /254자/);
-  assert.equal(calls[0][0], "http://127.0.0.1:8080" + api + "?q=a%2Bb");
+  assert.equal(calls[0][0], "http://127.0.0.1:8000" + api + "?q=a%2Bb");
   assert.equal(calls[1][1].headers.Authorization, "Bearer fixture-token");
   assert.deepEqual(JSON.parse(calls[1][1].body), { status: "SUSPENDED" });
   for (const [method, url] of [["POST", path], ["PATCH", api + "/1/role"], ["DELETE", api + "/1"]]) {

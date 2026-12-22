@@ -1,5 +1,6 @@
 package io.newstoon.image;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -31,6 +32,7 @@ public final class PanelStore {
     private static final List<String> NAMES = List.of("01.jpg", "02.jpg", "03.jpg", "04.jpg");
     private static final Pattern THUMBNAIL = Pattern.compile("/images/toons/([A-Za-z0-9_-]+)/01[.]jpg");
     private final Path root;
+    private final PublishedPanels published;
     // 시연 자료 20~30건의 목록 및 이미지 조회 시 검증한 파일의 지문만 보관한다.
     private final Map<Path, byte[]> verified = Collections.synchronizedMap(new LinkedHashMap<>() {
         @Override
@@ -39,8 +41,15 @@ public final class PanelStore {
         }
     });
 
-    public PanelStore(@Value("${NEWSTOON_UPLOAD_ROOT:./uploads}") String directory) {
+    public PanelStore(String directory) {
+        this(directory, "");
+    }
+
+    @Autowired
+    public PanelStore(@Value("${NEWSTOON_UPLOAD_ROOT:./uploads}") String directory,
+                      @Value("${newstoon.media.origin:}") String origin) {
         root = Path.of(directory).toAbsolutePath().normalize();
+        published = origin.isBlank() ? null : new PublishedPanels(origin);
     }
 
     /** MOCK은 별도 디렉터리에 저장하고 공개용 URL을 발급하지 않는다. */
@@ -71,6 +80,8 @@ public final class PanelStore {
     }
 
     Stored store(boolean mock, IntFunction<byte[]> producer, IntConsumer onStored) {
+        // 공유 DB에 이 PC에서만 읽을 수 있는 파일 경로를 게시하지 않는다.
+        if (!mock && published != null) throw new PanelException(STORAGE_FAILED, 0);
         String id = UUID.randomUUID().toString();
         Path stage = null;
         int cut = 0;
@@ -95,6 +106,8 @@ public final class PanelStore {
             return new Stored(id, mock ? List.of()
                     : NAMES.stream().map(name -> "/images/toons/" + id + "/" + name).toList());
         } catch (IOException e) {
+            System.getLogger(PanelStore.class.getName()).log(System.Logger.Level.WARNING,
+                    "컷 저장 실패 step={0}, type={1}", cut, e.getClass().getSimpleName());
             throw new PanelException(STORAGE_FAILED, cut);
         } finally {
             if (stage != null) {
@@ -159,10 +172,22 @@ public final class PanelStore {
                 return false;
             }
         }
-        return hasCompleteSet(id);
+        return hasCompleteSet(id, false);
     }
 
-    public boolean hasCompleteSet(String id) {
+    public boolean hasVariant(String id) {
+        return hasCompleteSet(id, true);
+    }
+
+    private boolean hasCompleteSet(String id, boolean variant) {
+        if (published != null) {
+            try {
+                return published.available(id, variant);
+            } catch (IOException e) {
+                // 원본 서버 장애를 빈 피드나 화풍 캐시 누락으로 처리하지 않는다.
+                throw new PanelException(PanelException.Reason.REQUEST_FAILED, 0);
+            }
+        }
         try {
             read(id, NAMES.getFirst());
             return true;
@@ -184,9 +209,18 @@ public final class PanelStore {
     }
 
     public byte[] read(String id, String name) throws IOException {
+        return read(id, name, false);
+    }
+
+    public byte[] readVariant(String id, String name) throws IOException {
+        return read(id, name, true);
+    }
+
+    private byte[] read(String id, String name, boolean variant) throws IOException {
         if (!id.matches("[A-Za-z0-9_-]+") || !NAMES.contains(name)) {
             throw new IOException();
         }
+        if (published != null) return published.fetch(id, name, variant);
         Path parent = root.resolve("images");
         Path toons = parent.resolve("toons");
         Path dir = toons.resolve(id);

@@ -146,12 +146,12 @@ class ReactionApiTest extends InteractionApiFixture {
             assertEquals(policy, page.at("/items/0/id").asString());
             assertEquals(1, page.get("totalElements").asInt());
             assertFalse(page.get("hasNext").asBoolean());
-            db.update("UPDATE newstoon SET generation_source = 'LOCAL' WHERE toon_id = ?", policy);
+            db.update("UPDATE newstoon SET generation_source = 'LOCAL' WHERE toon_id = ?", Long.parseLong(policy));
             send(TOONS + policy + "/like", first, "", 404);
             assertEquals(0, send(SAVED, first, null, 200).get("totalElements").asInt());
         } finally {
             Files.write(last, image);
-            db.update("UPDATE newstoon SET generation_source = 'PREGENERATED' WHERE toon_id = ?", policy);
+            db.update("UPDATE newstoon SET generation_source = 'PREGENERATED' WHERE toon_id = ?", Long.parseLong(policy));
         }
         assertEquals(2, send(SAVED, first, null, 200).get("totalElements").asInt());
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM user_like", Integer.class));

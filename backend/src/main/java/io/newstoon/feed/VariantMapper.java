@@ -35,6 +35,16 @@ interface VariantMapper {
     Optional<Row> image(@Param("id") String id, @Param("version") String version, @Param("viewer") Long viewer);
 
     // 같은 키의 손상된 파일을 복구할 때만 기존 행을 바꾼다.
+    @Insert(databaseId = "PostgreSQL", value = """
+            INSERT INTO newstoon_variant (generation_id, toon_id, source_revision, prompt_version, style_key,
+                                         cache_key, owner_id, generation_source, cuts_json)
+            VALUES (#{generationId}, #{toonId}, #{sourceRevision}, #{promptVersion},
+                    #{styleKey}, #{cacheKey}, #{ownerId}, #{generationSource}, #{cutsJson})
+            ON CONFLICT (toon_id, cache_key) DO UPDATE SET
+              generation_id = EXCLUDED.generation_id, source_revision = EXCLUDED.source_revision,
+              prompt_version = EXCLUDED.prompt_version, style_key = EXCLUDED.style_key,
+              owner_id = EXCLUDED.owner_id, generation_source = EXCLUDED.generation_source, cuts_json = EXCLUDED.cuts_json
+            """)
     @Insert("""
             MERGE INTO newstoon_variant (generation_id, toon_id, source_revision, prompt_version, style_key,
                                          cache_key, owner_id, generation_source, cuts_json)
@@ -49,6 +59,10 @@ interface VariantMapper {
     @Select("SELECT used_count FROM variant_daily WHERE user_id = #{userId} AND usage_day = #{day}")
     Optional<Integer> used(@Param("userId") long userId, @Param("day") LocalDate day);
 
+    @Insert(databaseId = "PostgreSQL", value = """
+            INSERT INTO variant_daily (user_id, usage_day, used_count) VALUES (#{userId}, #{day}, #{count})
+            ON CONFLICT (user_id, usage_day) DO UPDATE SET used_count = EXCLUDED.used_count
+            """)
     @Insert("""
             MERGE INTO variant_daily (user_id, usage_day, used_count)
             KEY (user_id, usage_day) VALUES (#{userId}, #{day}, #{count})

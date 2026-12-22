@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
 
-const boot = "http://127.0.0.1:8080";
+const boot = "http://127.0.0.1:8000";
 const cookie = "nt_admin";
 const cookieOptions = { path: "/api", httpOnly: true, sameSite: "strict" };
 
