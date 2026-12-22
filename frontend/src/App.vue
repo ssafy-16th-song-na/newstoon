@@ -263,7 +263,7 @@ const variants = createVariants({
 const readingId = computed(() => !demo && feedStatus.value === "ready" && activeSection.value === "reels"
   ? currentArticleId.value : null);
 watch([readingId, userToken], ([id, token]) => variants.context(id, token), { immediate: true });
-watch([readingId, rightTab], ([id, tab]) => {
+watch([readingId, rightTab, userToken], ([id, tab]) => {
   if (id && tab === "custom") variants.open();
 });
 // Only restore existing artwork. A new generation always requires a deliberate selection.
@@ -451,7 +451,6 @@ function handleSelectSection(section) {
   if (section === "admin") return enterAdmin();
   if (section === "reels" && activeSection.value !== "reels") {
     activeToonId.value = filteredToons.value[0]?.id ?? activeToonId.value;
-    changeViewMode("reels");
   }
   activeSection.value = section;
 }
@@ -476,8 +475,6 @@ async function handleOpenToonInReels(toonId, openChat = false, cutIndex = null) 
   }
   if (activeSection.value !== "home") handleResetFilters();
   activeToonId.value = toonId;
-  changeViewMode(settings.value.defaultViewMode);
-  resetSlides();
   activeSection.value = "reels";
   // Wait for article and route watchers to initialize the new reel before seeking.
   if (cutIndex !== null) {
@@ -501,9 +498,6 @@ function openTranscriptCut(index) {
 
 function handleUpdateSettings(partial) {
   settings.value = { ...settings.value, ...partial };
-  if (partial.defaultViewMode) {
-    changeViewMode(partial.defaultViewMode);
-  }
 }
 
 async function handleMarkAllRead() {
@@ -552,7 +546,7 @@ watch(activeSection, (section, previous) => {
   if (previous === "home") homeScroll = main.value?.scrollTop ?? 0;
   if (section === "home") nextTick(() => main.value?.scrollTo(0, homeScroll));
   mobileSearchOpen.value = false;
-  if (section === "reels") resetSlides();
+  if (section === "reels") resetSlides(settings.value.defaultViewMode);
   else rightTab.value = "";
   openVersion++;
   if (section === "notifications") refreshInbox();

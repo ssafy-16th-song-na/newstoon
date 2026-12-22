@@ -68,6 +68,18 @@ test("guest checks availability without generation and can view all four prepare
   await assert.rejects(fetch(url));
 });
 
+test("화풍 패널과 기본 화풍 복원이 동시에 열리면 같은 조회 결과를 기다린다", async t => {
+  const { open, state, calls } = await fixture(t);
+  calls.length = 0;
+  const panel = open(true);
+  const preferred = open().then(() => state.availability[style]);
+  await panel;
+  assert.equal(await preferred, "ready");
+  assert.equal(calls.filter(call => call.url === "/api/styles").length, 1);
+  assert.equal(calls.filter(call => call.url.startsWith(path + "?")).length, catalog.styles.length);
+  assert.ok(calls.every(call => !call.body));
+});
+
 test("original and ink artwork stay distinct across the picker and saved preferences", () => {
   assert.equal(labels[originalStyle], "오리지널");
   assert.equal(labels.EDITORIAL, "잉크 웹툰");

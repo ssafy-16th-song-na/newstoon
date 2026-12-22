@@ -35,7 +35,9 @@ export function useReelNavigation(initialMode, reduced = motionReduced) {
   const cover = ref(viewMode.value === "reels");
   const isPlaying = ref(cover.value && !reduced());
 
-  function resetSlides() {
+  // Entering the reader uses the saved mode. Stepping to another article keeps the current mode.
+  function resetSlides(mode = viewMode.value) {
+    viewMode.value = mode === "grid" ? "grid" : "reels";
     cover.value = viewMode.value === "reels";
     activeCutIndex.value = 0;
     ending.value = false;

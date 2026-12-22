@@ -90,7 +90,7 @@ export function createVariants({ login, expired, request = fetch, decode = decod
     if (id === state.id && token === nextToken) return;
     // A guest may finish signing in with the same dialog open. Never replay a POST.
     if (id !== state.id || (token && state.active?.styleKey === "CUSTOM")) {
-      lookup?.abort();
+      lookup?.controller.abort();
       original();
       Object.assign(state, initial(), { id });
     } else if (token) {
@@ -130,14 +130,22 @@ export function createVariants({ login, expired, request = fetch, decode = decod
   }
 
   async function open(refresh = false) {
-    if (!state.id || state.pending || (!refresh && (state.loading || state.catalog))) return;
+    if (!state.id || state.pending) return;
+    // The picker and saved preference can request the same catalog on article change.
+    if (!refresh && state.loading) return lookup.done;
+    if (!refresh && state.catalog) return;
     return lookupStyles(refresh);
   }
 
-  async function lookupStyles(refresh) {
-    lookup?.abort();
-    lookup = new AbortController();
-    const { signal } = lookup;
+  function lookupStyles(refresh) {
+    lookup?.controller.abort();
+    const controller = new AbortController();
+    const done = loadStyles(refresh, controller.signal);
+    lookup = { controller, done };
+    return done;
+  }
+
+  async function loadStyles(refresh, signal) {
     state.loading = true;
     state.availability = {};
     state.previews = {};

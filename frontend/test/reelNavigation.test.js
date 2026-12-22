@@ -203,6 +203,22 @@ test("표지, 본편 네 컷, 자동 정지, 역방향 이동과 다시 보기",
   assert.ok(!p.ending.value && !p.isPlaying.value);
 });
 
+test("릴스 진입 시 기본 보기로 시작하고 기사 전환 시 현재 보기 방식을 유지한다", () => {
+  const player = useReelNavigation("reels", () => false);
+  player.resetSlides("grid");
+  assert.equal(player.viewMode.value, "grid");
+  assert.equal(player.cover.value, false);
+  assert.equal(player.isPlaying.value, false);
+  player.selectCut(2);
+  player.resetSlides();
+  assert.equal(player.viewMode.value, "reels");
+  assert.equal(player.cover.value, true);
+  player.changeViewMode("grid");
+  player.resetSlides("reels");
+  assert.equal(player.viewMode.value, "reels");
+  assert.equal(player.isPlaying.value, true);
+});
+
 test("모션 감소를 설정한 독자는 새 기사에서도 수동으로 시작한다", () => {
   const p = useReelNavigation("reels", () => true);
   assert.equal(p.isPlaying.value, false);
