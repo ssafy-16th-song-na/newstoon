@@ -205,23 +205,22 @@ function confirm() {
 </template>
 
 <style scoped>
-.console { --rule: color-mix(in srgb, currentColor 17%, transparent); --paper: #fff; --ink: #171717; font-variant-numeric: tabular-nums; }
-.dark .console { --paper: #1c1b19; --ink: #ededea; }
+.console { font-size: 14px; font-variant-numeric: tabular-nums; }
 h2 { font-size: 16px; font-weight: 750; }
 .muted { font-size: 12px; color: color-mix(in srgb, currentColor 71%, transparent); }
 .warning { color: #bf371f; }
 .live { color: #147362; }
 .dark .warning { color: #ff907a; }
 .dark .live { color: #83d9bd; }
-.sheet { border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); padding: 18px 20px; }
+.sheet { border-radius: 20px; background: var(--paper); padding: 22px; box-shadow: var(--shadow); }
 .controls, .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .controls { align-items: flex-end; }
 .controls label { font-size: 12px; font-weight: 600; }
 .controls select, .controls input { display: block; margin-top: 5px; min-width: 132px; }
-button, select, input[type="date"], a { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; border: 1px solid var(--rule); padding: 0 12px; height: 36px; font-size: 13px; font-weight: 600; background: var(--paper); }
+button, select, input[type="date"], a { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 11px; border: 1px solid var(--rule); padding: 0 12px; min-height: 40px; font-size: 13px; font-weight: 600; background: var(--paper); }
 button:disabled, select:disabled { cursor: default; opacity: .55; }
 button:enabled:hover, a:hover, select:enabled:hover { border-color: currentColor; }
-.primary { background: var(--ink); color: var(--paper); padding: 0 18px; }
+.primary { background: #216fe4; color: white; padding: 0 18px; }
 .progress { display: grid; grid-template-columns: repeat(6, 1fr); border-block: 1px solid var(--rule); }
 .progress li { padding: 14px 6px; }
 .progress strong { display: block; margin-top: 3px; font-size: 16px; }

@@ -6,7 +6,6 @@ import {
   Heart,
   KeyRound,
   Loader2,
-  LogIn,
   LogOut,
   MessageSquare,
   Moon,
@@ -15,7 +14,8 @@ import {
   Sun,
   User,
 } from "lucide-vue-next";
-import { CHARACTER_STYLES } from "../data/mockToons.js";
+import ReaderState from "./ReaderState.vue";
+import { styleChoices } from "../variants.js";
 import { ageLabels } from "../profileAge.js";
 
 const props = defineProps({
@@ -320,97 +320,57 @@ async function handleDeleteAccount() {
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-12 space-y-6">
-    <!-- Page Masthead -->
-    <div
-      class="flex flex-wrap items-end justify-between gap-3 pb-3 border-b-2 border-[#171717] dark:border-[#EDEDEA]"
-    >
+  <div class="reader-page profile">
+    <header class="reader-heading">
       <div>
-        <h1
-          class="font-editorial text-xl sm:text-2xl font-extrabold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-2"
-        >
-          <User :stroke-width="1.75" class="w-5 h-5 text-[#D9381E]" />
-          <span>마이페이지</span>
-        </h1>
-        <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84] mt-1">
-          내 계정 정보, 관심 분야, 읽기 환경과 활동 내역을 관리합니다.
-        </p>
+        <h1>마이페이지</h1>
+        <p>뉴스툰을 내 취향에 맞게 설정해 보세요.</p>
       </div>
-
-      <button
-        v-if="user"
-        type="button"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#575650] dark:text-[#A4A29A] hover:text-[#D9381E] hover:border-[#D9381E] transition-colors whitespace-nowrap shrink-0"
-        @click="emit('userLogout')"
-      >
-        <LogOut :stroke-width="1.75" class="w-3.5 h-3.5" />
-        <span>로그아웃</span>
+      <button v-if="user" class="reader-chip" @click="emit('userLogout')">
+        <LogOut :size="16" /> 로그아웃
       </button>
+    </header>
 
-      <button
-        v-else
-        type="button"
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
-        @click="emit('openUserLogin')"
-      >
-        <LogIn :stroke-width="1.75" class="w-3.5 h-3.5" />
-        <span>로그인 · 회원가입</span>
-      </button>
-    </div>
-
-    <!-- Account Overview Card (Single-Elevation Hairline) -->
-    <div
-      class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
-    >
+    <div v-if="user" class="reader-sheet overflow-hidden">
       <div
-        class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E8E5DC] dark:border-[#2A2926]"
+        class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--line)]"
       >
-        <div v-if="user" class="flex items-center gap-4 min-w-0">
+        <div class="flex items-center gap-4 min-w-0">
           <div
-            class="w-12 h-12 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] font-editorial font-extrabold text-base flex items-center justify-center shrink-0"
+            class="w-12 h-12 rounded-xl bg-[#216fe4] text-white font-extrabold text-base flex items-center justify-center shrink-0"
           >
             {{ userInitials }}
           </div>
           <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
+              <p class="text-base font-bold text-[var(--ink)]">
                 {{ user.name || user.nickname }}
               </p>
-              <span v-if="user.name" class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
+              <span v-if="user.name" class="text-sm text-[var(--secondary)]">
                 ({{ user.nickname }})
               </span>
-              <span class="text-[11px] font-semibold text-[#1F6E43] dark:text-[#5AB37D]">
+              <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                 일반 독자
               </span>
             </div>
-            <p class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84] truncate">
+            <p class="tabular-nums text-sm text-[var(--secondary)] truncate">
               {{ user.email }}<span v-if="user.joinedAt"> · 가입일 {{ user.joinedAt }}</span>
             </p>
-            <p v-if="user.bio" class="text-xs text-[#2E2D2A] dark:text-[#D7D5CE] pt-0.5">
+            <p v-if="user.bio" class="text-sm text-[var(--secondary)] pt-0.5">
               {{ user.bio }}
             </p>
           </div>
         </div>
-
-        <div v-else class="space-y-1">
-          <p class="font-editorial text-[15px] font-bold text-[#171717] dark:text-[#EDEDEA]">
-            로그인하고 나만의 뉴스툰 계정을 관리해 보세요
-          </p>
-          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-            로그인하면 좋아요를 누른 기사와 저장한 기사를 다시 볼 수 있습니다.
-          </p>
-        </div>
-
-        <div v-if="demo && user" class="text-xs text-[#6E6C64] dark:text-[#8E8C84] shrink-0 space-y-0.5 sm:text-right">
+        <div v-if="demo" class="text-sm text-[var(--secondary)] shrink-0 space-y-0.5 sm:text-right">
           <p>
             연령대
-            <strong class="text-[#171717] dark:text-[#EDEDEA]">
+            <strong class="text-[var(--ink)]">
               {{ ageLabels[user.ageGroup] || "미선택" }}
             </strong>
           </p>
           <p>
             성별
-            <strong class="text-[#171717] dark:text-[#EDEDEA]">
+            <strong class="text-[var(--ink)]">
               {{ GENDER_LABELS[user.gender] || "미선택" }}
             </strong>
           </p>
@@ -418,24 +378,24 @@ async function handleDeleteAccount() {
       </div>
 
       <form
-        v-if="!demo && user"
-        class="flex flex-col gap-3 border-b border-[#E8E5DC] px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#2A2926]"
+        v-if="!demo"
+        class="flex flex-col gap-3 border-b border-[var(--line)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
         @submit.prevent="profileAge.save"
       >
         <div class="space-y-1">
-          <label for="reader-age" class="text-sm font-bold text-[#171717] dark:text-[#EDEDEA]">
-            연령대 <span class="text-xs font-normal text-[#6E6C64] dark:text-[#A4A29A]">(선택)</span>
+          <label for="reader-age" class="text-sm font-bold text-[var(--ink)]">
+            연령대 <span class="text-sm font-normal text-[var(--secondary)]">(선택)</span>
           </label>
-          <p id="age-hint" class="text-xs leading-5 text-[#6E6C64] dark:text-[#A4A29A]">
+          <p id="age-hint" class="text-sm leading-5 text-[var(--secondary)]">
             기사별 독자 통계에 사용합니다. ‘선택 안 함’으로 저장하면 연령대가 삭제됩니다.
           </p>
-          <p v-if="age.status === 'loadError'" role="alert" class="text-xs text-[#B8321B] dark:text-[#FF9B89]">
+          <p v-if="age.status === 'loadError'" role="alert" class="text-sm text-[var(--danger)]">
             연령대를 불러오지 못했습니다.
           </p>
-          <p v-else-if="age.status === 'saveError'" role="alert" class="text-xs text-[#B8321B] dark:text-[#FF9B89]">
+          <p v-else-if="age.status === 'saveError'" role="alert" class="text-sm text-[var(--danger)]">
             저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.
           </p>
-          <p v-else-if="age.status === 'saved'" role="status" class="text-xs font-semibold text-[#1F6E43] dark:text-[#5AB37D]">
+          <p v-else-if="age.status === 'saved'" role="status" class="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
             {{ age.saved === null ? "연령대 선택을 해제했습니다." : "연령대를 저장했습니다." }}
           </p>
         </div>
@@ -445,7 +405,7 @@ async function handleDeleteAccount() {
             :value="agePlaceholder ? '' : age.draft ?? ''"
             aria-describedby="age-hint"
             :disabled="!!agePlaceholder || age.status === 'saving'"
-            class="min-w-32 flex-1 rounded-md border border-[#DDD9CE] bg-[#FAF9F6] px-3 py-2 text-sm text-[#171717] disabled:opacity-60 dark:border-[#45433E] dark:bg-[#22211E] dark:text-[#EDEDEA]"
+            class="min-w-32 flex-1 rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3 py-2 text-sm text-[var(--ink)] disabled:opacity-60"
             @change="profileAge.select($event.target.value || null)"
           >
             <option value="">{{ agePlaceholder ?? "선택 안 함" }}</option>
@@ -454,129 +414,77 @@ async function handleDeleteAccount() {
           <button
             v-if="age.status === 'loadError'"
             type="button"
-            class="rounded-md border border-current px-4 py-2 text-sm font-semibold"
+            class="rounded-xl border border-current px-4 py-2 text-sm font-semibold"
             @click="profileAge.reload"
           >다시 불러오기</button>
           <button
             v-else
             type="submit"
             :disabled="!profileAge.canSave()"
-            class="rounded-md bg-[#171717] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#EDEDEA] dark:text-[#141413]"
+            class="rounded-xl bg-[#216fe4] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {{ age.status === "saving" ? "저장 중…" : age.status === "saveError" ? "다시 저장" : "저장" }}
           </button>
         </div>
       </form>
 
-      <!-- 3-Column Activity KPI Strip -->
       <div
-        class="grid grid-cols-3 divide-x divide-[#E8E5DC] dark:divide-[#2A2926]"
+        class="grid grid-cols-3 divide-x divide-[var(--line)]"
       >
         <button
           type="button"
-          class="p-4 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors"
+          class="py-4 px-2 sm:px-4 text-center hover:bg-[var(--soft)] transition-colors"
           @click="activeTab = 'activity'"
         >
-          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">좋아요한 기사</p>
-          <p class="font-mono-num text-xl font-extrabold text-[#171717] dark:text-[#EDEDEA] mt-1">
+          <p class="text-sm text-[var(--secondary)]">좋아요</p>
+          <p class="tabular-nums text-xl font-extrabold text-[var(--ink)] mt-1">
             {{ likedToons.length }}
           </p>
         </button>
         <button
           type="button"
-          class="p-4 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors"
+          class="py-4 px-2 sm:px-4 text-center hover:bg-[var(--soft)] transition-colors"
           @click="activeTab = 'activity'"
         >
-          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">저장한 기사</p>
-          <p class="font-mono-num text-xl font-extrabold text-[#171717] dark:text-[#EDEDEA] mt-1">
+          <p class="text-sm text-[var(--secondary)]">저장한 기사</p>
+          <p class="tabular-nums text-xl font-extrabold text-[var(--ink)] mt-1">
             {{ bookmarkedToons.length }}
           </p>
         </button>
         <button
           type="button"
-          class="p-4 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors"
+          class="py-4 px-2 sm:px-4 text-center hover:bg-[var(--soft)] transition-colors"
           @click="activeTab = 'activity'"
         >
-          <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">작성한 댓글</p>
-          <p class="font-mono-num text-xl font-extrabold text-[#171717] dark:text-[#EDEDEA] mt-1">
+          <p class="text-sm text-[var(--secondary)]">작성한 댓글</p>
+          <p class="tabular-nums text-xl font-extrabold text-[var(--ink)] mt-1">
             {{ myComments.length }}
           </p>
         </button>
       </div>
     </div>
 
-    <!-- Underline Section Tabs -->
-    <div
-      class="border-b border-[#E2DFD6] dark:border-[#2A2926] flex items-center gap-6 overflow-x-auto no-scrollbar"
-    >
-      <button
-        v-for="tab in tabs"
-        :key="tab.id"
-        type="button"
-        :class="[
-          'relative pb-3 text-[13.5px] flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors',
-          activeTab === tab.id
-            ? 'font-bold text-[#171717] dark:text-[#EDEDEA]'
-            : 'font-medium text-[#6E6C64] dark:text-[#8E8C84] hover:text-[#171717] dark:hover:text-[#EDEDEA]',
-        ]"
-        @click="activeTab = tab.id"
-      >
-        <component
-          :is="tab.icon"
-          :stroke-width="1.75"
-          :class="[
-            'w-4 h-4 shrink-0',
-            activeTab === tab.id ? 'text-[#D9381E]' : 'text-[#8E8C84]',
-          ]"
-        />
+    <nav class="settings-tabs" aria-label="마이페이지 메뉴">
+      <button v-for="tab in tabs" :key="tab.id" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id">
+        <component :is="tab.icon" :size="18" />
         <span>{{ tab.label }}</span>
-        <span
-          v-if="activeTab === tab.id"
-          class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#D9381E]"
-          aria-hidden="true"
-        />
       </button>
-    </div>
-
-    <!-- ===================================== -->
-    <!-- TAB 1: 개인정보 수정 (PROFILE EDIT)    -->
-    <!-- ===================================== -->
-    <p v-if="loading" role="status">회원 정보를 불러오는 중입니다.</p>
-    <div v-else-if="failed" role="alert">
-      회원 정보를 불러오지 못했습니다.
-      <button type="button" class="underline" @click="loadProfile">다시 시도</button>
-    </div>
+    </nav>
+    <ReaderState v-if="loading" busy title="회원 정보를 불러오고 있어요" />
+    <ReaderState v-else-if="failed" error title="회원 정보를 불러오지 못했어요" action="다시 시도" @action="loadProfile" />
+    <ReaderState v-else-if="!user && activeTab !== 'reading'" :icon="User" title="로그인이 필요해요"
+      description="로그인하면 내 정보와 계정을 관리하고 저장한 기사와 활동 내역을 볼 수 있어요."
+      action="로그인 · 회원가입" @action="emit('openUserLogin')" />
     <section v-else-if="activeTab === 'profile'">
-      <div
-        v-if="!user"
-        class="rounded-lg border border-dashed border-[#D5D2C8] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1C1B19] p-10 text-center space-y-3"
-      >
-        <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
-          개인정보 수정은 로그인 후 이용할 수 있습니다
-        </p>
-        <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-          회원가입 또는 로그인하시면 이름, 닉네임, 연락처, 연령대·성별, 관심 분야를 저장할 수 있습니다.
-        </p>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
-          @click="emit('openUserLogin')"
-        >
-          <LogIn :stroke-width="1.75" class="w-3.5 h-3.5" />
-          <span>로그인 · 회원가입</span>
-        </button>
-      </div>
-
       <form
-        v-else
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-5"
+        class="reader-sheet p-5 sm:p-6 space-y-5"
         @submit.prevent="handleSaveProfile"
       >
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="space-y-1">
             <label
               for="prof-name"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               이름
             </label>
@@ -585,14 +493,14 @@ async function handleDeleteAccount() {
               v-model="profileForm.name"
               type="text"
               maxlength="30"
-              class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
+              class="field"
             />
           </div>
 
           <div class="space-y-1">
             <label
               for="prof-nickname"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               닉네임 (댓글 표시 이름)
             </label>
@@ -601,14 +509,14 @@ async function handleDeleteAccount() {
               v-model="profileForm.nickname"
               type="text"
               maxlength="20"
-              class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
+              class="field"
             />
           </div>
 
           <div class="space-y-1">
             <label
               for="prof-email"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               이메일 계정 (변경 불가)
             </label>
@@ -617,14 +525,14 @@ async function handleDeleteAccount() {
               :value="user.email"
               type="email"
               disabled
-              class="w-full rounded-md border border-[#E8E5DC] dark:border-[#2A2926] bg-[#F2F0E9] dark:bg-[#171614] px-3 py-2 text-sm font-mono-num text-[#6E6C64] dark:text-[#8E8C84] cursor-not-allowed"
+              class="field tabular-nums cursor-not-allowed"
             />
           </div>
 
           <div class="space-y-1">
             <label
               for="prof-phone"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               휴대폰 번호 (선택)
             </label>
@@ -634,21 +542,21 @@ async function handleDeleteAccount() {
               type="tel"
               maxlength="20"
               placeholder="010-XXXX-XXXX"
-              class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm font-mono-num text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
+              class="field tabular-nums placeholder:text-[var(--muted)]"
             />
           </div>
 
           <div v-if="demo" class="space-y-1">
             <label
               for="prof-age"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               연령대
             </label>
             <select
               id="prof-age"
               v-model="profileForm.ageGroup"
-              class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none"
+              class="field"
             >
               <option value="UNSPECIFIED">선택 안 함</option>
               <option v-for="(label, key) in ageLabels" :key="key" :value="key">{{ label }}</option>
@@ -658,14 +566,14 @@ async function handleDeleteAccount() {
           <div class="space-y-1">
             <label
               for="prof-gender"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               성별
             </label>
             <select
               id="prof-gender"
               v-model="profileForm.gender"
-              class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none"
+              class="field"
             >
               <option value="UNSPECIFIED">선택 안 함</option>
               <option value="FEMALE">여성</option>
@@ -678,11 +586,11 @@ async function handleDeleteAccount() {
           <div class="flex items-center justify-between">
             <label
               for="prof-bio"
-              class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]"
+              class="block text-sm font-bold text-[var(--ink)]"
             >
               한 줄 소개
             </label>
-            <span class="font-mono-num text-[11px] text-[#7A7870] dark:text-[#8E8C84]">
+            <span class="tabular-nums text-[11px] text-[var(--muted)]">
               {{ profileForm.bio.length }}/80
             </span>
           </div>
@@ -692,13 +600,13 @@ async function handleDeleteAccount() {
             type="text"
             maxlength="80"
             placeholder="관심 있는 정책이나 분야를 짧게 적어보세요"
-            class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] placeholder:text-[#8E8C84] focus:border-[#171717] dark:focus:border-[#8E8C84] focus:outline-none"
+            class="field placeholder:text-[var(--muted)]"
           />
         </div>
 
         <!-- Preferred News Categories -->
-        <div class="space-y-2 pt-3 border-t border-[#E8E5DC] dark:border-[#2A2926]">
-          <p class="text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+        <div class="space-y-2 pt-3 border-t border-[var(--line)]">
+          <p class="text-sm font-bold text-[var(--ink)]">
             관심 뉴스 분야
           </p>
           <div class="flex flex-wrap gap-2">
@@ -707,10 +615,10 @@ async function handleDeleteAccount() {
               :key="cat.key"
               type="button"
               :class="[
-                'px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors whitespace-nowrap',
+                'px-3 py-1.5 rounded-xl border text-sm font-semibold transition-colors whitespace-nowrap',
                 profileForm.preferredCategories.includes(cat.key)
-                  ? 'border-[#D9381E] bg-[#D9381E]/10 text-[#D9381E]'
-                  : 'border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] text-[#575650] dark:text-[#A4A29A]',
+                  ? 'border-[var(--blue)] bg-[var(--tint)] text-[var(--blue)]'
+                  : 'border-[var(--line)] bg-[var(--soft)] text-[var(--secondary)]',
               ]"
               @click="toggleInterestCategory(cat.key)"
             >
@@ -720,36 +628,36 @@ async function handleDeleteAccount() {
         </div>
 
         <!-- Notification Preferences -->
-        <div class="space-y-2.5 pt-3 border-t border-[#E8E5DC] dark:border-[#2A2926]">
-          <p class="text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+        <div class="space-y-2.5 pt-3 border-t border-[var(--line)]">
+          <p class="text-sm font-bold text-[var(--ink)]">
             알림 수신 설정
           </p>
-          <label class="flex items-center gap-2.5 text-xs text-[#2E2D2A] dark:text-[#D7D5CE] cursor-pointer">
+          <label class="flex items-center gap-2.5 text-sm text-[var(--secondary)] cursor-pointer">
             <input
               v-model="profileForm.noticePushOptIn"
               type="checkbox"
-              class="rounded accent-[#D9381E]"
+              class="rounded accent-[var(--blue)]"
             />
             <span>조간(07:00) · 석간(18:00) 신규 4컷 발행 및 주요 공지 알림 받기</span>
           </label>
-          <label class="flex items-center gap-2.5 text-xs text-[#2E2D2A] dark:text-[#D7D5CE] cursor-pointer">
+          <label class="flex items-center gap-2.5 text-sm text-[var(--secondary)] cursor-pointer">
             <input
               v-model="profileForm.marketingEmailOptIn"
               type="checkbox"
-              class="rounded accent-[#D9381E]"
+              class="rounded accent-[var(--blue)]"
             />
             <span>주간 인기 4컷 브리핑 이메일 수신 동의 (선택)</span>
           </label>
         </div>
 
-        <div class="pt-3 border-t border-[#E8E5DC] dark:border-[#2A2926] flex flex-wrap items-center justify-between gap-3">
+        <div class="pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p v-if="profileError" class="text-xs font-semibold text-[#D9381E]">
+            <p v-if="profileError" class="text-sm font-semibold text-[var(--danger)]">
               {{ profileError }}
             </p>
             <p
               v-else-if="profileSaved"
-              class="text-xs font-semibold text-[#1F6E43] dark:text-[#5AB37D] flex items-center gap-1"
+              class="text-sm font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1"
             >
               <Check :stroke-width="1.75" class="w-3.5 h-3.5" />
               <span>개인정보가 저장되었습니다.</span>
@@ -759,7 +667,7 @@ async function handleDeleteAccount() {
           <button
             type="submit"
             :disabled="isSavingProfile"
-            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#216fe4] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
           >
             <Loader2 v-if="isSavingProfile" :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
             <span>개인정보 저장</span>
@@ -768,35 +676,33 @@ async function handleDeleteAccount() {
       </form>
     </section>
 
-    <!-- ===================================== -->
-    <!-- TAB 2: 읽기 환경 (READING SETTINGS)    -->
-    <!-- ===================================== -->
     <section v-else-if="activeTab === 'reading'">
       <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-6"
+        class="reader-sheet p-5 sm:p-6 space-y-6"
       >
         <div class="space-y-2">
-          <label class="block text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+          <label class="block text-sm font-bold text-[var(--ink)]">
             기본 선호 화풍
           </label>
           <p class="text-sm text-[var(--secondary)]">준비된 화풍이 있는 기사에 자동으로 적용돼요. 다른 기사는 원본으로 열려요.</p>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
             <button
-              v-for="preset in CHARACTER_STYLES"
+              v-for="preset in styleChoices"
+              :aria-pressed="settings.preferredStyle === preset.key"
               :key="preset.key"
               type="button"
               :class="[
-                'rounded-md p-3 border text-left transition-colors',
+                'rounded-xl p-3 border text-left transition-colors',
                 settings.preferredStyle === preset.key
-                  ? 'border-[#D9381E] bg-[#D9381E]/5'
-                  : 'border-[#E2DFD6] dark:border-[#2E2D29] bg-[#FAF9F6] dark:bg-[#201F1C]',
+                  ? 'border-[var(--blue)] bg-[var(--tint)]'
+                  : 'border-[var(--line)] bg-[var(--soft)]',
               ]"
               @click="emit('updateSettings', { preferredStyle: preset.key })"
             >
-              <p class="text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+              <p class="text-sm font-bold text-[var(--ink)]">
                 {{ preset.displayName }}
               </p>
-              <p class="text-[11px] text-[#6E6C64] dark:text-[#8E8C84] mt-0.5 line-clamp-1">
+              <p class="text-[11px] text-[var(--secondary)] mt-0.5 line-clamp-1">
                 {{ preset.subtitle }}
               </p>
             </button>
@@ -804,22 +710,22 @@ async function handleDeleteAccount() {
         </div>
 
         <div
-          class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[#E8E5DC] dark:border-[#2A2926]"
+          class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--line)]"
         >
           <div class="space-y-1.5">
-            <p class="text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+            <p class="text-sm font-bold text-[var(--ink)]">
               컷 자동 넘김 속도
             </p>
             <div class="flex gap-1.5">
               <button
                 v-for="sec in [2.5, 3.5, 5.0]"
-                :key="sec"
+                :key="sec" :aria-pressed="settings.autoPlaySeconds === sec"
                 type="button"
                 :class="[
-                  'flex-1 py-2 rounded-md text-xs font-mono-num font-bold border transition-colors',
+                  'flex-1 py-2 rounded-xl text-sm tabular-nums font-bold border transition-colors',
                   settings.autoPlaySeconds === sec
-                    ? 'border-[#171717] bg-[#171717] text-[#F6F5F0] dark:border-[#EDEDEA] dark:bg-[#EDEDEA] dark:text-[#141413]'
-                    : 'border-[#DDD9CE] dark:border-[#32312C] text-[#575650] dark:text-[#A4A29A]',
+                    ? 'border-[var(--blue)] bg-[var(--tint)] text-[var(--blue)]'
+                    : 'border-[var(--line)] text-[var(--secondary)]',
                 ]"
                 @click="emit('updateSettings', { autoPlaySeconds: sec })"
               >
@@ -829,19 +735,19 @@ async function handleDeleteAccount() {
           </div>
 
           <div class="space-y-1.5">
-            <p class="text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+            <p class="text-sm font-bold text-[var(--ink)]">
               기본 보기 방식
             </p>
             <div class="flex gap-1.5">
               <button
                 v-for="mode in VIEW_MODES"
-                :key="mode.id"
+                :key="mode.id" :aria-pressed="settings.defaultViewMode === mode.id"
                 type="button"
                 :class="[
-                  'flex-1 py-2 rounded-md text-xs font-bold border transition-colors',
+                  'flex-1 py-2 rounded-xl text-sm font-bold border transition-colors',
                   settings.defaultViewMode === mode.id
-                    ? 'border-[#171717] bg-[#171717] text-[#F6F5F0] dark:border-[#EDEDEA] dark:bg-[#EDEDEA] dark:text-[#141413]'
-                    : 'border-[#DDD9CE] dark:border-[#32312C] text-[#575650] dark:text-[#A4A29A]',
+                    ? 'border-[var(--blue)] bg-[var(--tint)] text-[var(--blue)]'
+                    : 'border-[var(--line)] text-[var(--secondary)]',
                 ]"
                 @click="emit('updateSettings', { defaultViewMode: mode.id })"
               >
@@ -851,12 +757,12 @@ async function handleDeleteAccount() {
           </div>
 
           <div class="space-y-1.5">
-            <p class="text-xs font-bold text-[#171717] dark:text-[#EDEDEA]">
+            <p class="text-sm font-bold text-[var(--ink)]">
               화면 밝기
             </p>
             <button
               type="button"
-              class="w-full py-2 px-3 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] text-xs font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center justify-center gap-2 hover:border-[#171717] transition-colors"
+              class="w-full py-2 px-3 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-sm font-bold text-[var(--ink)] flex items-center justify-center gap-2 hover:border-[var(--blue)] transition-colors"
               @click="emit('toggleTheme')"
             >
               <template v-if="isDark">
@@ -883,127 +789,124 @@ async function handleDeleteAccount() {
       </div>
     </section>
 
-    <!-- ===================================== -->
-    <!-- TAB 3: 내 활동 (MY ACTIVITY)           -->
-    <!-- ===================================== -->
     <section v-else-if="activeTab === 'activity'" class="space-y-5">
       <!-- Saved & Liked Articles -->
       <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
+        class="reader-sheet overflow-hidden"
       >
-        <div class="px-5 py-3.5 border-b border-[#E8E5DC] dark:border-[#2A2926] flex items-center justify-between">
-          <h2 class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
-            <Bookmark :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
+        <div class="px-5 py-3.5 border-b border-[var(--line)] flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <Bookmark :stroke-width="1.75" class="w-4 h-4 text-[var(--blue)]" />
             <span>저장한 4컷 기사</span>
           </h2>
-          <span v-if="bookmarkStatus === 'ready'" class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
+          <span v-if="bookmarkStatus === 'ready'" class="tabular-nums text-sm text-[var(--secondary)]">
             {{ bookmarkedToons.length }}편
           </span>
         </div>
-        <p v-if="bookmarkStatus === 'loading'" role="status" class="p-6 text-center text-xs">저장함을 불러오는 중입니다.</p>
-        <div v-else-if="bookmarkStatus === 'error'" role="alert" class="p-6 text-center text-xs">
+        <p v-if="bookmarkStatus === 'loading'" role="status" class="p-6 text-center text-sm">저장함을 불러오는 중입니다.</p>
+        <div v-else-if="bookmarkStatus === 'error'" role="alert" class="p-6 text-center text-sm">
           저장함을 불러오지 못했습니다.
           <button type="button" class="underline" @click="emit('retryBookmarks')">다시 시도</button>
         </div>
         <div
           v-else-if="bookmarkedToons.length === 0"
-          class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
+          class="p-6 text-center text-sm text-[var(--secondary)]"
         >
           아직 저장한 기사가 없습니다.
         </div>
-        <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
+        <div v-else class="divide-y divide-[var(--line)]">
           <button
             v-for="toon in bookmarkedToons"
             :key="toon.id"
             type="button"
-            class="w-full text-left px-5 py-3.5 hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors flex items-center justify-between gap-3"
+            class="w-full text-left px-5 py-3.5 hover:bg-[var(--soft)] transition-colors flex items-center justify-between gap-3"
             @click="emit('openToonInReels', toon.id)"
           >
             <div class="min-w-0">
-              <p class="text-[11px] text-[#6E6C64] dark:text-[#8E8C84]">
+              <p class="text-[11px] text-[var(--secondary)]">
                 {{ toon.categoryLabel }} · {{ toon.sourceName }}
               </p>
-              <p class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] truncate mt-0.5">
+              <p class="text-sm font-bold text-[var(--ink)] truncate mt-0.5">
                 {{ toon.title }}
               </p>
             </div>
-            <span class="text-xs font-semibold text-[#D9381E] shrink-0">보기</span>
+            <span class="text-sm font-semibold text-[var(--blue)] shrink-0">보기</span>
           </button>
         </div>
       </div>
 
       <!-- Liked Articles -->
       <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
+        class="reader-sheet overflow-hidden"
       >
-        <div class="px-5 py-3.5 border-b border-[#E8E5DC] dark:border-[#2A2926] flex items-center justify-between">
-          <h2 class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
-            <Heart :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
+        <div class="px-5 py-3.5 border-b border-[var(--line)] flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <Heart :stroke-width="1.75" class="w-4 h-4 text-[var(--blue)]" />
             <span>현재 피드에서 좋아요한 기사</span>
           </h2>
-          <span class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
+          <span class="tabular-nums text-sm text-[var(--secondary)]">
             {{ likedToons.length }}편
           </span>
         </div>
         <div
           v-if="likedToons.length === 0"
-          class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
+          class="p-6 text-center text-sm text-[var(--secondary)]"
         >
           현재 피드에서 좋아요를 누른 기사가 여기에 모입니다.
         </div>
-        <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
+        <div v-else class="divide-y divide-[var(--line)]">
           <button
             v-for="toon in likedToons"
             :key="toon.id"
             type="button"
-            class="w-full text-left px-5 py-3.5 hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors flex items-center justify-between gap-3"
+            class="w-full text-left px-5 py-3.5 hover:bg-[var(--soft)] transition-colors flex items-center justify-between gap-3"
             @click="emit('openToonInReels', toon.id)"
           >
             <div class="min-w-0">
-              <p class="text-[11px] text-[#6E6C64] dark:text-[#8E8C84]">
+              <p class="text-[11px] text-[var(--secondary)]">
                 {{ toon.categoryLabel }} · {{ toon.sourceName }}
               </p>
-              <p class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] truncate mt-0.5">
+              <p class="text-sm font-bold text-[var(--ink)] truncate mt-0.5">
                 {{ toon.title }}
               </p>
             </div>
-            <span class="text-xs font-semibold text-[#D9381E] shrink-0">보기</span>
+            <span class="text-sm font-semibold text-[var(--blue)] shrink-0">보기</span>
           </button>
         </div>
       </div>
 
       <!-- My Comments -->
       <div
-        class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
+        class="reader-sheet overflow-hidden"
       >
-        <div class="px-5 py-3.5 border-b border-[#E8E5DC] dark:border-[#2A2926] flex items-center justify-between">
-          <h2 class="font-editorial text-sm font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
-            <MessageSquare :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
+        <div class="px-5 py-3.5 border-b border-[var(--line)] flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <MessageSquare :stroke-width="1.75" class="w-4 h-4 text-[var(--blue)]" />
             <span>작성한 댓글</span>
           </h2>
-          <span class="font-mono-num text-xs text-[#6E6C64] dark:text-[#8E8C84]">
+          <span class="tabular-nums text-sm text-[var(--secondary)]">
             {{ myComments.length }}건
           </span>
         </div>
         <div
           v-if="myComments.length === 0"
-          class="p-6 text-center text-xs text-[#6E6C64] dark:text-[#8E8C84]"
+          class="p-6 text-center text-sm text-[var(--secondary)]"
         >
           작성한 댓글이 없습니다.
         </div>
-        <div v-else class="divide-y divide-[#E8E5DC] dark:divide-[#2A2926]">
+        <div v-else class="divide-y divide-[var(--line)]">
           <button
             v-for="item in myComments"
             :key="item.id"
             type="button"
-            class="w-full text-left px-5 py-3.5 hover:bg-[#FAF9F6] dark:hover:bg-[#22211E] transition-colors space-y-1"
+            class="w-full text-left px-5 py-3.5 hover:bg-[var(--soft)] transition-colors space-y-1"
             @click="emit('openToonInReels', item.toonId)"
           >
-            <div class="flex items-center justify-between gap-2 text-[11px] text-[#6E6C64] dark:text-[#8E8C84]">
+            <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--secondary)]">
               <span class="font-semibold truncate">{{ item.toonTitle }}</span>
               <span class="shrink-0">{{ item.createdAt }}</span>
             </div>
-            <p class="text-[13px] text-[#171717] dark:text-[#EDEDEA]">
+            <p class="text-[13px] text-[var(--ink)]">
               {{ item.content }}
             </p>
           </button>
@@ -1011,169 +914,162 @@ async function handleDeleteAccount() {
       </div>
     </section>
 
-    <!-- ===================================== -->
-    <!-- TAB 4: 비밀번호 · 계정 (SECURITY)      -->
-    <!-- ===================================== -->
     <section v-else-if="activeTab === 'security'" class="space-y-5">
-      <div
-        v-if="!user"
-        class="rounded-lg border border-dashed border-[#D5D2C8] dark:border-[#363530] bg-[#FFFFFF] dark:bg-[#1C1B19] p-10 text-center space-y-3"
+      <!-- Password Change -->
+      <form
+        class="reader-sheet p-5 sm:p-6 space-y-4"
+        @submit.prevent="handleChangePassword"
       >
-        <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
-          비밀번호 변경 및 계정 관리는 로그인 후 이용할 수 있습니다
-        </p>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
-          @click="emit('openUserLogin')"
-        >
-          <LogIn :stroke-width="1.75" class="w-3.5 h-3.5" />
-          <span>로그인 · 회원가입</span>
-        </button>
-      </div>
-
-      <template v-else>
-        <!-- Password Change -->
-        <form
-          class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-4"
-          @submit.prevent="handleChangePassword"
-        >
-          <div class="pb-3 border-b border-[#E8E5DC] dark:border-[#2A2926]">
-            <h2 class="font-editorial text-[15px] font-bold text-[#171717] dark:text-[#EDEDEA]">
-              비밀번호 변경
-            </h2>
-            <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84] mt-0.5">
-              보안을 위해 8자 이상의 안전한 비밀번호를 사용해 주세요.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="space-y-1">
-              <label for="pw-cur" class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-                현재 비밀번호
-              </label>
-              <input
-                id="pw-cur"
-                v-model="currentPassword"
-                type="password"
-                autocomplete="current-password"
-                class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-              />
-            </div>
-            <div class="space-y-1">
-              <label for="pw-new" class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-                새 비밀번호 (8자 이상)
-              </label>
-              <input
-                id="pw-new"
-                v-model="newPassword"
-                type="password"
-                autocomplete="new-password"
-                class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-              />
-            </div>
-            <div class="space-y-1">
-              <label for="pw-conf" class="block text-xs font-semibold text-[#575650] dark:text-[#A4A29A]">
-                새 비밀번호 확인
-              </label>
-              <input
-                id="pw-conf"
-                v-model="confirmNewPassword"
-                type="password"
-                autocomplete="new-password"
-                class="w-full rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#171717] dark:focus:border-[#8E8C84]"
-              />
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div>
-              <p v-if="passwordError" class="text-xs font-semibold text-[#D9381E]">
-                {{ passwordError }}
-              </p>
-              <p v-else-if="passwordSuccess" class="text-xs font-semibold text-[#1F6E43] dark:text-[#5AB37D]">
-                {{ passwordSuccess }}
-              </p>
-            </div>
-            <button
-              type="submit"
-              :disabled="isUpdatingPassword"
-              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-            >
-              <Loader2 v-if="isUpdatingPassword" :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
-              <span>비밀번호 변경</span>
-            </button>
-          </div>
-        </form>
-
-        <!-- Account Deletion -->
-        <div
-          class="rounded-lg border border-[#DDD9CE] dark:border-[#2E2D29] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-4"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="font-editorial text-[15px] font-bold text-[#171717] dark:text-[#EDEDEA] flex items-center gap-1.5">
-                <ShieldAlert :stroke-width="1.75" class="w-4 h-4 text-[#D9381E]" />
-                <span>회원 탈퇴</span>
-              </h2>
-              <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84] mt-0.5">
-                탈퇴하면 내 프로필과 댓글, 좋아요, 저장 내역이 삭제됩니다. 되돌릴 수 없습니다.
-              </p>
-            </div>
-            <button
-              v-if="!deleteConfirmOpen"
-              type="button"
-              class="px-3.5 py-2 rounded-md border border-[#D9381E] text-[#D9381E] text-xs font-bold hover:bg-[#D9381E] hover:text-white transition-colors whitespace-nowrap"
-              @click="deleteConfirmOpen = true"
-            >
-              회원 탈퇴 진행
-            </button>
-          </div>
-
-          <form
-            v-if="deleteConfirmOpen"
-            class="pt-4 border-t border-[#E8E5DC] dark:border-[#2A2926] space-y-3"
-            @submit.prevent="handleDeleteAccount"
-          >
-            <p class="text-xs font-semibold text-[#D9381E]">
-              탈퇴 확인을 위해 현재 비밀번호를 입력해 주세요.
-            </p>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                v-model="deletePassword"
-                type="password"
-                autocomplete="current-password"
-                placeholder="현재 비밀번호 입력"
-                class="flex-1 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FAF9F6] dark:bg-[#22211E] px-3 py-2 text-sm text-[#171717] dark:text-[#EDEDEA] focus:outline-none focus:border-[#D9381E]"
-              />
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="px-3.5 py-2 rounded-md border border-[#DDD9CE] dark:border-[#32312C] text-xs font-semibold text-[#575650] dark:text-[#A4A29A]"
-                  @click="
-                    deleteConfirmOpen = false;
-                    deletePassword = '';
-                    deleteError = '';
-                  "
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  :disabled="isDeletingAccount"
-                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#D9381E] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                >
-                  <Loader2 v-if="isDeletingAccount" :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
-                  <span>계정 영구 삭제</span>
-                </button>
-              </div>
-            </div>
-            <p v-if="deleteError" class="text-xs font-semibold text-[#D9381E]">
-              {{ deleteError }}
-            </p>
-          </form>
+        <div class="pb-3 border-b border-[var(--line)]">
+          <h2 class="text-[15px] font-bold text-[var(--ink)]">
+            비밀번호 변경
+          </h2>
+          <p class="text-sm text-[var(--secondary)] mt-0.5">
+            보안을 위해 8자 이상의 안전한 비밀번호를 사용해 주세요.
+          </p>
         </div>
-      </template>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="space-y-1">
+            <label for="pw-cur" class="block text-sm font-semibold text-[var(--secondary)]">
+              현재 비밀번호
+            </label>
+            <input
+              id="pw-cur"
+              v-model="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              class="field"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="pw-new" class="block text-sm font-semibold text-[var(--secondary)]">
+              새 비밀번호 (8자 이상)
+            </label>
+            <input
+              id="pw-new"
+              v-model="newPassword"
+              type="password"
+              autocomplete="new-password"
+              class="field"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="pw-conf" class="block text-sm font-semibold text-[var(--secondary)]">
+              새 비밀번호 확인
+            </label>
+            <input
+              id="pw-conf"
+              v-model="confirmNewPassword"
+              type="password"
+              autocomplete="new-password"
+              class="field"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div>
+            <p v-if="passwordError" class="text-sm font-semibold text-[var(--danger)]">
+              {{ passwordError }}
+            </p>
+            <p v-else-if="passwordSuccess" class="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+              {{ passwordSuccess }}
+            </p>
+          </div>
+          <button
+            type="submit"
+            :disabled="isUpdatingPassword"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#216fe4] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+          >
+            <Loader2 v-if="isUpdatingPassword" :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
+            <span>비밀번호 변경</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Account Deletion -->
+      <div
+        class="reader-sheet p-5 sm:p-6 space-y-4"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-[15px] font-bold text-[var(--ink)] flex items-center gap-1.5">
+              <ShieldAlert :stroke-width="1.75" class="w-4 h-4 text-[var(--danger)]" />
+              <span>회원 탈퇴</span>
+            </h2>
+            <p class="text-sm text-[var(--secondary)] mt-0.5">
+              탈퇴하면 내 프로필과 댓글, 좋아요, 저장 내역이 삭제됩니다. 되돌릴 수 없습니다.
+            </p>
+          </div>
+          <button
+            v-if="!deleteConfirmOpen"
+            type="button"
+            class="px-3.5 py-2 rounded-xl border border-[var(--danger)] text-[var(--danger)] text-sm font-bold hover:bg-[#c43146] hover:text-white transition-colors whitespace-nowrap"
+            @click="deleteConfirmOpen = true"
+          >
+            회원 탈퇴 진행
+          </button>
+        </div>
+
+        <form
+          v-if="deleteConfirmOpen"
+          class="pt-4 border-t border-[var(--line)] space-y-3"
+          @submit.prevent="handleDeleteAccount"
+        >
+          <p class="text-sm font-semibold text-[var(--danger)]">
+            탈퇴 확인을 위해 현재 비밀번호를 입력해 주세요.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              v-model="deletePassword"
+              type="password"
+              autocomplete="current-password"
+              placeholder="현재 비밀번호 입력"
+              class="field min-w-0 flex-1"
+            />
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="px-3.5 py-2 rounded-xl border border-[var(--line)] text-sm font-semibold text-[var(--secondary)]"
+                @click="
+                  deleteConfirmOpen = false;
+                  deletePassword = '';
+                  deleteError = '';
+                "
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                :disabled="isDeletingAccount"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#c43146] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+              >
+                <Loader2 v-if="isDeletingAccount" :stroke-width="1.75" class="w-3.5 h-3.5 animate-spin" />
+                <span>계정 영구 삭제</span>
+              </button>
+            </div>
+          </div>
+          <p v-if="deleteError" class="text-sm font-semibold text-[var(--danger)]">
+            {{ deleteError }}
+          </p>
+        </form>
+      </div>
     </section>
   </div>
 </template>
+
+<style scoped>
+.settings-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--paper); border-radius: 18px; padding: 5px; box-shadow: var(--shadow); }
+.settings-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 630; font-size: 15px; padding: 12px 0; border-radius: 14px; color: var(--secondary); }
+.settings-tabs button:hover { background: var(--soft); }
+.settings-tabs button[aria-pressed=true] { color: var(--blue); background: var(--tint); }
+.field { width: 100%; font-size: 15px; padding: 12px 14px; border-radius: 13px; background: var(--soft); color: var(--ink); }
+.profile :is(input, select):focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.field:disabled { color: var(--muted); }
+.profile button[type=submit] { min-height: 42px; }
+@media (max-width: 600px) {
+  .settings-tabs button { font-size: clamp(12px, 3.2vw, 14px); flex-direction: column; gap: 5px; letter-spacing: -.04em; padding-block: 10px; }
+  .field { font-size: 16px; }
+}
+</style>

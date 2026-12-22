@@ -30,8 +30,8 @@ watch(() => props.activeCutIndex, () => {
 <template>
   <section class="flex h-full flex-col gap-2 bg-[var(--paper)]" :class="artworkOnly ? 'p-1' : 'p-3'" aria-label="4컷 한눈에 보기">
     <header v-if="!artworkOnly" class="flex items-center justify-between gap-2 text-[11.5px]">
-      <strong class="truncate text-[#171717] dark:text-stone-100">{{ styleLabel || "4컷 만화" }}</strong>
-      <span class="text-[#575650] dark:text-stone-300">← → 이동 · Enter로 한 컷 보기</span>
+      <strong class="truncate text-[var(--ink)]">{{ styleLabel || "4컷 만화" }}</strong>
+      <span class="text-[var(--secondary)]">← → 이동 · Enter로 한 컷 보기</span>
     </header>
     <div ref="board" class="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-2">
       <div v-for="(cut, i) in cuts" :key="cut.cutOrder" class="relative min-h-0 min-w-0">
@@ -40,10 +40,10 @@ watch(() => props.activeCutIndex, () => {
           :aria-current="activeCutIndex === i ? 'step' : undefined"
           :aria-label="cut.cutOrder + '컷 한 컷씩 보기, ' + (cut.speakerName || '내레이션') + ', ' + cut.primaryDialogue"
           :title="cut.sceneBanner"
-          class="flex size-full min-h-0 min-w-0 cursor-pointer items-stretch overflow-hidden rounded-md border bg-white text-left text-[#171717] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--blue)] dark:bg-[#22211f] dark:text-stone-100"
-          :class="activeCutIndex === i ? 'border-[var(--blue)]' : 'border-[#CAC7BC] dark:border-stone-600 hover:border-current'"
+          class="flex size-full min-h-0 min-w-0 cursor-pointer items-stretch overflow-hidden rounded-xl border bg-[var(--paper)] text-left text-[var(--ink)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--blue)]"
+          :class="activeCutIndex === i ? 'border-[var(--blue)]' : 'border-[var(--line)] hover:border-current'"
           @click="emit('select', i)">
-          <span class="relative shrink-0 overflow-hidden bg-[var(--soft)] dark:bg-stone-800" :class="artworkOnly ? 'w-full' : 'w-[39%]'">
+          <span class="relative shrink-0 overflow-hidden bg-[var(--soft)]" :class="artworkOnly ? 'w-full' : 'w-[39%]'">
             <ComicImageWithFallback :src="cut.imageUrl" :alt="cut.sceneBanner" :filter-style="filterStyle"
               img-class="absolute inset-0 size-full object-contain" />
           </span>
@@ -52,10 +52,10 @@ watch(() => props.activeCutIndex, () => {
           </span>
           <span v-else class="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-2 py-1">
             <span class="flex items-center gap-1.5 text-[11px]">
-              <strong class="shrink-0 font-mono-num" :class="activeCutIndex === i ? 'text-[#C6351C] dark:text-orange-300' : ''">
+              <strong class="shrink-0 tabular-nums" :class="activeCutIndex === i ? 'text-[var(--blue)]' : ''">
                 0{{ cut.cutOrder }} · {{ steps[i] }}
               </strong>
-              <span class="truncate text-[#64635C] dark:text-stone-300">{{ cut.speakerName || "내레이션" }}</span>
+              <span class="truncate text-[var(--secondary)]">{{ cut.speakerName || "내레이션" }}</span>
             </span>
             <span class="line-clamp-5 text-xs font-semibold leading-[1.45] [overflow-wrap:anywhere]">{{ cut.primaryDialogue }}</span>
           </span>

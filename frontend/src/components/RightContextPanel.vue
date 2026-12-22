@@ -72,7 +72,7 @@ onBeforeUnmount(() => trigger?.focus?.({ preventScroll: true }));
           <p v-else role="status">예시 화면에서는 질문을 보낼 수 없어요. 공개 기사에서 이용해 주세요.</p>
         </template>
         <ArticleComments v-else-if="activeTab === 'comments'" :toon-id="toon.id" :comments="comments" />
-        <VariantPicker v-else-if="activeTab === 'custom'" :variants="variants" :preferred-style="preferredStyle" />
+        <VariantPicker v-else-if="activeTab === 'custom'" :variants="variants" :thumbnail="toon.thumbnailUrl || toon.cuts[0]?.imageUrl" :preferred-style="preferredStyle" />
         <template v-else-if="activeTab === 'share'">
           <small>{{ toon.sourceName }} · {{ toon.publishedAt }}</small>
           <h3>{{ toon.title }}</h3>

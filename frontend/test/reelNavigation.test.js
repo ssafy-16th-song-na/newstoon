@@ -4,7 +4,7 @@ import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createServer } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { adjacentArticle, createWheelStep, isReaderInput, playbackDelay, readerKey, useReelNavigation } from "../src/reelNavigation.js";
+import { adjacentArticle, createPlaybackClock, createWheelStep, isReaderInput, playbackDelay, readerKey, useReelNavigation } from "../src/reelNavigation.js";
 import { loadReel, toReelCuts } from "../src/readerReels.js";
 import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
 import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
@@ -36,6 +36,31 @@ test("누락·중복 컷, 다른 기사의 그림, 잘못된 순서나 빈 대�
     change(detail);
     assert.throws(() => toReelCuts(detail));
   }
+});
+
+test("저장함·알림·개인 설정은 로그인 상태별로 가능한 동작만 안내한다", async t => {
+  const vite = await createServer({
+    configFile: false, plugins: [vue()], appType: "custom", optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+  });
+  t.after(() => vite.close());
+  async function render(name, props) {
+    const { default: view } = await vite.ssrLoadModule("/src/components/" + name + ".vue");
+    return renderToString(createSSRApp(view, props));
+  }
+  const saved = status => render("BookmarksView", { status, bookmarkedToons: [], pending: {} });
+  assert.match(await saved("idle"), /로그인 · 회원가입/);
+  assert.match(await saved("ready"), /릴스 둘러보기/);
+  assert.match(await saved("error"), /다시 시도/);
+  assert.doesNotMatch(await saved("loading"), /<button/);
+  const notifications = await render("NotificationsView", { status: "guest", notifications: [] });
+  assert.match(notifications, /로그인 · 회원가입/);
+  assert.doesNotMatch(notifications, /모두 읽음/);
+  const profile = await render("ProfileSettingsView", {
+    profileAge: { state: {} }, settings: { autoPlaySeconds: 3.5 }, bookmarkStatus: "idle", isDark: false,
+  });
+  assert.match(profile, /기본 선호 화풍/);
+  assert.doesNotMatch(profile, /로그인|로그아웃|prof-email/);
 });
 
 function press(player, key, previous = assert.fail, next = assert.fail) {
@@ -234,6 +259,21 @@ test("자동 넘김은 재생 중에만 작동하고 출처 뒤에만 6초간 �
   assert.equal(playbackDelay(end, true), 6000);
   assert.equal(playbackDelay({ ...end, blocked: true }, true), 0);
   assert.equal(playbackDelay({ ...end, continueAfterEnd: false }, true), 0);
+});
+
+test("진행바가 멈춘 위치부터 다시 차고 속도를 바꿔도 남은 비율만 재생한다", () => {
+  const clock = createPlaybackClock();
+  assert.equal(clock.sync("article-3", 3500, 100), 0);
+  assert.equal(clock.progress(1850), 0.5);
+  assert.equal(clock.sync("article-3", 0, 1850), 0.5);
+  assert.equal(clock.progress(7050), 0.5);
+  assert.equal(clock.sync("article-3", 3500, 7050), 0.5);
+  assert.equal(clock.sync("article-3", 2500, 7925), 0.75);
+  assert.ok(clock.progress(8549) < 1);
+  assert.equal(clock.progress(8550), 1);
+  assert.equal(clock.progress(8650), 1);
+  assert.equal(clock.sync("article-4", 2500, 8650), 0);
+  assert.equal(clock.sync("new-article-4", 0, 9650), 0);
 });
 
 test("홈은 기사 수에 따라 대표·주요·후속 기사를 중복 없이 배치한다", async t => {

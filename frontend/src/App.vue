@@ -5,8 +5,10 @@ import { createPoll } from "./readerPoll.js";
 import { sessionExpiry } from "./readerSession.js";
 import { adjacentArticle, useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
-import { createVariants } from "./variants.js";
+import { createVariants, originalStyle, styleChoices } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
+import { Newspaper, SearchX } from "lucide-vue-next";
+import ReaderState from "./components/ReaderState.vue";
 import PublishedToon from "./components/PublishedToon.vue";
 import { loadReels, loadReel, feedRoute, matchesCategory } from "./readerReels.js";
 import { createReactions } from "./reactions.js";
@@ -15,7 +17,6 @@ import { createComments } from "./comments.js";
 import { publicId, useReaderChat } from "./readerChat.js";
 import {
   CATEGORY_TABS as baseCategories,
-  CHARACTER_STYLES,
   INITIAL_COMMENTS,
   INITIAL_NOTIFICATIONS,
   INITIAL_TOONS,
@@ -51,7 +52,8 @@ function readStorage(key, fallback) {
 
 const DEFAULT_SETTINGS = {
   nickname: "독자",
-  preferredStyle: "EDITORIAL",
+  preferredStyle: originalStyle,
+  styleVersion: 2,
   autoPlaySeconds: 3.5,
   defaultViewMode: "reels",
 };
@@ -103,7 +105,12 @@ const smallScreen = ref(mobile.matches);
 function syncScreen() { smallScreen.value = mobile.matches; }
 
 // Persisted Reader State
-const settings = ref({ ...DEFAULT_SETTINGS, ...readStorage(STORAGE_KEYS.settings, {}) });
+const savedSettings = readStorage(STORAGE_KEYS.settings, {}) ?? {};
+const settings = ref({
+  ...DEFAULT_SETTINGS, ...savedSettings, styleVersion: 2,
+  preferredStyle: !savedSettings.styleVersion && savedSettings.preferredStyle === "EDITORIAL"
+    ? originalStyle : savedSettings.preferredStyle ?? originalStyle,
+});
 const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const sampleNotifications = ref([...INITIAL_NOTIFICATIONS]);
 const selectedNoticeIdForUser = ref(null);
@@ -332,7 +339,7 @@ watch([readingId, rightTab], ([id, tab]) => {
 // Only restore existing artwork. A new generation always requires a deliberate selection.
 watch(readingId, async (id, _, onCleanup) => {
   const key = settings.value.preferredStyle;
-  if (!id || !key || key === "EDITORIAL" || key === "CUSTOM") return;
+  if (!id || !key || key === originalStyle || key === "CUSTOM") return;
   let cancelled = false;
   onCleanup(() => { cancelled = true; });
   await variants.open();
@@ -350,7 +357,7 @@ const readerBlocked = computed(() => authModalOpen.value || Boolean(rightTab.val
 const trackedReel = computed(() => !demo && feedStatus.value === "ready" && !readerBlocked.value &&
   !isRemixing.value && publicId(currentArticleId.value) ? viewEvents : null);
 const activeStylePreset = computed(() => ({
-  ...(CHARACTER_STYLES.find(s => s.key === activeVariant.value?.styleKey) ?? CHARACTER_STYLES[0]),
+  ...(styleChoices.find(s => s.key === activeVariant.value?.styleKey) ?? styleChoices[0]),
   imageFilter: "none",
 }));
 
@@ -672,52 +679,22 @@ const myComments = computed(() => {
       <main ref="main" :key="activeSection" :inert="smallScreen && Boolean(rightTab)"
         class="flex-1 min-w-0 min-h-0 overflow-y-auto scrollbar-thin"
       >
-        <section v-if="['home', 'reels'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
-                 class="mx-auto max-w-lg p-10 text-center space-y-4" role="status">
-          <p v-if="feedStatus === 'error'">기사를 불러오지 못했습니다. 연결을 확인해 주세요.</p>
-          <p v-else-if="feedStatus === 'empty'">아직 발행된 뉴스툰이 없습니다.</p>
-          <p v-else>기사를 불러오고 있습니다.</p>
-          <button v-if="['empty', 'error'].includes(feedStatus)" class="underline font-bold" @click="refreshFeed">
-            {{ feedStatus === 'error' ? '다시 시도' : '새로고침' }}
-          </button>
-        </section>
-        <!-- 4-CUT REELS VIEW -->
-        <div
-          v-else-if="activeSection === 'reels'"
-          class="h-full flex items-center justify-center"
-        >
-          <div
-            v-if="filteredToons.length === 0"
-            class="max-w-md mx-auto text-center p-8 space-y-4"
-          >
-            <div class="space-y-1">
-              <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
-                검색어와 일치하는 4컷 기사가 없습니다
-              </p>
-              <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-                검색어를 바꾸거나 전체 목록으로 돌아가 보세요.
-              </p>
+        <div v-if="['home', 'reels'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)" class="reader-page">
+          <ReaderState v-if="feedStatus === 'error'" error title="기사를 불러오지 못했어요"
+            description="인터넷 연결을 확인하고 다시 시도해 주세요." action="다시 시도" @action="refreshFeed" />
+          <ReaderState v-else-if="feedStatus === 'empty'" :icon="Newspaper" title="아직 발행된 뉴스툰이 없어요"
+            action="새로고침" @action="refreshFeed" />
+          <ReaderState v-else busy title="기사를 불러오고 있어요" />
+        </div>
+        <div v-else-if="activeSection === 'reels'" :class="filteredToons.length ? 'h-full flex' : 'min-h-full flex pt-5 pb-20 lg:pb-5'">
+          <ReaderState v-if="!filteredToons.length" class="reader-search" :icon="SearchX"
+            :title="searchQuery.trim() ? '검색 결과가 없어요' : '조건에 맞는 기사가 없어요'"
+            description="다른 검색어를 입력하거나 전체 뉴스툰을 둘러보세요." action="전체 뉴스툰 보기" @action="handleResetFilters">
+            <div v-if="feedStatus !== 'ready'" class="flex flex-wrap justify-center gap-2">
+              <button v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']" :key="kw"
+                class="reader-chip" @click="handleQuickKeyword(kw)">#{{ kw }}</button>
             </div>
-            <div v-if="feedStatus !== 'ready'" class="flex flex-wrap justify-center gap-1.5">
-              <button
-                v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
-                :key="kw"
-                type="button"
-                class="px-2.5 py-1 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold"
-                @click="handleQuickKeyword(kw)"
-              >
-                #{{ kw }}
-              </button>
-            </div>
-            <button
-              type="button"
-              class="px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
-              @click="handleResetFilters"
-            >
-              전체 뉴스툰 보기
-            </button>
-          </div>
-
+          </ReaderState>
           <ReelsViewer
             v-else
             :key="userToken ? 'member' : 'guest'"
@@ -795,7 +772,7 @@ const myComments = computed(() => {
           @retry="reactions.bookmarks"
           @open-toon-in-reels="(id) => handleOpenToonInReels(id, false)"
           @remove-bookmark="(id) => reactions.sync(id, 'remove')"
-          @explore-reels="activeSection = 'reels'"
+          @explore-reels="handleResetFilters(); handleSelectSection('reels')"
         />
 
         <!-- NOTIFICATIONS VIEW -->
@@ -806,6 +783,7 @@ const myComments = computed(() => {
           :enabled="demo || inbox.state.enabled"
           @login="openAuthModal('reader')"
           @retry="inbox.refresh"
+          @open-settings="handleSelectSection('profile')"
           @mark-all-read="handleMarkAllRead"
           @click-notification="handleClickNotification"
         />
@@ -856,7 +834,6 @@ const myComments = computed(() => {
           @unauthorized="requireAdmin"
           @failed-count="failedBatchesCount = $event"
           @open-user-notices="handleOpenUserNotices(null)"
-          @admin-logout="handleAdminLogout"
         />
         <p v-else-if="activeSection === 'admin'" class="p-8 text-sm" role="status">
           {{ authModalOpen ? '관리자 로그인이 필요합니다.' : '관리자 권한을 확인하고 있습니다.' }}
@@ -893,12 +870,11 @@ const myComments = computed(() => {
       @admin-authenticated="handleAdminAuthenticated"
     />
 
-    <!-- QUIET EDITORIAL TOAST -->
     <div
       v-if="toastMessage"
       role="status"
       aria-live="polite"
-      class="fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-[12.5px] font-semibold shadow-lg whitespace-nowrap"
+      class="reader-toast"
     >
       {{ toastMessage }}
     </div>

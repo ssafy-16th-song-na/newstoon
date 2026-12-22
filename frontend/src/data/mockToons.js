@@ -18,65 +18,6 @@ export const CATEGORY_TABS = [
   { key: "GLOBAL", label: "해외 외신" },
 ];
 
-export const CHARACTER_STYLES = [
-  {
-    key: "EDITORIAL",
-    displayName: "뉴스툰 오리지널",
-    shortLabel: "오리지널",
-    subtitle: "친절한 곰 기자 & 토끼 동료 앵커 톤",
-    toneGuide: "친절하고 명료한 뉴스 앵커와 직장인 대화체",
-    styleDna:
-      "깔끔한 한국 에디토리얼 웹툰, 또렷한 잉크 선화, 따뜻한 과슈 색감",
-    avatarBg: "bg-amber-500/20 text-amber-300",
-    avatarEmoji: "🐻",
-    imageFilter: "none",
-    frameClass: "border-slate-900/90",
-    bubbleClass: "bg-white text-slate-950 border-slate-900",
-  },
-  {
-    key: "PASTEL_CUTE",
-    displayName: "귀염 뽀짝 파스텔풍",
-    shortLabel: "파스텔풍",
-    subtitle: "순수하고 다정한 감탄형 말투",
-    toneGuide: "귀엽고 다정하며 감탄사가 살아있는 순수한 동물 캐릭터 말투",
-    styleDna:
-      "동글동글 포근한 작은 동물 캐릭터, 부드러운 크레용 선화, 파스텔 수채화 톤",
-    avatarBg: "bg-pink-500/20 text-pink-300",
-    avatarEmoji: "🐰",
-    imageFilter: "brightness(1.06) saturate(0.92) contrast(0.95)",
-    frameClass: "border-pink-300/80",
-    bubbleClass: "bg-[#FFF9FB] text-slate-900 border-pink-400",
-  },
-  {
-    key: "SITCOM_2D",
-    displayName: "2D 가족 시트콤풍",
-    shortLabel: "시트콤풍",
-    subtitle: "위트 있고 직설적인 풍자 대화체",
-    toneGuide: "재치 있고 촌철살인 유머가 담긴 미국 2D 가족 시트콤 대화체",
-    styleDna:
-      "굵은 블랙 잉크 아웃라인, 선명한 셀 셰이딩 2D 코믹 시트콤 화풍, 역동적 표정",
-    avatarBg: "bg-yellow-500/20 text-yellow-300",
-    avatarEmoji: "🎬",
-    imageFilter: "contrast(1.12) saturate(1.22)",
-    frameClass: "border-amber-400",
-    bubbleClass: "bg-amber-50 text-slate-950 border-slate-950",
-  },
-  {
-    key: "RETRO_COMIC",
-    displayName: "90년대 레트로 만화풍",
-    shortLabel: "레트로풍",
-    subtitle: "정겹고 유쾌한 신문 4컷 만화체",
-    toneGuide: "정겹고 구수하며 위트가 살아있는 90년대 신문 시사 4컷 만화 말투",
-    styleDna:
-      "클래식 90년대 한국 신문 4컷 만화, 따뜻한 하프톤 질감, 힘 있는 펜 터치",
-    avatarBg: "bg-emerald-500/20 text-emerald-300",
-    avatarEmoji: "📰",
-    imageFilter: "sepia(0.28) contrast(1.08) brightness(0.98)",
-    frameClass: "border-stone-700",
-    bubbleClass: "bg-[#FDF8EC] text-stone-950 border-stone-900",
-  },
-];
-
 export const INITIAL_TOONS = [
   {
     id: "toon-youth-housing",

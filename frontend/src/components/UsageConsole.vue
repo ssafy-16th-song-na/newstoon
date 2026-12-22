@@ -141,14 +141,7 @@ onUnmounted(dispose);
 </template>
 
 <style scoped>
-.usage {
-  --paper: #fff; --ink: #1e2023; --accent: #bc301c; --rule: #dedbd3; --wash: #efede6; --muted: #66645d;
-  color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums;
-}
-.dark .usage {
-  --paper: #1c1b19; --ink: #ededea; --accent: #ff816b; --rule: #3e3c37; --wash: #32302c;
-  --muted: #b3afa5; color-scheme: dark;
-}
+.usage { font-size: 14px; font-variant-numeric: tabular-nums; }
 h2, h3 { font-weight: 750; font-size: 17px; }
 header, nav, .tabs { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 header span, label, dt, .note, thead, caption { color: var(--muted); font-size: 12px; }
@@ -162,7 +155,7 @@ input, select { width: 100%; display: block; margin-top: 4px; }
 button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
 button:disabled { opacity: .45; cursor: default; }
 button:enabled:hover { border-color: var(--ink); }
-.primary { background: var(--ink); color: var(--paper); }
+.primary { background: #216fe4; color: white; }
 .tabs { gap: 19px; border-bottom: 1px solid var(--rule); }
 .tabs button, .link { background: transparent; border: 0; border-radius: 0; padding: 0; font-weight: 600; }
 .tabs button { height: 40px; color: var(--muted); border-bottom: 2px solid transparent; }
@@ -174,7 +167,7 @@ dd + dd { font-size: 13px; }
 table { width: 100%; font-size: 13px; white-space: nowrap; border-collapse: collapse; text-align: right; }
 caption { text-align: left; padding-bottom: 8px; }
 th, td { border-bottom: 1px solid var(--rule); padding: 10px; }
-thead { background: var(--wash); border-top: 1px solid var(--ink); }
+thead { background: var(--wash); border-top: 1px solid var(--rule); }
 th:first-child { text-align: left; }
 .link, .warn { color: var(--accent); }
 .link { text-decoration: underline; height: auto; text-underline-offset: 3px; }

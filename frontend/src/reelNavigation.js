@@ -143,3 +143,23 @@ export function playbackDelay({ blocked, isPlaying, isRemixing, viewMode, ending
   if (!isPlaying) return 0;
   return [2.5, 3.5, 5].includes(autoPlaySeconds) ? autoPlaySeconds * 1000 : 3500;
 }
+
+// The active bar and automatic advance share the same elapsed time. A zero
+// duration freezes the current fraction, even while a panel or another tab is open.
+export function createPlaybackClock() {
+  let scene;
+  let fraction = 0;
+  let startedAt = 0;
+  let duration = 0;
+  function progress(now) {
+    return duration ? Math.min(1, fraction + (now - startedAt) / duration) : fraction;
+  }
+  function sync(key, ms, now) {
+    fraction = key === scene ? progress(now) : 0;
+    scene = key;
+    startedAt = now;
+    duration = ms;
+    return fraction;
+  }
+  return { sync, progress };
+}
