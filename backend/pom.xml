@@ -81,6 +81,10 @@
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>**/application-secrets.yml</exclude>
+                    <exclude>**/application-secrets.yaml</exclude>
+                </excludes>
             </resource>
             <resource>
                 <directory>${project.basedir}/../docs/comic-generation</directory>
