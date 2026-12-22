@@ -136,6 +136,17 @@ pnpm dev
 
 Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/login`으로 JWT를 받습니다. `GET /api/auth/me`로 내 정보를 확인하고 `GET /api/admin/verify`로 관리자 권한을 확인합니다. [요청·응답과 로컬 확인 방법](docs/api/auth.md)에 오류 코드와 프론트엔드 연동 절차를 정리했습니다.
 
+로컬 개발용 관리자 계정은 `backend/application-local.yml`(gitignore 대상) 또는 실행 환경변수에 아래 값을 설정하고 백엔드를 실행하면 해당 계정이 없을 때 자동으로 생성됩니다.
+
+```yaml
+NEWSTOON_ADMIN_EMAIL: admin@admin.com
+NEWSTOON_ADMIN_PASSWORD: admin1234
+NEWSTOON_ADMIN_NICKNAME: 관리자
+```
+
+- **로컬 관리자 아이디**: `admin@admin.com`
+- **로컬 관리자 비밀번호**: `admin1234`
+
 토큰은 30분간 유효합니다. 로컬 서버를 다시 시작하면 새로 로그인하세요. 공개 피드·상세, 이미지와 공지는 비회원도 조회할 수 있습니다. `pnpm dev`에서 독자로 로그인하면 토큰은 현재 탭의 메모리에만 남습니다. 새로고침 후 다시 로그인하면 반응과 저장함을 불러옵니다.
 
 [관리자 회원 관리](http://127.0.0.1:3000/admin/members)에서 닉네임이나 이메일로 검색하고 권한과 이용 상태를 필터링합니다. 일반 회원을 정지하면 다음 인증 요청부터 기존 토큰을 거절합니다. 정지 해제 후에는 새로 로그인해야 합니다. [API와 화면 확인 절차](docs/api/admin-members.md)를 참고하세요.
