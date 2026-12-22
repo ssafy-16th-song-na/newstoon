@@ -285,7 +285,7 @@ java -jar $jar @paths
 다른 PowerShell 창에서 다음 명령으로 기사별 답변을 비교한다.
 
 ```powershell
-$api = 'http://127.0.0.1:8080/api/toons'
+$api = 'http://127.0.0.1:8000/api/toons'
 $body = [Text.Encoding]::UTF8.GetBytes('{"question":"키오스크"}')
 foreach ($toon in (Invoke-RestMethod -Uri $api).items) {
     Invoke-RestMethod -Method Post -Uri "$api/$($toon.id)/chat" -ContentType 'application/json' -Body $body |

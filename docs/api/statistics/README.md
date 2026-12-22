@@ -181,7 +181,7 @@ Spring Boot 로컬 환경에서 공개 피드에 있는 뉴스툰 ID를 사용�
 
 [StatisticsDemo](../../../backend/src/test/java/io/newstoon/seed/StatisticsDemo.java)는 화면 확인용으로 별도 메모리 H2를 열고 회원 11명의 연령대와 비회원 시청을 포함한 공통 표본을 API로 재생한다. 관리자 배치로 날짜별 집계를 마치고 위 표의 기대값 11개를 검증해야 준비 문구가 나온다. 실제 기사 시연 시에도 시청 기록은 가상이다.
 
-1. JDK 21을 사용해 `backend`에서 PowerShell로 실행한다. 다른 서버가 8080 포트를 사용 중이면 먼저 확인한다.
+1. JDK 21을 사용해 `backend`에서 PowerShell로 실행한다. 다른 서버가 8000 포트를 사용 중이면 먼저 확인한다.
 
 ```powershell
 .\mvnw.cmd -B -ntp "-Dtest=StatisticsApiTest" test

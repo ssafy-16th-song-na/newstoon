@@ -57,7 +57,7 @@ test("reset requires ownership and backs up only the dedicated directory", t => 
 test("occupied port blocks startup and stop does not terminate the listener", async t => {
   const { run } = fixture(t);
   const listener = createServer();
-  listener.listen(8080, "127.0.0.1");
+  listener.listen(8000, "127.0.0.1");
   try {
     await once(listener, "listening");
   } catch (e) {
@@ -67,7 +67,7 @@ test("occupied port blocks startup and stop does not terminate the listener", as
   t.after(() => listener.close());
   const result = run("start");
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /8080 포트.*기존 서버/);
+  assert.match(result.stderr, /8000 포트.*기존 서버/);
   assert.equal(run("stop").status, 0);
   assert.ok(listener.listening);
 });

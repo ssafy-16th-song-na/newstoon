@@ -143,7 +143,7 @@ test("독자 프록시는 본인 조회와 변경에만 Bearer를 보내고 해�
   assert.equal((await fetch(endpoint, clear)).status, 200);
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0].headers, { Authorization: "Bearer reader" });
-  assert.equal(calls[1].url, "http://127.0.0.1:8080/api/auth/me/age-group");
+  assert.equal(calls[1].url, "http://127.0.0.1:8000/api/auth/me/age-group");
   assert.equal(calls[1].method, "PATCH");
   assert.deepEqual(calls[1].headers, { Authorization: "Bearer reader", "Content-Type": "application/json" });
   assert.deepEqual(JSON.parse(calls[1].body), { ageGroup: null });

@@ -220,11 +220,11 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
     ...init, headers: { ...init.headers, authorization: "Bearer mock", cookie: "nt_admin=mock" },
   });
   await loadReels(request);
-  assert.equal(calls[0].url, "http://127.0.0.1:8080/api/toons?size=50&page=0");
+  assert.equal(calls[0].url, "http://127.0.0.1:8000/api/toons?size=50&page=0");
   assert.equal(calls[0].options.headers, undefined);
   const result = await askArticle(big, "질문", undefined, request);
   assert.deepEqual(result.citations, [source]);
-  assert.equal(calls[1].url, "http://127.0.0.1:8080/api/toons/" + big + "/chat");
+  assert.equal(calls[1].url, "http://127.0.0.1:8000/api/toons/" + big + "/chat");
   assert.deepEqual(calls[1].options.headers, { "Content-Type": "application/json" });
   assert.deepEqual(JSON.parse(calls[1].options.body), { question: "질문" });
   await assert.rejects(askArticle("2", "질문", undefined, request), { status: 404 });
@@ -236,7 +236,7 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
   assert.equal((await request("/api/toons/toon-local/chat", init)).status, 404);
   assert.equal(calls.length, 3);
   assert.deepEqual(await loadSuggestions(big, undefined, request), ["검수한 질문"]);
-  assert.equal(calls[3].url, "http://127.0.0.1:8080/api/toons/" + big + "/chat/suggestions");
+  assert.equal(calls[3].url, "http://127.0.0.1:8000/api/toons/" + big + "/chat/suggestions");
   assert.equal(calls[3].options.headers, undefined);
   const publicRead = await request("/api/toons/" + big + "/chat/suggestions");
   assert.equal(publicRead.headers.get("cache-control"), "no-store");

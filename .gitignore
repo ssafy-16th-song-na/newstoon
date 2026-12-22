@@ -2,8 +2,14 @@
 .env.*
 !.env.example
 application-local.yml
+application-pg-remote.yml
+application-pg-remote.yaml
+backend/config/*.crt
+backend/config/*.pem
+backend/config/*.key
 application-secrets.yml
 application-secrets.yaml
+postgres_password
 target/
 dist/
 node_modules/

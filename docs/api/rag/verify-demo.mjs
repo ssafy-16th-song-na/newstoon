@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const port = process.argv[2] ?? "8080";
+const port = process.argv[2] ?? "8000";
 assert.match(port, /^\d{1,5}$/);
 const origin = "http://127.0.0.1:" + port;
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));

@@ -122,9 +122,9 @@ try {
   if (["setup", "sync"].includes(command) && positionals.length <= 2 && !values.port && !values["local-chat"]) {
     install(archive, values.offline);
   } else if (command === "verify" && positionals.length === 1 && !values.offline) {
-    await verify(values.port ?? "8080", values["local-chat"]);
+    await verify(values.port ?? "8000", values["local-chat"]);
   } else {
-    throw Error("node scripts/seed.mjs setup|sync [ZIP] [--offline] 또는 verify [--port 8080] [--local-chat]");
+    throw Error("node scripts/seed.mjs setup|sync [ZIP] [--offline] 또는 verify [--port 8000] [--local-chat]");
   }
 } catch (error) {
   console.error(error.message, error.cause?.message ?? "");

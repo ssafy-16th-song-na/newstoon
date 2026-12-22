@@ -1,0 +1,7 @@
+# Copy to backend/config/application-pg-remote.yml. Use profiles postgres,pg-remote.
+# Keep the trusted certificate and postgres_password outside the repository.
+NEWSTOON_PG_HOST: "${NEWSTOON_REMOTE_DB_HOST:db.example.invalid}"
+NEWSTOON_PG_PORT: 8080
+NEWSTOON_PG_SSL_CERT: "${user.home}/.newstoon/server.crt"
+NEWSTOON_UPLOAD_ROOT: "./data/postgres-remote/uploads"
+NEWSTOON_MEDIA_ORIGIN: "${NEWSTOON_REMOTE_MEDIA_ORIGIN:https://news.example.invalid}"

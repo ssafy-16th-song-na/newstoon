@@ -155,7 +155,7 @@ class LocalVariantApiTest extends InteractionApiFixture {
                 LocalDate.now(ZoneId.of("Asia/Seoul"))));
         var other = send(path, second, custom("고양이 기자"), 201);
         assertNotEquals(firstResult.get("variantId"), other.get("variantId"));
-        db.update("UPDATE variant_daily SET usage_day = DATEADD('DAY', -1, usage_day)");
+        db.update("UPDATE variant_daily SET usage_day = ?", LocalDate.now(ZoneId.of("Asia/Seoul")).minusDays(1));
         send(path, first, custom("연필"), 201);
         assertEquals(5, calls.get());
     }

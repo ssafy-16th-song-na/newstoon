@@ -21,6 +21,10 @@ interface ReactionMapper {
             """)
     Poll poll(@Param("userId") long userId, @Param("toonId") long toonId);
 
+    @Insert(databaseId = "PostgreSQL", value = """
+            INSERT INTO toon_vote (toon_id, user_id, choice) VALUES (#{toonId}, #{userId}, #{choice})
+            ON CONFLICT (toon_id, user_id) DO UPDATE SET choice = EXCLUDED.choice
+            """)
     @Insert("MERGE INTO toon_vote (toon_id, user_id, choice) KEY(toon_id, user_id) VALUES (#{toonId}, #{userId}, #{choice})")
     void vote(@Param("userId") long userId, @Param("toonId") long toonId, @Param("choice") String choice);
 

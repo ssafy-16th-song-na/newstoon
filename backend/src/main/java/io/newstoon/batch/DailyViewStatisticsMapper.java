@@ -22,6 +22,10 @@ interface DailyViewStatisticsMapper {
     void includeStarts(@Param("date") LocalDate date, @Param("from") OffsetDateTime from,
                        @Param("until") OffsetDateTime until);
 
+    @Update(databaseId = "PostgreSQL", value = """
+            INSERT INTO daily_view_refresh (start_date, aggregated_at) VALUES (#{date}, CURRENT_TIMESTAMP)
+            ON CONFLICT (start_date) DO UPDATE SET aggregated_at = EXCLUDED.aggregated_at
+            """)
     @Update("""
             MERGE INTO daily_view_refresh (start_date, aggregated_at) KEY (start_date)
             VALUES (#{date}, CURRENT_TIMESTAMP(9))

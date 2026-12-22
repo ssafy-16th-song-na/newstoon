@@ -12,8 +12,8 @@ interface BatchExecutionMapper {
     String FROM = """
             FROM BATCH_JOB_EXECUTION e
             JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
-            WHERE (#{jobName} IS NULL OR i.JOB_NAME = #{jobName})
-              AND (#{status} IS NULL OR e.STATUS = #{status})
+            WHERE (CAST(#{jobName} AS VARCHAR) IS NULL OR i.JOB_NAME = #{jobName})
+              AND (CAST(#{status} AS VARCHAR) IS NULL OR e.STATUS = #{status})
             """;
 
     @Select("SELECT EXISTS (SELECT 1 FROM BATCH_JOB_EXECUTION WHERE JOB_EXECUTION_ID = #{id})")

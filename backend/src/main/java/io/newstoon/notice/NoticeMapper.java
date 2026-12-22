@@ -9,16 +9,14 @@ import java.util.Optional;
 
 @Mapper
 interface NoticeMapper {
-    String COLUMNS = """
-            SELECT notice_id AS id, category, title, content, author, is_pinned, status, views, created_at, updated_at
-            FROM
-            """;
+    String FIELDS = "notice_id AS id, category, title, content, author, is_pinned, status, views, created_at, updated_at";
+    String COLUMNS = "SELECT " + FIELDS + " FROM ";
     String FILTER = """
-            WHERE (#{status} IS NULL OR status = #{status})
-              AND (#{category} IS NULL OR category = #{category})
-              AND (#{q} = '' OR LOCATE(LOWER(#{q}), LOWER(title)) > 0
-                             OR LOCATE(LOWER(#{q}), LOWER(content)) > 0
-                             OR LOCATE(LOWER(#{q}), LOWER(author)) > 0)
+            WHERE (CAST(#{status} AS VARCHAR) IS NULL OR status = #{status})
+              AND (CAST(#{category} AS VARCHAR) IS NULL OR category = #{category})
+              AND (#{q} = '' OR POSITION(LOWER(#{q}) IN LOWER(title)) > 0
+                             OR POSITION(LOWER(#{q}) IN LOWER(content)) > 0
+                             OR POSITION(LOWER(#{q}) IN LOWER(author)) > 0)
             """;
 
     @Select("SELECT COUNT(*) FROM notice " + FILTER)
@@ -37,12 +35,21 @@ interface NoticeMapper {
     Optional<Notice> findPublished(long id);
 
     // 공개 여부 확인, 조회수 증가, 응답 조회를 같은 문장으로 처리한다. 숨김·삭제된 행은 반환하지 않는다.
+    @Select(databaseId = "PostgreSQL", affectData = true, value = """
+            UPDATE notice SET views = views + 1 WHERE notice_id = #{id} AND status = 'PUBLISHED'
+            RETURNING
+            """ + FIELDS)
     @Select(value = COLUMNS + """
             FINAL TABLE (UPDATE notice SET views = views + 1 WHERE notice_id = #{id} AND status = 'PUBLISHED')
             """, affectData = true)
     @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
     Optional<Notice> viewPublished(long id);
 
+    @Select(databaseId = "PostgreSQL", affectData = true, value = """
+            INSERT INTO notice (category, title, content, author, is_pinned, status)
+            VALUES (#{category}, #{title}, #{content}, #{author}, #{isPinned}, #{status})
+            RETURNING
+            """ + FIELDS)
     @Select(value = COLUMNS + """
             FINAL TABLE (INSERT INTO notice (category, title, content, author, is_pinned, status)
                          VALUES (#{category}, #{title}, #{content}, #{author}, #{isPinned}, #{status}))

@@ -21,6 +21,10 @@ interface NotificationMapper {
     @Select("SELECT item_key FROM reader_notification_read WHERE user_id = #{userId}")
     Set<String> read(long userId);
 
+    @Insert(databaseId = "PostgreSQL", value = """
+            INSERT INTO reader_notification_read (user_id, item_key) VALUES (#{userId}, #{key})
+            ON CONFLICT (user_id, item_key) DO NOTHING
+            """)
     @Insert("""
             MERGE INTO reader_notification_read (user_id, item_key) KEY(user_id, item_key)
             VALUES (#{userId}, #{key})

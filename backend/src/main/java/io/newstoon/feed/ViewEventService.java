@@ -32,7 +32,7 @@ class ViewEventService {
         }
         if (event.eventType() == Type.FINISH) {
             var start = events.occurredAt(sessionId, toonId, Type.START);
-            if (start.isEmpty() || event.occurredAt().isBefore(start.get())) return Result.INVALID_ORDER;
+            if (start.isEmpty() || event.occurredAt().isBefore(start.get().exact())) return Result.INVALID_ORDER;
         } else if (existing.isEmpty() && !claimSession(sessionId, userId)) {
             return Result.SESSION_CONFLICT;
         }
@@ -44,11 +44,10 @@ class ViewEventService {
 
     private boolean claimSession(String sessionId, Long userId) {
         try {
-            events.createSession(sessionId, userId);
-            return true;
+            if (events.createSession(sessionId, userId) == 1) return true;
         } catch (DuplicateKeyException concurrentStart) {
-            // 다른 기사에서 같은 세션의 첫 START가 먼저 커밋된 경우 최초 소유자를 유지한다.
-            return Objects.equals(events.session(sessionId).orElseThrow().userId(), userId);
+            // H2는 중복 키 예외, PostgreSQL은 ON CONFLICT로 삽입 건수 0을 반환한다.
         }
+        return Objects.equals(events.session(sessionId).orElseThrow().userId(), userId);
     }
 }

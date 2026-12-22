@@ -2,7 +2,7 @@
 
 [로컬 확인](#로컬에서-확인하기) · [관리자 회원 API](#관리자-회원-api)
 
-Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST와 PATCH 본문은 UTF-8 JSON을 사용한다. [인증 컨트롤러](../../backend/src/main/java/io/newstoon/auth/AuthController.java)와 [통합 테스트](../../backend/src/test/java/io/newstoon/auth/AuthApiTest.java)에서 같은 경로를 확인할 수 있다.
+Spring Boot의 기본 주소는 `http://127.0.0.1:8000`이다. POST와 PATCH 본문은 UTF-8 JSON을 사용한다. [인증 컨트롤러](../../backend/src/main/java/io/newstoon/auth/AuthController.java)와 [통합 테스트](../../backend/src/test/java/io/newstoon/auth/AuthApiTest.java)에서 같은 경로를 확인할 수 있다.
 
 | 요청 | 입력 | 성공 응답 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Spring Boot의 기본 주소는 `http://127.0.0.1:8080`이다. POST와 PATCH 본
 [실행 방법](../../README.md#로컬-실행)에 따라 서버를 켠 뒤 다른 PowerShell 창에서 실행한다. 임의의 테스트 계정 한 건이 현재 DB에 남는다. 다음 명령은 토큰과 암호를 출력하지 않는다.
 
 ```powershell
-$api = 'http://127.0.0.1:8080/api'
+$api = 'http://127.0.0.1:8000/api'
 $email = "reader-$([guid]::NewGuid().ToString('N'))@example.org"
 $password = [guid]::NewGuid().ToString('N')
 $body = @{ email = $email; password = $password; nickname = '시연독자' } | ConvertTo-Json
@@ -106,7 +106,7 @@ foreach ($value in '20s', '50p', $null) {
 
 ## 관리자 회원 API
 
-[로그인](auth.md)으로 발급받은 관리자 토큰을 `Authorization: Bearer <accessToken>`에 담는다. Spring Boot 기본 주소는 `http://127.0.0.1:8080`이다.
+[로그인](auth.md)으로 발급받은 관리자 토큰을 `Authorization: Bearer <accessToken>`에 담는다. Spring Boot 기본 주소는 `http://127.0.0.1:8000`이다.
 
 ### 화면에서 확인하기
 

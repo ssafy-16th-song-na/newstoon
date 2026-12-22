@@ -78,7 +78,7 @@ class ViewEventApiTest extends InteractionApiFixture {
                 """, Integer.class));
         assertEquals(22, db.queryForObject("SELECT COUNT(*) FROM view_event WHERE event_type='START'", Integer.class));
         assertEquals(8, db.queryForObject(
-                "SELECT COUNT(*) FROM view_event WHERE toon_id=? AND event_type='FINISH'", Integer.class, policy));
+                "SELECT COUNT(*) FROM view_event WHERE toon_id=? AND event_type='FINISH'", Integer.class, Long.parseLong(policy)));
         assertEquals(0, db.queryForObject("SELECT SUM(view_count) FROM newstoon", Integer.class));
     }
 
@@ -92,8 +92,10 @@ class ViewEventApiTest extends InteractionApiFixture {
         assertEquals(204, response.statusCode());
         assertEquals("", response.body());
         var stored = db.queryForMap("SELECT * FROM view_event");
-        assertEquals(OffsetDateTime.parse(START), stored.get("occurred_at"));
-        var received = ((OffsetDateTime) stored.get("received_at")).toInstant();
+        var occurred = db.queryForObject("SELECT occurred_at FROM view_event", OffsetDateTime.class);
+        var remainder = (Number) stored.getOrDefault("sub_micro_nanos", 0);
+        assertEquals(OffsetDateTime.parse(START).toInstant(), occurred.plusNanos(remainder.intValue()).toInstant());
+        var received = db.queryForObject("SELECT received_at FROM view_event", OffsetDateTime.class).toInstant();
         assertTrue(received.isAfter(before) && received.isBefore(Instant.now().plusSeconds(1)));
         send(path(policy), first, event("START", END).replace("abcd", "ABCD"), 204);
         assertEquals(stored, db.queryForMap("SELECT * FROM view_event"));
@@ -147,11 +149,11 @@ class ViewEventApiTest extends InteractionApiFixture {
             send(path(id), null, start, 400);
         }
         send(path("1"), null, start, 404);
-        db.update("UPDATE newstoon SET generation_source='LOCAL' WHERE toon_id=?", policy);
+        db.update("UPDATE newstoon SET generation_source='LOCAL' WHERE toon_id=?", Long.parseLong(policy));
         try {
             send(path, first, start, 404);
         } finally {
-            db.update("UPDATE newstoon SET generation_source='PREGENERATED' WHERE toon_id=?", policy);
+            db.update("UPDATE newstoon SET generation_source='PREGENERATED' WHERE toon_id=?", Long.parseLong(policy));
         }
         send(path + "?userId=1", first, start, 400);
         for (String invalid : List.of("", "{", "null", "[]", "{}", start + " {}",

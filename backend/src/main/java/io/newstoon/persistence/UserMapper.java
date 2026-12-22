@@ -28,7 +28,7 @@ public interface UserMapper {
 
     @Select("""
             SELECT user_id, email, password_hash, nickname, role, preferred_style_key, age_group, status, auth_version
-            FROM users WHERE email = #{email}
+            FROM users WHERE LOWER(email) = LOWER(#{email})
             """)
     Optional<Account> findByEmail(String email);
 

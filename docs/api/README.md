@@ -13,7 +13,7 @@ java -jar $jar "--NEWSTOON_DB_PATH=$seed-db/newstoon" "--NEWSTOON_UPLOAD_ROOT=$s
 기본 DB와 업로드 폴더에 등록했다면 `backend/`에서 `.\mvnw.cmd spring-boot:run`으로 실행한다. 다른 PowerShell 창에서 다음 명령으로 확인한다.
 
 ```powershell
-$api = 'http://127.0.0.1:8080/api/toons'
+$api = 'http://127.0.0.1:8000/api/toons'
 $feed = Invoke-RestMethod -Uri "${api}?category=ALL&page=0&size=20"
 $feed.items | Select-Object id, category, title, thumbnailUrl
 if ($feed.items.Count -gt 0) {
@@ -23,7 +23,7 @@ if ($feed.items.Count -gt 0) {
 }
 ```
 
-- [목록](http://127.0.0.1:8080/api/toons), [국내](http://127.0.0.1:8080/api/toons?category=DOMESTIC), [해외](http://127.0.0.1:8080/api/toons?category=GLOBAL)를 로그인 없이 열 수 있다. 이미지 상대 경로의 기준은 Spring Boot 주소다.
+- [목록](http://127.0.0.1:8000/api/toons), [국내](http://127.0.0.1:8000/api/toons?category=DOMESTIC), [해외](http://127.0.0.1:8000/api/toons?category=GLOBAL)를 로그인 없이 열 수 있다. 이미지 상대 경로의 기준은 Spring Boot 주소다.
 - 사전 제작본(`PREGENERATED`)과 GMS 게시본(`GMS`)을 함께 조회한다. DB에 대본이 저장돼 있고 본편 네 컷이 한 생성 폴더에 모두 있어야 한다. MOCK은 게시하지 않는다. 생성 출처가 없는 이전 데이터와 현재 지원하지 않는 `LOCAL`은 제외한다. 정정이 실패하면 기존 게시본이 유지된다.
 - [목록과 상세](../../backend/src/main/java/io/newstoon/feed/FeedService.java)는 같은 공개 기준을 사용한다. [조회 쿼리](../../backend/src/main/java/io/newstoon/feed/FeedMapper.java)는 원문 본문과 대본 JSON을 응답에 싣지 않는다. 조회 시 AI·수집 API 호출, 사용량 기록과 조회수 변경이 없다.
 - 로컬 시연 규모(20~30건)에서는 카테고리로 거른 후보의 파일을 확인한 뒤 페이지와 총건수를 계산한다. 누락·손상된 작품은 목록과 전체 건수에서 빠지고 상세는 404가 된다. 매번 네 파일을 읽되 경로별로 검증된 SHA-256 지문을 최대 256개 보관해 내용이 같은 JPEG의 재디코딩을 줄인다.
