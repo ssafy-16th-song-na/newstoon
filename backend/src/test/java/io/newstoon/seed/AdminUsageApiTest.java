@@ -64,10 +64,10 @@ class AdminUsageApiTest extends InteractionApiFixture {
                     price_unit, currency, unit_price, estimated_cost, cost_status)
                 VALUES (?, ?, ?, ?, ?, 'PRIVATE', ?, ?, ?, ?, ?, ?, ?, 2, 3, 5, ?, 'test', 'TOKEN', ?, 1, ?, ?)
                 """, id(), request + ":" + purpose + (cut == null ? "" : ":" + cut), request, execution,
-                execution == 93 ? "GLOBAL_VOICES" : "POLICY_BRIEFING", execution == 91 ? "9007199254740993" : null,
+                execution == 93 ? "GLOBAL_VOICES" : "POLICY_BRIEFING", execution == 91 ? 9007199254740993L : null,
                 purpose, cut, provider, cut == null ? "text-1" : "img-1",
                 OffsetDateTime.parse("2026-12-" + time + "Z"), outcome, cut == null ? null : 1,
-                unit, cost, cost == null ? "UNKNOWN" : "ESTIMATED");
+                unit, cost == null ? null : new java.math.BigDecimal(cost), cost == null ? "UNKNOWN" : "ESTIMATED");
     }
 
     private long stop(String mode, String result, String reason) throws Exception {

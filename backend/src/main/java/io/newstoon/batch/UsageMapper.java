@@ -24,7 +24,7 @@ interface UsageMapper {
                        AND (p.started_at < u.started_at OR (p.started_at = u.started_at AND p.attempt_id < u.attempt_id))) AS retry
             FROM ai_usage u
             WHERE u.provider = 'GMS' AND u.started_at >= #{start} AND u.started_at < #{end}
-              AND (#{execution} IS NULL OR u.batch_execution_id = #{execution})
+              AND (CAST(#{execution} AS BIGINT) IS NULL OR u.batch_execution_id = #{execution})
             ORDER BY u.started_at DESC, u.attempt_id DESC
             """)
     List<Attempt> attempts(OffsetDateTime start, OffsetDateTime end, Long execution);
@@ -37,7 +37,7 @@ interface UsageMapper {
             WHERE i.JOB_NAME = 'newsToonCreateJob' AND p.PARAMETER_NAME = 'mode' AND p.PARAMETER_VALUE = 'GMS'
               AND e.STATUS = 'FAILED' AND COALESCE(e.END_TIME, e.CREATE_TIME) >= #{start}
               AND COALESCE(e.END_TIME, e.CREATE_TIME) < #{end}
-              AND (#{execution} IS NULL OR e.JOB_EXECUTION_ID = #{execution})
+              AND (CAST(#{execution} AS BIGINT) IS NULL OR e.JOB_EXECUTION_ID = #{execution})
             ORDER BY e.JOB_EXECUTION_ID DESC
             """)
     List<Long> failures(LocalDateTime start, LocalDateTime end, Long execution);

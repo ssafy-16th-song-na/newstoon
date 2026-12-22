@@ -9,7 +9,7 @@
 | 경로 | 구성 |
 | --- | --- |
 | [frontend/](frontend/) | Vue 홈·릴스·관리자 화면, Express 개발 서버, 피드 모의 응답 |
-| [backend/](backend/) | Spring Boot, MyBatis 매퍼, 로컬 H2 파일 DB, Maven Wrapper |
+| [backend/](backend/) | Spring Boot, MyBatis 매퍼, 로컬 H2 또는 PostgreSQL 17, Maven Wrapper |
 | [docs/](docs/) | 기획 문서, [피드·상세·출처 API 계약과 응답 예시](docs/api/README.md), 개발 워크플로 |
 
 두 앱은 각 폴더에서 개별 실행하고 빌드합니다. GitLab CI에서도 프론트엔드 빌드와 백엔드 검증을 별도 작업으로 실행합니다.
@@ -35,6 +35,38 @@ JDK 21과 Node.js 24, pnpm 11을 준비하고 `JAVA_HOME`을 JDK 21 폴더로 �
 | 관리자 배치 화면만 확인 | `frontend/`에서 의존성 설치 후 `pnpm demo:batch` | [모의 배치 화면](http://127.0.0.1:3220/admin/batch)에서 외부 호출과 실제 게시 없이 상태 변화 확인 |
 | 팀 테스트 데이터 11편 등록 | [이미지 ZIP으로 등록](#팀-테스트-데이터-11편) | 개발 서버에서 국내 5편, 해외 6편과 추가 화풍 21세트 확인 |
 | 계정이 있는 20편 시연 | [newstoon-demo-20-variants.zip 사용](#시연-환경-한-번에-준비하기) | 시연 전용 독자·관리자 계정으로 기사와 배치 확인 |
+
+### PostgreSQL 사용과 연결 확인
+
+기본 `local` 프로필은 H2를 사용합니다. EC2 안에서 실행하는 `postgres` 프로필은 `127.0.0.1:5432/newstoon`과 `/etc/newstoon/postgres_password`를 사용하고 시작할 때 서비스 및 배치 테이블을 초기화합니다. 데이터와 업로드는 자동 이전되지 않습니다. 배치 복구가 실행되므로 같은 DB에 쓰기 서버를 동시에 여러 대 띄우지 마세요.
+
+PC에서 **EC2 PostgreSQL의 8080 포트**에 연결하려면 승인된 로컬 인증 파일과 신뢰할 수 있는 경로로 확인한 서버 인증서가 필요합니다. 비밀번호 파일의 기본 위치는 `~/.newstoon/postgres_password`입니다. 별도 디렉터리를 쓰려면 `NEWSTOON_PG_SECRET_DIR`에 폴더 경로를 지정하세요. 인증 파일은 저장소 밖에서 관리합니다. DB 포트와 로컬 웹 서버의 HTTP 포트는 별개입니다.
+
+**팀 개발 환경 최초 설정** 시 승인된 DB 비밀번호 파일과 검증한 서버 인증서를 각각 `~/.newstoon/postgres_password`와 `~/.newstoon/server.crt`에 둡니다. 저장소 루트에서 [팀용 YAML](backend/config/application-pg-remote.example.yml)을 한 번 복사합니다. 이 설정에는 EC2 DB 주소와 공개 이미지 원본 주소가 들어 있습니다. 개인 설정은 Git과 실행 JAR에서 제외됩니다.
+
+```powershell
+if (!(Test-Path backend/config/application-pg-remote.yml)) {
+    Copy-Item backend/config/application-pg-remote.example.yml backend/config/application-pg-remote.yml
+}
+```
+
+기존 설정이 있다면 예시의 `NEWSTOON_MEDIA_ORIGIN`만 반영합니다. 인증서를 다른 경로에 두었다면 `NEWSTOON_PG_SSL_CERT`를 수정하세요. 호스트가 바뀌면 새 인증서와 일치하는 DB 주소 및 공개 HTTPS 주소를 확인합니다.
+
+`backend/`에서 `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=postgres,pg-remote"`를 실행합니다. IntelliJ에서는 작업 디렉터리를 `backend/`로 지정하고 활성 프로필을 `postgres,pg-remote`로 선택합니다. 프로그램 인수의 JDBC URL은 제거해야 설정 파일이 적용됩니다.
+
+이 프로필은 기존 스키마에 읽기·쓰기로 연결합니다. 서버 시작 시 스키마를 초기화하거나 다른 서버의 배치를 복구하지 않습니다. DB에는 [PostgreSQL 스키마](backend/src/main/resources/db/schema-postgresql.sql)의 `view_event.sub_micro_nanos` 열까지 준비되어 있어야 합니다. H2로 돌아가려면 `local` 프로필로 재시작하세요.
+
+이미지는 [EC2의 공개 이미지 API](deploy/media/README.md)에서 읽습니다. 이 모드에서는 PC의 이미지 게시가 차단됩니다. 배치 생성과 팀 자료 등록은 서버 담당자가 진행합니다. 원본 주소를 생략하면 PC의 `NEWSTOON_UPLOAD_ROOT`를 사용하므로 파일이 없는 기사는 피드에서 제외됩니다.
+
+**읽기 전용 연결 확인**은 `backend/`에서 다음 PowerShell 명령을 실행하세요. 테스트는 위 개인 설정을 자동으로 읽지 않으므로 같은 호스트와 인증서 경로를 지정합니다.
+
+```powershell
+$env:NEWSTOON_PG_HOST = 'db.example.org'
+$env:NEWSTOON_PG_SSL_CERT = "$HOME\.newstoon\server.crt"
+.\mvnw.cmd "-Dtest=PostgresConnectionIT" test
+```
+
+이 검사는 기본 테스트에서 제외됩니다. `postgres,pg-check`로 Spring 데이터 소스만 띄워 서버 인증서와 호스트, TLS, SCRAM 채널 바인딩, 읽기 전용 세션과 `SELECT 1`을 확인합니다. 웹 서버와 배치, 스키마 초기화는 실행하지 않습니다.
 
 ### 팀 테스트 데이터 11편
 

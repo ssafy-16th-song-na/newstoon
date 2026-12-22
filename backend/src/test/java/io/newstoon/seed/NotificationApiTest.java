@@ -12,7 +12,7 @@ class NotificationApiTest extends InteractionApiFixture {
 
     private void publish(String id, LocalDateTime korea) {
         var local = korea.atZone(ZoneId.of("Asia/Seoul")).withZoneSameInstant(ZoneId.systemDefault());
-        db.update("UPDATE newstoon SET created_at = ? WHERE toon_id = ?", local.toLocalDateTime(), id);
+        db.update("UPDATE newstoon SET created_at = ? WHERE toon_id = ?", local.toLocalDateTime(), Long.parseLong(id));
     }
 
     private String selection(String... ids) {

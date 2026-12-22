@@ -32,6 +32,12 @@ interface CommentMapper {
             """)
     List<Comment> list(long toonId, Long viewerId, int size, long offset);
 
+    @Select(databaseId = "PostgreSQL", affectData = true, value = """
+            WITH added AS (
+                INSERT INTO toon_comment (toon_id, user_id, content) VALUES (#{toonId}, #{viewerId}, #{content})
+                RETURNING *
+            )
+            """ + COLUMNS + "added c JOIN users u ON u.user_id = c.user_id")
     @Select(value = COLUMNS + """
             FINAL TABLE (INSERT INTO toon_comment (toon_id, user_id, content)
                          VALUES (#{toonId}, #{viewerId}, #{content})) c

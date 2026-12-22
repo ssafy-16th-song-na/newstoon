@@ -78,7 +78,7 @@ class VariantStore {
             if (cuts.get(i).cutOrder() != i + 1 ||
                     !cuts.get(i).imageUrl().equals(url(row.generationId(), i + 1))) return null;
         }
-        if (!panels.hasCompleteSet(row.generationId())) return null;
+        if (!panels.hasVariant(row.generationId())) return null;
         return view(row, request, cuts, true);
     }
 
@@ -138,7 +138,7 @@ class VariantStore {
         var row = mapper.image(id, styles.version, viewer).orElseThrow(VariantException::missing);
         if (!feed.isPublished(row.toonId())) throw VariantException.missing();
         try {
-            return panels.read(id, name);
+            return panels.readVariant(id, name);
         } catch (IOException | PanelException e) {
             throw VariantException.missing();
         }
