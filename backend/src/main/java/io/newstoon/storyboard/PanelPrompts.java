@@ -48,10 +48,12 @@ public final class PanelPrompts {
                 }).toList();
         var fields = Map.of(
                 "cut_order", Integer.toString(cut.cutOrder()), "beat", cut.beat(),
-                "visual_direction", document.request().style().visualDirection(),
+                "visual_direction", json.writeValueAsString(document.request().style().visualDirection()),
                 "world_json", json.writeValueAsString(document.storyboard().world()),
                 "characters_json", json.writeValueAsString(characters),
-                "shot", cut.shot(), "action", cut.action(), "key_visual", cut.keyVisual());
+                "shot", json.writeValueAsString(cut.shot()),
+                "action", json.writeValueAsString(cut.action()),
+                "key_visual", json.writeValueAsString(cut.keyVisual()));
         return FIELD.matcher(template).replaceAll(match -> Matcher.quoteReplacement(fields.get(match.group(1))));
     }
 }
