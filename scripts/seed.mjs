@@ -92,7 +92,11 @@ async function verify(port, chat) {
     const expected = catalog.find(e => e.sourceProvider === item.article.sourceProvider
       && e.sourceArticleKey === item.article.sourceArticleKey && e.sourceRevision === item.article.sourceRevision);
     assert(expected?.questions.length, item.key + " 추천 질문 목록 누락");
-    const list = await api(path + "/chat/suggestions");
+    const suggestions = await request(path + "/chat/suggestions");
+    if (chat && suggestions.headers.get("X-NewsToon-Chat-Mode") !== "LOCAL") {
+      throw Error("로컬 채팅 모드를 확인할 수 없어 질문을 보내지 않았습니다. 외부 채팅을 끈 백엔드 포트를 지정하세요.");
+    }
+    const list = await suggestions.json();
     assert.deepEqual(list.questions, expected.questions.map(q => q.question), item.key + " 추천 질문 불일치");
     for (const q of expected.questions) {
       if (chat) {

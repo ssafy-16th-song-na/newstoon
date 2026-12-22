@@ -126,6 +126,17 @@ class GmsChatApiTest {
     }
 
     @Test
+    void suggestionsReportGmsModeWithoutSendingAQuestion() throws Exception {
+        start();
+        var request = HttpRequest.newBuilder(base.resolve("/api/toons/" + policyId + "/chat/suggestions"))
+                .timeout(Duration.ofSeconds(10)).GET().build();
+        var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+        assertEquals(200, response.statusCode());
+        assertEquals("GMS", response.headers().firstValue("X-NewsToon-Chat-Mode").orElseThrow());
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
     void sendsArticleContextAndPassagesToGmsAndRenumbersCitations() throws Exception {
         start();
         // 자연어 질문("언제부터 시작이야?")처럼 본문과 표현이 달라도 기사 본문과 근거 문단을 함께 전달한다.

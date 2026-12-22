@@ -57,7 +57,8 @@ node scripts/seed.mjs verify
 - **경로**가 다르면 `node scripts/seed.mjs setup "D:/assets/NewsToon-Images-11.zip"`처럼 지정하세요. 기존 `NewsToon-Team-v3.zip`도 같은 명령으로 JPEG만 읽습니다. 구버전의 SQL, 패치, 별도 서버는 사용하지 않습니다.
 - **개발 DB** 기본값은 `backend/data/newstoon.mv.db`, 이미지 위치는 `backend/uploads/images/toons/<UUID>/01.jpg`부터 `04.jpg`까지입니다. 사용자 지정 경로는 `backend/application-local.yml` 또는 환경 변수에 `NEWSTOON_DB_PATH`(확장자 제외)와 `NEWSTOON_UPLOAD_ROOT`를 함께 지정하세요. 등록과 서버 실행에 같은 설정을 사용합니다. 상대 경로의 기준은 `backend/`입니다.
 - **재등록**할 때는 서버를 끄고 `node scripts/seed.mjs sync`를 실행하세요. 두 등록 명령 모두 출처와 기사 키로 기존 데이터를 확인하고 누락된 기사·화풍·근거를 추가합니다. 원문이나 이미지가 충돌하면 해당 실행에서 추가한 데이터와 파일을 되돌립니다. 계정과 활동 기록은 초기화하지 않습니다.
-- **검증**은 기본 8080에서 팀 기사 11편, 기본 44컷과 추가 화풍 84컷, 추천 질문 24건을 대조합니다. 다른 로컬 포트는 `verify --port 3200`처럼 지정하세요. 외부 채팅을 끈 서버에서만 `verify --local-chat`으로 실제 질문을 전송해 답변과 인용 문단까지 검사하세요.
+- **검증**은 기본 8080에서 팀 기사 11편, 기본 44컷과 추가 화풍 84컷, 추천 질문 24건을 대조합니다. 다른 로컬 포트는 `verify --port 3200`처럼 지정하세요.
+- **답변과 인용 문단**까지 검사할 때는 외부 채팅을 끈 백엔드에 직접 `node scripts/seed.mjs verify --local-chat`을 실행하세요. 추천 질문 응답에서 로컬 모드를 확인할 수 없으면 질문을 전송하지 않고 중단합니다.
 
 ### 시연 환경 한 번에 준비하기
 

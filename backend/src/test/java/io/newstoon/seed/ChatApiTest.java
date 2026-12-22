@@ -130,6 +130,7 @@ class ChatApiTest {
         assertEquals(status, res.statusCode(), id);
         var body = JSON.readTree(res.body());
         if (status != 200) return body;
+        assertEquals("LOCAL", res.headers().firstValue("X-NewsToon-Chat-Mode").orElseThrow());
         assertEquals(id, body.path("toonId").asString());
         assertTrue(body.path("questions").isArray());
         assertEquals(2, body.size());
