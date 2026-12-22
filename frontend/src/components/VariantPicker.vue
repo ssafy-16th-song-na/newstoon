@@ -1,145 +1,111 @@
 <script setup>
 import { computed } from "vue";
-import { Check, RefreshCw, RotateCcw } from "lucide-vue-next";
-import { checkPrompt, labels } from "../variants.js";
+import { Check, Palette, RefreshCw } from "lucide-vue-next";
+import { checkPrompt, labels, originalStyle, styleChoices } from "../variants.js";
 
 const props = defineProps({
   variants: { type: Object, required: true },
+  thumbnail: String,
   preferredStyle: { type: String, default: "" },
 });
 const { state } = props.variants;
 const prompt = computed(() => checkPrompt(state.draft, state.catalog?.customMaxLength));
 const busy = computed(() => Boolean(state.pending || state.loading));
-const availableStyles = computed(() => props.variants.availableStyles());
-const status = { ready: "준비됨", request: "생성 요청" };
-function names(ids) {
-  return ids.map(id => state.catalog.characters.find(c => c.characterId === id)?.displayName).join(" · ");
-}
-function cast(key) {
-  return state.characterIds.length ? state.characterIds : state.catalog.defaultCharacterIds[key];
-}
-function current(key) {
-  return key === state.active?.styleKey && cast(key).join() === state.active.characterIds.join();
+const selected = computed(() => state.active?.styleKey ?? originalStyle);
+const choices = computed(() => {
+  const offered = props.variants.availableStyles().map(s => s.styleKey);
+  return styleChoices.filter(s => s.key === originalStyle || offered.includes(s.key));
+});
+function choose(key) {
+  if (key === originalStyle) props.variants.original();
+  else if (key !== selected.value) props.variants.apply(key);
 }
 </script>
 
 <template>
-  <section class="space-y-4 text-[13px] text-[#171717] dark:text-[#EDEDEA]" aria-label="캐릭터와 화풍">
-    <p v-if="!state.id" class="text-sm">공개 기사를 불러오면 화풍을 바꿀 수 있어요.</p>
+  <section class="styles" aria-label="화풍 선택">
+    <p v-if="!state.id">공개 기사를 불러오면 화풍을 바꿀 수 있어요.</p>
     <template v-else>
-      <div class="flex items-center justify-between gap-2 border-b border-[#E2DFD6] dark:border-[#363530] pb-3">
-        <div aria-live="polite">
-          <p class="text-[11px] text-[#65635C] dark:text-stone-400 mb-1">지금 보는 버전</p>
-          <strong class="text-[15px]">{{ state.active?.styleLabel || "원본" }}</strong>
-          <span v-if="state.active && state.catalog" class="ml-2 text-xs">{{ names(state.active.characterIds) }}</span>
-        </div>
-        <button v-if="state.active || state.pending" class="flex items-center gap-1 text-xs font-semibold hover:underline"
-          type="button" @click="variants.original()">
-          <RotateCcw class="size-3.5" /> 원본 보기
+      <div class="row">
+        <h3>화풍 선택</h3>
+        <button type="button" class="refresh" :disabled="busy" @click="variants.open(true)">
+          <RefreshCw :size="14" :class="{ 'animate-spin': state.loading }" />
+          {{ state.loading ? "확인 중" : "다시 확인" }}
         </button>
       </div>
-      <div v-if="state.pending" role="status" class="text-xs font-semibold">
-        {{ labels[state.pending] }} 네 컷을 준비하고 있어요. 지금 컷에서 이어집니다.
+      <p v-if="state.loading" role="status">선택할 수 있는 화풍을 확인하고 있어요.</p>
+      <div v-else class="options">
+        <button v-for="{ key, displayName } in choices" :key="key" class="option" type="button"
+          :aria-pressed="key === selected" :disabled="!!state.pending && key !== originalStyle"
+          :aria-label="key === originalStyle ? '원본 보기 · ' + displayName : displayName"
+          @click="choose(key)">
+          <span class="sample" aria-hidden="true">
+            <Palette :size="24" />
+            <img v-if="key === originalStyle ? thumbnail : state.previews[key]" alt=""
+              :key="key === originalStyle ? thumbnail : state.previews[key]"
+              :src="key === originalStyle ? thumbnail : state.previews[key]" @error="$event.target.hidden = true" />
+            <span v-if="key === selected" class="selected"><Check :size="14" :stroke-width="3" /></span>
+          </span>
+          <span class="name">{{ displayName }}</span>
+          <span v-if="state.availability[key] === 'request'" class="request">생성 요청</span>
+          <span v-else-if="preferredStyle === key && key !== originalStyle" class="request">선호</span>
+        </button>
       </div>
-      <div v-if="state.error" role="alert" class="flex items-center justify-between gap-2 text-xs leading-5 text-[#B62F17] dark:text-orange-300">
+      <p v-if="state.pending" role="status">{{ labels[state.pending] }} 네 컷을 준비하고 있어요.</p>
+      <p v-else-if="state.active?.styleKey === 'CUSTOM'" role="status">직접 입력한 화풍을 보고 있어요.</p>
+      <div v-if="state.error" class="error" role="alert">
         {{ state.error }}
-        <button v-if="state.retry || !state.catalog" type="button" class="shrink-0 font-bold underline"
+        <button v-if="state.retry || !state.catalog" type="button" :disabled="busy"
           @click="state.retry ? variants.apply(state.retry) : variants.open(true)">다시 시도</button>
       </div>
-      <p v-if="state.loading && !state.catalog" role="status">화풍을 확인하고 있어요.</p>
-      <template v-if="state.catalog">
-        <fieldset :disabled="!!state.pending">
-          <legend class="font-bold mb-2">등장인물</legend>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" class="cast" :aria-pressed="!state.characterIds.length"
-              @click="variants.select()">기본 조합</button>
-            <button v-for="c in state.catalog.characters" :key="c.characterId" type="button" class="cast"
-              :aria-pressed="state.characterIds.includes(c.characterId)" :title="c.appearance"
-              @click="variants.select(c.characterId)">
-              <span v-if="state.characterIds.includes(c.characterId)">{{ state.characterIds.indexOf(c.characterId) + 1 }}</span>
-              {{ c.displayName }}
-            </button>
-          </div>
-        </fieldset>
-
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="font-bold">기사 화풍</h3>
-            <button type="button" class="flex items-center gap-1 text-xs hover:underline" :disabled="busy" @click="variants.open(true)">
-              <RefreshCw class="size-3" :class="{ 'animate-spin': state.loading }" />
-              {{ state.loading ? "확인 중" : "다시 확인" }}
-            </button>
-          </div>
-          <div v-if="availableStyles.length" class="grid grid-cols-2 gap-2">
-            <button v-for="{ styleKey: key, visualDirection } in availableStyles" :key="key"
-              type="button" class="preset" :aria-pressed="current(key)" :title="visualDirection"
-              :disabled="busy"
-              @click="variants.apply(key)">
-              <span class="flex flex-wrap items-center justify-between gap-1">
-                <strong>{{ labels[key] }}</strong>
-                <span class="flex items-center gap-0.5 text-[11px] font-semibold"
-                  :class="{ 'text-[#AA321E] dark:text-orange-300': state.availability[key] === 'ready' }">
-                  <Check v-if="current(key)" class="size-3" />
-                  {{ state.pending === key ? "준비 중" : current(key) ? "보는 중" : status[state.availability[key]] }}
-                </span>
-              </span>
-              <span class="mt-1 block text-[11px] leading-4">
-                {{ names(cast(key)) }}{{ preferredStyle === key && key !== "EDITORIAL" ? " · 선호" : "" }}
-              </span>
-            </button>
-          </div>
-          <p v-if="!state.loading && !Object.values(state.availability).some(s => ['error', 'retry'].includes(s))"
-            class="mt-2 text-xs text-[#65635C] dark:text-stone-400">
-            <template v-if="!availableStyles.length">
-              준비된 화풍이 없어요. {{ state.characterIds.length ? "기본 조합으로 돌아가 보세요." : "다른 기사를 확인해 보세요." }}
-            </template>
-            <template v-else-if="state.catalog.localConfigured">
-              {{ state.signedIn ? "새 화풍을 요청해도 지원하지 않는 조합은 만들 수 없어요." : "준비된 화풍은 바로 볼 수 있어요. 새로 만들려면 로그인해 주세요." }}
-            </template>
-            <template v-else>
-              지금은 준비된 화풍만 볼 수 있어요.
-            </template>
-          </p>
+      <p v-else-if="state.catalog && !state.loading && choices.length === 1">이 기사는 아직 원본만 볼 수 있어요.</p>
+      <form v-if="state.catalog" @submit.prevent="variants.apply('CUSTOM')">
+        <label for="custom-style" class="row">
+          <strong>직접 입력</strong>
+          <span class="counter">{{ prompt.length }} / {{ state.catalog.customMaxLength }}</span>
+        </label>
+        <input id="custom-style" v-model="state.draft" type="text" autocomplete="off" :disabled="!!state.pending"
+          aria-describedby="style-help" :aria-invalid="!!state.draft && !!prompt.error"
+          placeholder="예) 안경 쓴 고양이 기자, 연필 스케치" @input="variants.clearError()" />
+        <div id="style-help" aria-live="polite">
+          <p v-if="state.draft && prompt.error" class="error">{{ prompt.error }}</p>
+          <p v-else-if="state.catalog.localConfigured">하루에 {{ state.catalog.dailyCustomLimit }}회까지 만들 수 있어요. 저장본은 언제든 볼 수 있어요.</p>
+          <p v-else>지금은 같은 문구로 저장한 화풍만 찾을 수 있어요.</p>
         </div>
-
-        <form class="space-y-2 border-t border-[#E2DFD6] dark:border-[#363530] pt-3" @submit.prevent="variants.apply('CUSTOM')">
-          <label class="block">
-            <span class="flex justify-between mb-2">
-              <strong>직접 입력</strong>
-              <span aria-hidden="true" class="text-xs tabular-nums">{{ prompt.length }} / {{ state.catalog.customMaxLength }}</span>
-            </span>
-            <input v-model="state.draft" type="text" autocomplete="off" :disabled="!!state.pending"
-              aria-label="캐릭터와 화풍 직접 입력" aria-describedby="style-help" :aria-invalid="!!state.draft && !!prompt.error"
-              placeholder="예) 안경 쓴 고양이 기자, 연필 스케치" @input="variants.clearError()"
-              class="w-full rounded-md border border-[#D8D5CC] dark:border-stone-600 bg-transparent px-3 py-2 focus:outline-[#D9381E]" />
-          </label>
-          <div id="style-help" class="text-xs leading-5 text-[#65635C] dark:text-stone-400">
-            <p v-if="state.draft && prompt.error" class="text-[#B62F17] dark:text-orange-300">{{ prompt.error }}</p>
-            <p v-else-if="state.catalog.localConfigured">하루에 {{ state.catalog.dailyCustomLimit }}회까지 새로 만들 수 있어요. 저장본은 언제든 볼 수 있어요.</p>
-            <p v-else>현재는 같은 문구와 인물로 저장한 버전만 볼 수 있어요.</p>
-          </div>
-          <button type="submit" :disabled="busy || !!prompt.error"
-            class="w-full rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-white dark:text-black py-2.5 font-bold disabled:opacity-50">
-            {{ state.pending === "CUSTOM" ? "준비 중…" : (state.signedIn ? "" : "로그인 후 ") + (state.catalog.localConfigured ? "직접 입력 적용" : "저장본 찾기") }}
-          </button>
-        </form>
-      </template>
+        <button type="submit" class="action-blue" :disabled="busy || !!prompt.error">
+          {{ state.pending === "CUSTOM" ? "준비 중…" : (state.signedIn ? "" : "로그인 후 ") + (state.catalog.localConfigured ? "직접 입력 적용" : "저장본 찾기") }}
+        </button>
+      </form>
     </template>
   </section>
 </template>
 
 <style scoped>
-button:not(:disabled) { cursor: pointer; }
-.cast, .preset {
-  border: 1px solid #88857860;
-  transition: border-color .15s, background-color .15s;
+.styles { font-size: 15px; }
+.row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+h3, strong { font-size: 16px; font-weight: 740; }
+.refresh, .counter, p { font-size: 13px; color: var(--secondary); }
+.refresh { display: flex; align-items: center; gap: 5px; min-height: 32px; font-weight: 600; }
+.refresh:hover { color: var(--blue); }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.option { position: relative; text-align: left; border: 1px solid var(--line); overflow: hidden; border-radius: 16px; display: flex; flex-direction: column; }
+.option:hover:not(:disabled), .option[aria-pressed=true] { border-color: var(--blue); }
+.option[aria-pressed=true] { background: var(--tint); color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.sample { position: relative; width: 100%; aspect-ratio: 1.52; background: var(--soft); color: var(--muted); display: grid; place-items: center; }
+.sample img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 43%; }
+.selected { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #1769df; color: white; box-shadow: 0 0 0 2px white; }
+.name { font-weight: 700; padding: 9px 12px; font-size: 14px; }
+.request { font-size: 11px; background: var(--paper); position: absolute; left: 8px; top: 8px; color: var(--blue); padding: 2px 7px; border-radius: 10px; font-weight: 650; }
+p, .error { margin-top: 10px; line-height: 1.55; word-break: keep-all; }
+.error { color: #c43e31; font-size: 14px; }
+:global(.dark .styles .error) { color: #ffa49f; }
+.error button { font-weight: 700; margin-left: 6px; text-decoration: underline; }
+form { margin-top: 24px; padding-top: 21px; border-top: 1px solid var(--line); }
+input { background: var(--soft); border: 1px solid transparent; width: 100%; border-radius: 13px; padding: 12px; font-size: 15px; }
+input:focus { border-color: var(--blue); outline: 2px solid var(--tint); }
+.action-blue { margin-top: 16px; width: 100%; }
+@media (max-width: 640px) {
+  .sample { aspect-ratio: 1.9; }
+  input { font-size: 16px; }
 }
-.cast { border-radius: 2rem; padding: 5px 10px; font-size: 12px; font-weight: 600; }
-.cast[aria-pressed="true"] { color: white; background: #35342f; }
-.cast span { font-size: 10px; margin-right: 2px; }
-.preset { border-radius: 6px; text-align: left; padding: 10px; }
-.preset:disabled:not([aria-pressed="true"]) { color: #706e65; background: #8885780a; }
-.preset[aria-pressed="true"] { border-color: #d9381e; background: #d9381e0a; }
-.cast:hover:not(:disabled), .preset:hover:not(:disabled) { border-color: currentColor; }
-:global(.dark .preset:disabled:not([aria-pressed="true"])) { color: #aaa79e; }
 </style>

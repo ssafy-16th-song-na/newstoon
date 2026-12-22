@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import vue from "@vitejs/plugin-vue";
-import { createServer } from "vite";
+import { vueFixture } from "./vueFixture.js";
 import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";
 import expected from "../../docs/api/statistics/expected.json" with { type: "json" };
@@ -184,12 +183,8 @@ test("31일까지 미집계 날짜를 채우고 긴 기간은 실제 집계한 �
 });
 
 async function loadComponent(t, name) {
-  const vite = await createServer({
-    configFile: false, plugins: [vue()], appType: "custom", optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
-  });
-  t.after(() => vite.close());
-  return (await vite.ssrLoadModule("/src/components/" + name + ".vue")).default;
+  const vite = await vueFixture(t);
+  return (await vite.ssrLoadModule("/src/admin/components/" + name + ".vue")).default;
 }
 
 test("Vue 그래프에서 집계한 0건과 미집계일을 구분하고 일별 도달률을 읽을 수 있다", async t => {

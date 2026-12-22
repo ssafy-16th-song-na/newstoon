@@ -58,15 +58,6 @@ frontend_build:
     - node --version
     - npm install --global "$(node -p 'require("./package.json").packageManager')"
     - pnpm install --frozen-lockfile --store-dir "$CI_PROJECT_DIR/.pnpm-store"
-    - pnpm test:feed
-    - pnpm test:reels
-    - pnpm test:batch
-    - pnpm test:statistics
-    - pnpm test:members
-    - pnpm test:notices
-    - pnpm test:chat
-    - pnpm test:reactions
-    - pnpm test:comments
-    - pnpm test:variants
-    - node --test test/demo.test.js
+    - pnpm lint
+    - pnpm test
     - pnpm build

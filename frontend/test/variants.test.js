@@ -3,7 +3,7 @@ import { once } from "node:events";
 import test from "node:test";
 import express from "express";
 import { adminProxy } from "../adminProxy.js";
-import { checkPrompt, createVariants } from "../src/variants.js";
+import { checkPrompt, createVariants, labels, originalStyle, styleChoices } from "../src/variants.js";
 
 const id = "9223372036854775807";
 const path = "/api/toons/" + id + "/variants";
@@ -53,6 +53,7 @@ async function fixture(t, { local = false, token = null, handle, decode = async 
 
 test("guest checks availability without generation and can view all four prepared panels", async t => {
   const { state, calls, apply, original } = await fixture(t);
+  assert.deepEqual(state.previews, { PASTEL_CUTE: view().cuts[0].imageUrl });
   assert.deepEqual(state.availability, { PASTEL_CUTE: "ready", RETRO_COMIC: "unavailable" });
   await apply("RETRO_COMIC");
   assert.equal(calls.length, 3);
@@ -67,6 +68,38 @@ test("guest checks availability without generation and can view all four prepare
   await assert.rejects(fetch(url));
 });
 
+test("화풍 패널과 기본 화풍 복원이 동시에 열리면 같은 조회 결과를 기다린다", async t => {
+  const { open, state, calls } = await fixture(t);
+  calls.length = 0;
+  const panel = open(true);
+  const preferred = open().then(() => state.availability[style]);
+  await panel;
+  assert.equal(await preferred, "ready");
+  assert.equal(calls.filter(call => call.url === "/api/styles").length, 1);
+  assert.equal(calls.filter(call => call.url.startsWith(path + "?")).length, catalog.styles.length);
+  assert.ok(calls.every(call => !call.body));
+});
+
+test("original and ink artwork stay distinct across the picker and saved preferences", () => {
+  assert.equal(labels[originalStyle], "오리지널");
+  assert.equal(labels.EDITORIAL, "잉크 웹툰");
+  assert.equal(labels.PASTEL_CUTE, "포근한 파스텔");
+  assert.equal(labels.SITCOM_2D, "컬러 카툰");
+  assert.ok(!styleChoices.some(item => item.key === "CUSTOM"));
+  assert.equal(new Set(styleChoices.map(item => item.key)).size, styleChoices.length);
+});
+
+test("previews never use malformed image locations from variant responses", async t => {
+  const bad = view();
+  bad.cuts[0].imageUrl = "https://example.test/other.jpg";
+  const { state, calls } = await fixture(t, {
+    handle: url => url.startsWith(path + "?") ? Response.json(bad) : undefined,
+  });
+  assert.deepEqual(state.previews, {});
+  assert.equal(state.availability[style], "error");
+  assert.ok(calls.every(c => c.url.startsWith("/api/")));
+});
+
 test("the picker lists only usable presets for the current article and cast", async t => {
   const ctrl = await fixture(t);
   const visible = () => ctrl.availableStyles().map(s => s.styleKey);
@@ -78,6 +111,7 @@ test("the picker lists only usable presets for the current article and cast", as
   await ctrl.select();
   assert.deepEqual(visible(), [style]);
   ctrl.context("2", null);
+  assert.deepEqual(ctrl.state.previews, {});
   assert.deepEqual(visible(), []);
   await ctrl.open();
   assert.deepEqual(visible(), []);

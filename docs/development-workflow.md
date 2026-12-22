@@ -30,7 +30,7 @@ ci: 뉴스툰 백엔드 검증 추가
 | 검사 | CI | 로컬 |
 | --- | --- | --- |
 | 백엔드 | Java 21 · Maven 3.9.16에서 `mvn -B -ntp verify` | `backend/`에서 Windows `.\mvnw.cmd verify`, Linux/macOS `./mvnw verify` |
-| 프론트엔드 | Node.js 24 · 피드·릴스·관리자 배치·시청 통계·회원·공지·기사 질문·반응·댓글·화풍 테스트와 Vue 빌드 | `frontend/`에서 `pnpm install --frozen-lockfile`, `pnpm test:feed`, `pnpm test:reels`, `pnpm test:batch`, `pnpm test:statistics`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm test:variants`, `pnpm build` |
+| 프론트엔드 | Node.js 24 · 피드·릴스·관리자 배치·시청 통계·회원·공지·기사 질문·반응·댓글·화풍 테스트와 Vue 빌드 | `frontend/`에서 `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build` |
 
 프론트엔드와 백엔드는 [같은 피드 예시](api/README.md)를 읽는다. 프론트엔드는 모의 HTTP 응답을 확인하고 백엔드는 JSON 스키마와 예시의 일치 여부를 검사한다. Runner에는 CI 이미지를 사용하는 Docker 또는 Kubernetes 실행 환경이 필요하다. 검증은 운영 DB와 외부 뉴스·AI 키 없이 실행된다.
 

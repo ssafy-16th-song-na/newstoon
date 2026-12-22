@@ -27,7 +27,7 @@ watch(() => [state.messages, state.loading], () => {
       <h2 class="flex items-center gap-2 font-bold">
         <MessageSquare class="size-4" /> 기사에서 근거 찾기
       </h2>
-      <button type="button" class="inline-flex items-center gap-1 text-xs opacity-75 hover:underline"
+      <button type="button" class="inline-flex items-center gap-1 text-sm opacity-75 hover:underline"
         aria-label="대화 초기화" @click="reset">
         <RotateCcw class="size-3.5" /> 초기화
       </button>
@@ -36,22 +36,22 @@ watch(() => [state.messages, state.loading], () => {
     <div class="rounded-2xl border border-[var(--line)] bg-[var(--soft)]">
       <div ref="log" role="log" aria-label="기사 질문과 답변"
         class="relative p-3.5 space-y-3 max-h-[42vh] overflow-y-auto scrollbar-thin">
-        <p v-if="!state.messages.length" class="text-xs leading-relaxed text-[#66645C] dark:text-[#B6B4AA]">
+        <p v-if="!state.messages.length" class="text-sm leading-relaxed text-[var(--secondary)]">
           질문을 보내면 이 기사와 관련 자료에서 답을 찾아 출처와 함께 보여드려요.
         </p>
         <div v-for="(msg, i) in state.messages" :key="i" class="flex items-start gap-2.5">
           <span class="size-5 rounded text-[11px] font-bold grid place-items-center shrink-0 text-white mt-1"
-            :class="msg.role === 'user' ? 'bg-[#262522]' : 'bg-[#2272eb]'">
+            :class="msg.role === 'user' ? 'bg-[#52627a]' : 'bg-[#216fe4]'">
             {{ msg.role === 'user' ? 'Q' : 'A' }}
           </span>
-          <div class="flex-1 min-w-0 rounded-md px-3 py-2 leading-relaxed [overflow-wrap:anywhere]"
-            :class="msg.role === 'user' ? 'bg-white dark:bg-[#22211E]' : 'bg-[var(--tint)]'">
+          <div class="flex-1 min-w-0 rounded-xl px-3 py-2 leading-relaxed [overflow-wrap:anywhere]"
+            :class="msg.role === 'user' ? 'bg-[var(--soft)]' : 'bg-[var(--tint)]'">
             <p v-if="msg.label" class="mb-1 font-bold text-[11.5px] text-[var(--blue)]">
               {{ msg.label }}
             </p>
             <p class="whitespace-pre-line">{{ msg.text }}</p>
             <ol v-if="msg.citations?.length" aria-label="답변 출처"
-              class="border-t border-current/15 mt-2 pt-2 space-y-2 text-xs">
+              class="border-t border-current/15 mt-2 pt-2 space-y-2 text-sm">
               <li v-for="source in msg.citations" :key="source.number">
                 <a :href="source.url" target="_blank" rel="noopener noreferrer"
                   class="block hover:underline underline-offset-2">
@@ -64,11 +64,11 @@ watch(() => [state.messages, state.loading], () => {
             </ol>
           </div>
         </div>
-        <div v-if="state.loading" role="status" class="space-y-2 text-xs">
+        <div v-if="state.loading" role="status" class="space-y-2 text-sm">
           기사에서 근거를 찾고 있습니다.
           <div class="h-2 rounded bg-current/10 w-4/5 animate-pulse" />
         </div>
-        <div v-if="state.error" role="alert" class="space-y-2 text-xs text-[#AE321F] dark:text-[#FF9986]">
+        <div v-if="state.error" role="alert" class="space-y-2 text-sm text-[var(--danger)]">
           <p>{{ state.error }}</p>
           <button v-if="state.failed" type="button" @click="send(state.failed)"
             class="inline-flex items-center gap-1 font-bold underline underline-offset-2">
@@ -77,11 +77,11 @@ watch(() => [state.messages, state.loading], () => {
         </div>
       </div>
 
-      <div class="px-3.5 pb-3 text-xs leading-relaxed">
+      <div class="px-3.5 pb-3 text-sm leading-relaxed">
         <div v-if="suggestions.status === 'ready'" role="group" aria-label="추천 질문" class="grid gap-1.5">
           <p v-if="cut" class="font-bold">기사 전체 추천 질문</p>
           <button v-for="q in suggestions.questions" :key="q" type="button" :disabled="state.loading"
-            class="flex gap-2 items-start border border-current/20 rounded-md px-2.5 py-1.5 text-left break-keep [overflow-wrap:anywhere] hover:border-current disabled:opacity-50"
+            class="flex gap-2 items-start bg-[var(--soft)] border border-[var(--line)] rounded-xl px-2.5 py-1.5 text-left break-keep [overflow-wrap:anywhere] hover:border-[var(--blue)] disabled:opacity-50"
             @click="send(q)">
             <span class="flex-1">{{ q }}</span>
             <ArrowUpRight class="mt-0.5 size-3.5 shrink-0 opacity-60" aria-hidden="true" />
@@ -101,10 +101,10 @@ watch(() => [state.messages, state.loading], () => {
             :placeholder="cut ? cut.cutOrder + '컷에 대해 물어보세요' : '기사 속 조건이나 용어를 물어보세요'"
             class="min-w-0 flex-1 bg-[var(--soft)] rounded-xl px-3 py-2" />
           <button type="submit" :disabled="!validQuestion(state.input) || length > 300 || state.loading"
-            class="grid place-items-center size-10 rounded-xl bg-[#2272eb] text-white disabled:opacity-30"
+            class="grid place-items-center size-10 rounded-xl bg-[#216fe4] text-white disabled:opacity-30"
             aria-label="질문 보내기"><Send class="size-4" /></button>
         </div>
-        <p v-if="length > 250" class="text-right text-xs mt-1" :class="{ 'text-red-600': length > 300 }"
+        <p v-if="length > 250" class="text-right text-sm mt-1" :class="{ 'text-red-600': length > 300 }"
           role="status">{{ cut ? "컷 대사 포함 " : "" }}{{ length }} / 300자</p>
       </form>
     </div>

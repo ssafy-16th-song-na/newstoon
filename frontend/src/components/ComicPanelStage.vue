@@ -8,7 +8,6 @@ const props = defineProps({
   activeCutIndex: { type: Number, required: true },
   questions: Boolean,
   viewMode: { type: String, required: true },
-  stylePreset: { type: Object, required: true },
 });
 
 const emit = defineEmits(["ask", "selectCut", "nextCut", "previousCut"]);
@@ -22,7 +21,7 @@ watch(() => props.viewMode, mode => {
 
 <template>
   <CutOverview v-if="viewMode === 'grid'" :cuts="cuts" :active-cut-index="activeCutIndex"
-    artwork-only :questions="questions" @ask="emit('ask', $event)" :filter-style="stylePreset.imageFilter" @select="emit('selectCut', $event)" />
+    artwork-only :questions="questions" @ask="emit('ask', $event)" @select="emit('selectCut', $event)" />
 
   <!-- Single Cut Reels Stage -->
   <div
@@ -38,7 +37,6 @@ watch(() => props.viewMode, mode => {
       <ComicImageWithFallback
         :src="currentCut.imageUrl"
         :alt="currentCut.sceneBanner"
-        :filter-style="stylePreset.imageFilter"
         img-class="size-full object-contain"
       />
     </div>

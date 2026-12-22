@@ -5,7 +5,7 @@ import {
   ArrowLeft, Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Grid2x2, Heart,
   List, MessageCircle, MessagesSquare, Newspaper, Palette, Pause, Play, RotateCcw, Share2, Sparkles, SquarePlay,
 } from "lucide-vue-next";
-import { createWheelStep, playbackDelay } from "../reelNavigation.js";
+import { createPlaybackClock, createWheelStep, motionReduced, playbackDelay, playbackSpeeds } from "../reelNavigation.js";
 import ArticleSource from "./ArticleSource.vue";
 import ComicPanelStage from "./ComicPanelStage.vue";
 import { useViewExposure } from "../viewExposure.js";
@@ -35,8 +35,7 @@ const props = defineProps({
   voteBusy: Boolean,
   voteFailed: Boolean,
   userVote: { type: String, default: null },
-  stylePreset: { type: Object, required: true },
-  customStyleLabel: { type: String, default: "" },
+  styleLabel: { type: String, required: true },
 });
 
 const emit = defineEmits([
@@ -69,11 +68,33 @@ const totals = computed(() => voteTotals(props.poll, props.userVote));
 const delay = computed(() => playbackDelay(props, foreground.value));
 const sceneKey = computed(() => [props.toon.id, props.cover, props.ending, props.activeCutIndex].join("-"));
 
-watch([sceneKey, delay], ([, ms], _, onCleanup) => {
+const track = ref(null);
+const clock = createPlaybackClock();
+watch([sceneKey, delay, grid], ([key, ms, overview], _, onCleanup) => {
+  const fraction = clock.sync(overview ? "grid" : key, ms, performance.now());
+  const reduced = motionReduced();
+  function paint(value) {
+    const amount = reduced ? Math.floor(value * 10) / 10 : value;
+    track.value?.style.setProperty("--cut-progress", String(amount));
+  }
+  paint(fraction);
   if (!ms) return;
-  const timer = setTimeout(() => emit("advance"), ms);
-  onCleanup(() => clearTimeout(timer));
-}, { immediate: true });
+  if (props.cover || props.ending) {
+    const timer = setTimeout(() => emit("advance"), (1 - fraction) * ms);
+    onCleanup(() => clearTimeout(timer));
+    return;
+  }
+  // Only update the bar, without re-rendering the entire reader every frame.
+  let frame;
+  function tick() {
+    const value = clock.progress(performance.now());
+    paint(value);
+    if (value >= 1) emit("advance");
+    else frame = requestAnimationFrame(tick);
+  }
+  frame = requestAnimationFrame(tick);
+  onCleanup(() => cancelAnimationFrame(frame));
+}, { flush: "post" });
 
 const actions = computed(() => [
   { id: "detail", label: "기사 핵심 요약", icon: Newspaper },
@@ -92,8 +113,8 @@ function activate(id) {
 }
 
 function speed() {
-  const speeds = [2.5, 3.5, 5];
-  emit("changeSettings", { autoPlaySeconds: speeds[(speeds.indexOf(props.autoPlaySeconds) + 1) % speeds.length] });
+  const next = (playbackSpeeds.indexOf(props.autoPlaySeconds) + 1) % playbackSpeeds.length;
+  emit("changeSettings", { autoPlaySeconds: playbackSpeeds[next] });
 }
 
 const wheelStep = createWheelStep();
@@ -142,7 +163,7 @@ function swipe(event) {
           :aria-label="grid ? '한 컷씩 보기' : '4컷 모아보기'" @click="emit('changeViewMode', grid ? 'reels' : 'grid')">
           <SquarePlay v-if="grid" /><Grid2x2 v-else />
         </button>
-        <button class="round-action" :title="'화풍 변경 · ' + (customStyleLabel || stylePreset.displayName)"
+        <button class="round-action" :title="'화풍 변경 · ' + styleLabel"
           aria-label="화풍 변경" :aria-expanded="activeTab === 'custom'" @click="activate('custom')"><Palette /></button>
         <button class="round-action" aria-label="그림 안에 말풍선 표시" :title="bubbles ? '대사 따로 보기' : '그림 안에 말풍선 표시'"
           :aria-pressed="bubbles" @click="emit('changeSettings', { bubbles: !bubbles })"><MessagesSquare /></button>
@@ -177,7 +198,7 @@ function swipe(event) {
           <template v-else>
             <ComicPanelStage :key="toon.id" :cuts="cuts" :active-cut-index="highlightedCut"
               :view-mode="viewMode"
-              :style-preset="stylePreset" questions @ask="emit('askCut', $event)" @select-cut="emit('selectCut', $event)"
+              questions @ask="emit('askCut', $event)" @select-cut="emit('selectCut', $event)"
               @previous-cut="emit('previousCut')" @next-cut="emit('nextCut')" />
             <section v-if="!grid" :key="sceneKey" class="dialogue scrollbar-thin" :class="{ bubble: bubbles }"
               data-caption tabindex="0" aria-label="컷 대사">
@@ -189,11 +210,11 @@ function swipe(event) {
           <span v-if="isRemixing" class="loading" role="status">화풍을 바꾸고 있어요</span>
         </div>
 
-        <div v-if="!grid" class="progress" role="group" aria-label="4컷 진행 상태">
+        <div v-if="!grid" ref="track" class="progress" role="group" aria-label="4컷 진행 상태">
           <button v-for="(cut, i) in cuts" :key="cut.cutOrder" :aria-label="cut.cutOrder + '컷으로 이동'"
             :aria-current="!cover && !ending && i === activeCutIndex ? 'step' : undefined" @click="emit('selectCut', i)">
-            <span :class="{ filled: ending || (!cover && i <= activeCutIndex) }">
-              <i v-if="delay && !cover && !ending && i === activeCutIndex" :key="sceneKey" :style="{ animationDuration: delay + 'ms' }" />
+            <span :class="{ filled: ending || (!cover && i < activeCutIndex) }">
+              <i v-if="!cover && !ending && i === activeCutIndex" />
             </span>
           </button>
         </div>
@@ -280,9 +301,11 @@ h1 { flex: 1; font-size: 17px; font-weight: 720; margin: 0 5px; }
 .progress button { flex: 1; padding-block: 8px; }
 .progress span { display: block; background: var(--line); border-radius: 4px; height: 4px; overflow: hidden; }
 .progress .filled { background: var(--blue); }
-.progress span:has(i) { background: var(--line); }
-.progress i { display: block; height: 100%; background: var(--blue); animation: fill linear forwards; }
-@keyframes fill { from { width: 0; } to { width: 100%; } }
+.progress i {
+  display: block; height: 100%; background: var(--blue); border-radius: inherit;
+  transform-origin: left; transform: scaleX(var(--cut-progress, 0));
+}
+.progress button[aria-current] span { background: color-mix(in srgb, var(--blue) 15%, var(--paper)); }
 footer { justify-content: space-between; gap: 4px; min-height: 54px; padding: 0 17px 10px; font-size: 14px; color: var(--secondary); font-weight: 650; }
 footer > span { min-width: 60px; }
 .gridview footer { padding-top: 10px; }
@@ -319,8 +342,5 @@ footer > span { min-width: 60px; }
   .rail { overflow: auto; }
   .cover-text { padding: 10px; gap: 2px; }
   .dialogue { padding: 8px 12px; max-height: 55%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .progress i { animation: none; }
 }
 </style>
