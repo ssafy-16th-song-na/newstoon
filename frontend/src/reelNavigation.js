@@ -35,7 +35,9 @@ export function useReelNavigation(initialMode, reduced = motionReduced) {
   const cover = ref(viewMode.value === "reels");
   const isPlaying = ref(cover.value && !reduced());
 
-  function resetSlides() {
+  // Entering the reader uses the saved mode. Stepping to another article keeps the current mode.
+  function resetSlides(mode = viewMode.value) {
+    viewMode.value = mode === "grid" ? "grid" : "reels";
     cover.value = viewMode.value === "reels";
     activeCutIndex.value = 0;
     ending.value = false;
@@ -137,9 +139,35 @@ export function createWheelStep() {
   };
 }
 
+export const playbackSpeeds = [2.5, 3.5, 5];
+
+export function playbackSeconds(value) {
+  return playbackSpeeds.includes(value) ? value : 3.5;
+}
+
 export function playbackDelay({ blocked, isPlaying, isRemixing, viewMode, ending, continueAfterEnd, autoPlaySeconds }, visible) {
   if (!visible || blocked || isRemixing || viewMode !== "reels") return 0;
   if (ending) return continueAfterEnd ? 6000 : 0;
   if (!isPlaying) return 0;
-  return [2.5, 3.5, 5].includes(autoPlaySeconds) ? autoPlaySeconds * 1000 : 3500;
+  return playbackSeconds(autoPlaySeconds) * 1000;
+}
+
+// The active bar and automatic advance share the same elapsed time. A zero
+// duration freezes the current fraction, even while a panel or another tab is open.
+export function createPlaybackClock() {
+  let scene;
+  let fraction = 0;
+  let startedAt = 0;
+  let duration = 0;
+  function progress(now) {
+    return duration ? Math.min(1, fraction + (now - startedAt) / duration) : fraction;
+  }
+  function sync(key, ms, now) {
+    fraction = key === scene ? progress(now) : 0;
+    scene = key;
+    startedAt = now;
+    duration = ms;
+    return fraction;
+  }
+  return { sync, progress };
 }

@@ -1,21 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  :root {
-    font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
-  }
-
-  .font-editorial {
-    font-family: "Noto Serif KR", Georgia, serif;
-  }
-
-  .font-mono-num {
-    font-family: "JetBrains Mono", monospace;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
 /* Quiet scrollbar */
 .scrollbar-thin::-webkit-scrollbar {
   width: 5px;
@@ -27,12 +12,12 @@
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(120, 117, 108, 0.25);
+  background: rgba(105, 117, 134, 0.25);
   border-radius: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 117, 108, 0.45);
+  background: rgba(105, 117, 134, 0.45);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -52,6 +37,8 @@
 }
 
 :root {
+  font-family: Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --danger: #c43146;
   --background: #eef1f5;
   --paper: #fff;
   --soft: #f3f5f8;
@@ -65,6 +52,7 @@
 }
 :root.dark {
   color-scheme: dark;
+  --danger: #ff929f;
   --background: #11151c;
   --paper: #1d232e;
   --soft: #282f3b;
@@ -81,7 +69,6 @@
   height: 100dvh;
   color: var(--ink);
   background: var(--background);
-  font-family: Pretendard, "Noto Sans KR", sans-serif;
   letter-spacing: -.02em;
 }
 .reader-app :where(button:not(:disabled), select) { cursor: pointer; }
@@ -107,6 +94,42 @@
   .page-width { width: calc(100% - 28px); }
 }
 
+.reader-page {
+  width: min(896px, 92.5%); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr);
+  gap: 22px; padding: 38px 0 60px; color: var(--ink);
+}
+.reader-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reader-heading h1 { font-size: 28px; font-weight: 770; line-height: 1.32; letter-spacing: -.035em; }
+.reader-heading p { margin-top: 7px; font-size: 15px; line-height: 1.55; word-break: keep-all; color: var(--secondary); }
+.reader-count { font-size: 14px; color: var(--blue); font-weight: 680; margin-left: 6px; white-space: nowrap; vertical-align: middle; }
+.reader-sheet { background: var(--paper); border-radius: 22px; box-shadow: var(--shadow); min-width: 0; }
+.reader-list > * + * { border-top: 1px solid var(--line); }
+.reader-list > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.reader-list > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.reader-list > button { width: 100%; text-align: left; padding: 21px 25px; overflow-wrap: anywhere; }
+.reader-list > button:hover { background: var(--soft); }
+.reader-chip {
+  display: inline-flex; gap: 6px; align-items: center; flex: none; color: var(--secondary);
+  font-size: 14px; font-weight: 650; padding: 10px 15px; border-radius: 14px; background: var(--paper);
+}
+.reader-chip:hover, .reader-chip[aria-pressed=true] { color: var(--blue); background: var(--tint); }
+.reader-search { width: min(540px, 92%); margin: auto; }
+.reader-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 30px; z-index: 50;
+  max-width: 90%; border-radius: 18px; padding: 14px 21px; color: var(--paper); background: var(--ink);
+  font-size: 14px; font-weight: 600; text-align: center; box-shadow: var(--shadow); word-break: keep-all;
+}
+@media (max-width: 1023px) {
+  .reader-page { padding-block: 24px calc(88px + env(safe-area-inset-bottom)); }
+  .reader-toast { bottom: calc(75px + env(safe-area-inset-bottom)); width: max-content; }
+}
+@media (max-width: 640px) {
+  .reader-page { width: calc(100% - 28px); gap: 18px; }
+  .reader-heading h1 { font-size: 24px; }
+  .reader-heading p { font-size: 14px; }
+  .reader-sheet { border-radius: 18px; }
+  .reader-list > button { padding: 18px; }
+}
 .is-reader { background: var(--soft); }
 @media (min-width: 1024px) {
   .is-reader:has(.panel-wrap) { justify-content: center; gap: 24px; padding-inline: 20px; }

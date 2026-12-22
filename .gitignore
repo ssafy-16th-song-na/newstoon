@@ -2,6 +2,8 @@
 .env.*
 !.env.example
 application-local.yml
+application-secrets.yml
+application-secrets.yaml
 target/
 dist/
 node_modules/

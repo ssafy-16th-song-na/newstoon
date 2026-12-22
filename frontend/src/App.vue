@@ -2,24 +2,21 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { createInbox } from "./readerNotifications.js";
 import { createPoll } from "./readerPoll.js";
+import { useReaderSettings } from "./readerSettings.js";
 import { sessionExpiry } from "./readerSession.js";
 import { adjacentArticle, useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
-import { createVariants } from "./variants.js";
+import { createVariants, labels, originalStyle } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
+import { Newspaper, SearchX } from "lucide-vue-next";
+import ReaderState from "./components/ReaderState.vue";
 import PublishedToon from "./components/PublishedToon.vue";
-import { loadReels, loadReel, feedRoute, matchesCategory } from "./readerReels.js";
+import { CATEGORY_TABS, loadReels, loadReel, feedRoute, matchesCategory } from "./readerReels.js";
 import { createReactions } from "./reactions.js";
 import { createProfileAge } from "./profileAge.js";
 import { createComments } from "./comments.js";
 import { publicId, useReaderChat } from "./readerChat.js";
-import {
-  CATEGORY_TABS as baseCategories,
-  CHARACTER_STYLES,
-  INITIAL_COMMENTS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_TOONS,
-} from "./data/mockToons.js";
+import { demo, INITIAL_TOONS, INITIAL_COMMENTS, INITIAL_NOTIFICATIONS } from "./readerDemo.js";
 import { useHomeNotices } from "./notices.js";
 import ReaderHeader from "./components/ReaderHeader.vue";
 import MobileBottomNav from "./components/MobileBottomNav.vue";
@@ -30,51 +27,12 @@ import BookmarksView from "./components/BookmarksView.vue";
 import NotificationsView from "./components/NotificationsView.vue";
 import ProfileSettingsView from "./components/ProfileSettingsView.vue";
 import NoticesView from "./components/NoticesView.vue";
-import AdminDashboardView from "./components/AdminDashboardView.vue";
+import AdminDashboardView from "./admin/components/AdminDashboardView.vue";
 import UnifiedAuthModal from "./components/UnifiedAuthModal.vue";
 
-const STORAGE_KEYS = {
-  theme: "newstoon_editorial_theme_v2",
-  votes: "newstoon_votes_v1",
-  settings: "newstoon_settings_v1",
-};
-
-function readStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-}
-
-const DEFAULT_SETTINGS = {
-  nickname: "독자",
-  preferredStyle: "EDITORIAL",
-  autoPlaySeconds: 3.5,
-  defaultViewMode: "reels",
-};
-
-const isDark = ref(readStorage(STORAGE_KEYS.theme, "light") === "dark");
-
-watch(
-  isDark,
-  (dark) => {
-    const root = document.documentElement;
-    if (dark) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-    window.localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(dark ? "dark" : "light"));
-  },
-  { immediate: true }
-);
+const { isDark, settings, pollVotes } = useReaderSettings();
 
 // Core Navigation & Filters
-const CATEGORY_TABS = [baseCategories[0], { key: "DOMESTIC", label: "국내" },
-  ...baseCategories.slice(1, -1), { key: "SOCIETY", label: "사회" }, baseCategories.at(-1)];
 const initialFeed = feedRoute(location.pathname);
 const activeSection = ref(initialFeed.section);
 const selectedCategory = ref(initialFeed.category);
@@ -102,9 +60,6 @@ const mobile = window.matchMedia("(max-width: 1023px)");
 const smallScreen = ref(mobile.matches);
 function syncScreen() { smallScreen.value = mobile.matches; }
 
-// Persisted Reader State
-const settings = ref({ ...DEFAULT_SETTINGS, ...readStorage(STORAGE_KEYS.settings, {}) });
-const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const sampleNotifications = ref([...INITIAL_NOTIFICATIONS]);
 const selectedNoticeIdForUser = ref(null);
 
@@ -126,23 +81,8 @@ const { route, adminEmail, isAdminAuthenticated, enterAdmin, navigateAdmin, requ
 const userToken = ref(null);
 const currentUser = ref(null);
 
-watch(
-  settings,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
-  pollVotes,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.votes, JSON.stringify(val));
-  },
-  { deep: true }
-);
-
 // Active Toon & Playback State
-const activeToonId = ref(INITIAL_TOONS[0].id);
+const activeToonId = ref(null);
 const { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut } =
   useReelNavigation(settings.value.defaultViewMode);
 
@@ -152,9 +92,8 @@ const questionCut = ref(-1);
 const continueAfterEnd = ref(false);
 watch(ending, () => { if (!ending.value) continueAfterEnd.value = false; });
 
-const readerToons = ref(import.meta.env.NEWSTOON_DEMO === true ? INITIAL_TOONS : []);
+const readerToons = ref([]);
 const feedStatus = ref("idle");
-const demo = import.meta.env.NEWSTOON_DEMO === true;
 const expiry = sessionExpiry(expireReader);
 function expireReader() {
   if (!userToken.value) return;
@@ -295,10 +234,8 @@ const activeToonIndex = computed(() => {
   return idx >= 0 ? idx : 0;
 });
 
-const activeToon = computed(
-  () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0] ?? INITIAL_TOONS[0])
-);
-const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
+const activeToon = computed(() => filteredToons.value[activeToonIndex.value]);
+const currentArticleId = computed(() => activeToon.value?.id);
 // Search and category changes can replace the visible article without a stepper click.
 watch(currentArticleId, () => {
   resetSlides();
@@ -308,10 +245,10 @@ watch(currentArticleId, () => {
 const poll = createPoll({ login: () => openAuthModal("reader"), expired: expireReader, notify: showToast });
 watch([currentArticleId, userToken, activeSection, feedStatus], ([id, token, section, status]) => {
   const reading = !demo && status === "ready" && section === "reels";
-  poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value.category);
+  poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value?.category);
 }, { immediate: true });
-const shownPoll = computed(() => demo ? activeToon.value.poll : poll.state.poll);
-const selectedVote = computed(() => demo ? pollVotes.value[activeToon.value.id] || null : poll.state.choice);
+const shownPoll = computed(() => demo ? activeToon.value?.poll : poll.state.poll);
+const selectedVote = computed(() => demo ? pollVotes.value[currentArticleId.value] || null : poll.state.choice);
 watch(activeCutIndex, () => {
   if (activeCutIndex.value !== 3) ending.value = false;
 });
@@ -326,13 +263,13 @@ const variants = createVariants({
 const readingId = computed(() => !demo && feedStatus.value === "ready" && activeSection.value === "reels"
   ? currentArticleId.value : null);
 watch([readingId, userToken], ([id, token]) => variants.context(id, token), { immediate: true });
-watch([readingId, rightTab], ([id, tab]) => {
+watch([readingId, rightTab, userToken], ([id, tab]) => {
   if (id && tab === "custom") variants.open();
 });
 // Only restore existing artwork. A new generation always requires a deliberate selection.
 watch(readingId, async (id, _, onCleanup) => {
   const key = settings.value.preferredStyle;
-  if (!id || !key || key === "EDITORIAL" || key === "CUSTOM") return;
+  if (!id || !key || key === originalStyle || key === "CUSTOM") return;
   let cancelled = false;
   onCleanup(() => { cancelled = true; });
   await variants.open();
@@ -344,15 +281,14 @@ watch(readingId, async (id, _, onCleanup) => {
 });
 
 const activeVariant = computed(() => variants.state.active);
-const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value.cuts);
+const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value?.cuts ?? []);
 const isRemixing = computed(() => Boolean(variants.state.pending || variants.state.loading));
 const readerBlocked = computed(() => authModalOpen.value || Boolean(rightTab.value) || mobileSearchOpen.value);
 const trackedReel = computed(() => !demo && feedStatus.value === "ready" && !readerBlocked.value &&
   !isRemixing.value && publicId(currentArticleId.value) ? viewEvents : null);
-const activeStylePreset = computed(() => ({
-  ...(CHARACTER_STYLES.find(s => s.key === activeVariant.value?.styleKey) ?? CHARACTER_STYLES[0]),
-  imageFilter: "none",
-}));
+const activeStyleLabel = computed(() =>
+  activeVariant.value?.styleLabel || labels[activeVariant.value?.styleKey] || labels[originalStyle]
+);
 
 // Stepper Handlers
 function stepArticle(delta) {
@@ -465,11 +401,10 @@ function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
     if (activeSection.value === "reels") isPlaying.value = false;
   }
   closeAuth();
-  if (demo && user?.nickname) {
-    settings.value = { ...settings.value, nickname: user.nickname };
+  if (demo) {
+    activeSection.value = "profile";
+    rightTab.value = "";
   }
-  if (demo) activeSection.value = "profile";
-  if (demo) rightTab.value = "";
   showToast(
     isNewAccount
       ? `${user.nickname}님, 회원가입을 환영합니다.`
@@ -477,7 +412,7 @@ function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
   );
 }
 
-async function handleUserLogout() {
+function handleUserLogout() {
   const token = userToken.value;
   userToken.value = null;
   currentUser.value = null;
@@ -493,9 +428,6 @@ async function handleUserLogout() {
 function handleUserProfileUpdated(updatedUser) {
   currentUser.value = updatedUser;
   refreshInbox();
-  if (demo && updatedUser?.nickname) {
-    settings.value = { ...settings.value, nickname: updatedUser.nickname };
-  }
   showToast("개인정보가 수정되었습니다.");
 }
 
@@ -519,7 +451,6 @@ function handleSelectSection(section) {
   if (section === "admin") return enterAdmin();
   if (section === "reels" && activeSection.value !== "reels") {
     activeToonId.value = filteredToons.value[0]?.id ?? activeToonId.value;
-    changeViewMode("reels");
   }
   activeSection.value = section;
 }
@@ -544,8 +475,6 @@ async function handleOpenToonInReels(toonId, openChat = false, cutIndex = null) 
   }
   if (activeSection.value !== "home") handleResetFilters();
   activeToonId.value = toonId;
-  changeViewMode(settings.value.defaultViewMode);
-  resetSlides();
   activeSection.value = "reels";
   // Wait for article and route watchers to initialize the new reel before seeking.
   if (cutIndex !== null) {
@@ -569,9 +498,6 @@ function openTranscriptCut(index) {
 
 function handleUpdateSettings(partial) {
   settings.value = { ...settings.value, ...partial };
-  if (partial.defaultViewMode) {
-    changeViewMode(partial.defaultViewMode);
-  }
 }
 
 async function handleMarkAllRead() {
@@ -620,7 +546,7 @@ watch(activeSection, (section, previous) => {
   if (previous === "home") homeScroll = main.value?.scrollTop ?? 0;
   if (section === "home") nextTick(() => main.value?.scrollTo(0, homeScroll));
   mobileSearchOpen.value = false;
-  if (section === "reels") resetSlides();
+  if (section === "reels") resetSlides(settings.value.defaultViewMode);
   else rightTab.value = "";
   openVersion++;
   if (section === "notifications") refreshInbox();
@@ -672,52 +598,22 @@ const myComments = computed(() => {
       <main ref="main" :key="activeSection" :inert="smallScreen && Boolean(rightTab)"
         class="flex-1 min-w-0 min-h-0 overflow-y-auto scrollbar-thin"
       >
-        <section v-if="['home', 'reels'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)"
-                 class="mx-auto max-w-lg p-10 text-center space-y-4" role="status">
-          <p v-if="feedStatus === 'error'">기사를 불러오지 못했습니다. 연결을 확인해 주세요.</p>
-          <p v-else-if="feedStatus === 'empty'">아직 발행된 뉴스툰이 없습니다.</p>
-          <p v-else>기사를 불러오고 있습니다.</p>
-          <button v-if="['empty', 'error'].includes(feedStatus)" class="underline font-bold" @click="refreshFeed">
-            {{ feedStatus === 'error' ? '다시 시도' : '새로고침' }}
-          </button>
-        </section>
-        <!-- 4-CUT REELS VIEW -->
-        <div
-          v-else-if="activeSection === 'reels'"
-          class="h-full flex items-center justify-center"
-        >
-          <div
-            v-if="filteredToons.length === 0"
-            class="max-w-md mx-auto text-center p-8 space-y-4"
-          >
-            <div class="space-y-1">
-              <p class="font-editorial text-base font-bold text-[#171717] dark:text-[#EDEDEA]">
-                검색어와 일치하는 4컷 기사가 없습니다
-              </p>
-              <p class="text-xs text-[#6E6C64] dark:text-[#8E8C84]">
-                검색어를 바꾸거나 전체 목록으로 돌아가 보세요.
-              </p>
+        <div v-if="['home', 'reels'].includes(activeSection) && !['ready', 'sample'].includes(feedStatus)" class="reader-page">
+          <ReaderState v-if="feedStatus === 'error'" error title="기사를 불러오지 못했어요"
+            description="인터넷 연결을 확인하고 다시 시도해 주세요." action="다시 시도" @action="refreshFeed" />
+          <ReaderState v-else-if="feedStatus === 'empty'" :icon="Newspaper" title="아직 발행된 뉴스툰이 없어요"
+            action="새로고침" @action="refreshFeed" />
+          <ReaderState v-else busy title="기사를 불러오고 있어요" />
+        </div>
+        <div v-else-if="activeSection === 'reels'" :class="filteredToons.length ? 'h-full flex' : 'min-h-full flex pt-5 pb-20 lg:pb-5'">
+          <ReaderState v-if="!filteredToons.length" class="reader-search" :icon="SearchX"
+            :title="searchQuery.trim() ? '검색 결과가 없어요' : '조건에 맞는 기사가 없어요'"
+            description="다른 검색어를 입력하거나 전체 뉴스툰을 둘러보세요." action="전체 뉴스툰 보기" @action="handleResetFilters">
+            <div v-if="feedStatus !== 'ready'" class="flex flex-wrap justify-center gap-2">
+              <button v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']" :key="kw"
+                class="reader-chip" @click="handleQuickKeyword(kw)">#{{ kw }}</button>
             </div>
-            <div v-if="feedStatus !== 'ready'" class="flex flex-wrap justify-center gap-1.5">
-              <button
-                v-for="kw in ['청년주택', '기후협약', 'AI반도체', 'K패스']"
-                :key="kw"
-                type="button"
-                class="px-2.5 py-1 rounded-md border border-[#DDD9CE] dark:border-[#32312C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold"
-                @click="handleQuickKeyword(kw)"
-              >
-                #{{ kw }}
-              </button>
-            </div>
-            <button
-              type="button"
-              class="px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-xs font-bold"
-              @click="handleResetFilters"
-            >
-              전체 뉴스툰 보기
-            </button>
-          </div>
-
+          </ReaderState>
           <ReelsViewer
             v-else
             :key="userToken ? 'member' : 'guest'"
@@ -752,8 +648,7 @@ const myComments = computed(() => {
             :poll="shownPoll"
             :vote-busy="poll.state.busy"
             :vote-failed="poll.state.failed"
-            :style-preset="activeStylePreset"
-            :custom-style-label="activeVariant?.styleLabel"
+            :style-label="activeStyleLabel"
             @select-cut="selectCut"
             @prev-toon="handlePrevToon"
             @next-toon="handleNextToon"
@@ -795,7 +690,7 @@ const myComments = computed(() => {
           @retry="reactions.bookmarks"
           @open-toon-in-reels="(id) => handleOpenToonInReels(id, false)"
           @remove-bookmark="(id) => reactions.sync(id, 'remove')"
-          @explore-reels="activeSection = 'reels'"
+          @explore-reels="handleResetFilters(); handleSelectSection('reels')"
         />
 
         <!-- NOTIFICATIONS VIEW -->
@@ -806,6 +701,7 @@ const myComments = computed(() => {
           :enabled="demo || inbox.state.enabled"
           @login="openAuthModal('reader')"
           @retry="inbox.refresh"
+          @open-settings="handleSelectSection('profile')"
           @mark-all-read="handleMarkAllRead"
           @click-notification="handleClickNotification"
         />
@@ -856,7 +752,6 @@ const myComments = computed(() => {
           @unauthorized="requireAdmin"
           @failed-count="failedBatchesCount = $event"
           @open-user-notices="handleOpenUserNotices(null)"
-          @admin-logout="handleAdminLogout"
         />
         <p v-else-if="activeSection === 'admin'" class="p-8 text-sm" role="status">
           {{ authModalOpen ? '관리자 로그인이 필요합니다.' : '관리자 권한을 확인하고 있습니다.' }}
@@ -893,12 +788,11 @@ const myComments = computed(() => {
       @admin-authenticated="handleAdminAuthenticated"
     />
 
-    <!-- QUIET EDITORIAL TOAST -->
     <div
       v-if="toastMessage"
       role="status"
       aria-live="polite"
-      class="fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-md bg-[#171717] dark:bg-[#EDEDEA] text-[#F6F5F0] dark:text-[#141413] text-[12.5px] font-semibold shadow-lg whitespace-nowrap"
+      class="reader-toast"
     >
       {{ toastMessage }}
     </div>

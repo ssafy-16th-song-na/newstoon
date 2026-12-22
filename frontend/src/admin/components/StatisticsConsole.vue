@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { ChevronLeft, ChevronRight, ChartNoAxesColumn, RefreshCw } from "lucide-vue-next";
-import { categories, count, createStatistics, dateRange, periods, rate, sources, timestamp } from "../admin/statistics.js";
+import { categories, count, createStatistics, dateRange, periods, rate, sources, timestamp } from "../statistics.js";
 import ArticleStatistics from "./ArticleStatistics.vue";
 import StatisticsTrend from "./StatisticsTrend.vue";
 
@@ -118,26 +118,18 @@ onUnmounted(dispose);
 </template>
 
 <style scoped>
-.statistics {
-  --paper: #fff; --ink: #1e2023; --accent: #d9381e;
-  --rule: #dedbd3; --wash: #efede6; --muted: #68675f;
-  color: var(--ink); font-variant-numeric: tabular-nums; font-size: 13px;
-}
-.dark .statistics {
-  --paper: #1c1b19; --ink: #ededea; --accent: #ff816b;
-  --rule: #3e3c37; --wash: #32302c; --muted: #b3afa5; color-scheme: dark;
-}
+.statistics { font-size: 14px; font-variant-numeric: tabular-nums; }
 .toolbar, .range, .context, .heading, nav, .period { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
-.period { gap: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; }
+.period { gap: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: 11px; }
 button, select, input {
   display: inline-flex; align-items: center; gap: 6px; cursor: pointer; background: var(--paper);
-  border: 1px solid var(--rule); border-radius: 6px; padding: 0 11px; height: 36px; font-weight: 600;
+  border: 1px solid var(--rule); border-radius: 11px; padding: 0 11px; min-height: 40px; font-weight: 600;
 }
 button:disabled { opacity: .55; cursor: default; }
 button:enabled:hover, select:hover, input:hover { border-color: var(--ink); }
 .period button { height: 34px; border: 0; border-radius: 5px; padding: 0 13px; }
 .period button[aria-pressed=false]:hover { background: var(--wash); }
-.period button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.period button[aria-pressed=true] { background: #216fe4; color: white; }
 .refresh { margin-left: auto; }
 .context, .heading { justify-content: space-between; }
 .context { margin: 12px 0 15px; }

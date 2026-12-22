@@ -39,6 +39,8 @@ spring:
   config:
     activate:
       on-profile: local
+    # backend/에서 실행하는 개발 서버만 개인 파일을 읽는다. 키 없이도 실행 가능하다.
+    import: "optional:file:${NEWSTOON_SECRETS_FILE:./config/application-secrets.yml}"
   datasource:
     # GMS 전송 전 커밋한 PENDING 기록이 프로세스 종료로 사라지지 않게 한다.
     url: jdbc:h2:file:${NEWSTOON_DB_PATH:./data/newstoon};WRITE_DELAY=0

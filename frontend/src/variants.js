@@ -1,10 +1,17 @@
 import { reactive } from "vue";
 import { publicId } from "./readerChat.js";
 
-export const labels = {
-  EDITORIAL: "생활 웹툰", PASTEL_CUTE: "파스텔풍", SITCOM_2D: "시트콤풍",
-  RETRO_COMIC: "레트로풍", CUSTOM: "직접 입력",
-};
+// Keep display names independent of the API keys and the original article's artwork.
+export const originalStyle = "ORIGINAL";
+export const styleChoices = [
+  { key: originalStyle, displayName: "오리지널", subtitle: "기사의 기본 그림" },
+  { key: "EDITORIAL", displayName: "잉크 웹툰", subtitle: "섬세한 펜 선과 채색" },
+  { key: "PASTEL_CUTE", displayName: "포근한 파스텔", subtitle: "부드러운 색감과 질감" },
+  { key: "SITCOM_2D", displayName: "컬러 카툰", subtitle: "선명한 색과 굵은 선" },
+  { key: "RETRO_COMIC", displayName: "레트로 만화", subtitle: "옛 신문 만화의 질감" },
+];
+export const labels = Object.fromEntries(styleChoices.map(({ key, displayName }) => [key, displayName]));
+labels.CUSTOM = "직접 입력";
 
 export function checkPrompt(raw, max) {
   const normalized = raw.normalize("NFC");
@@ -54,7 +61,7 @@ function release(active) {
 
 function initial() {
   return {
-    id: null, signedIn: false, catalog: null, loading: false, availability: {},
+    id: null, signedIn: false, catalog: null, loading: false, availability: {}, previews: {},
     characterIds: [], draft: "", active: null, pending: "", error: "", retry: "",
   };
 }
@@ -83,7 +90,7 @@ export function createVariants({ login, expired, request = fetch, decode = decod
     if (id === state.id && token === nextToken) return;
     // A guest may finish signing in with the same dialog open. Never replay a POST.
     if (id !== state.id || (token && state.active?.styleKey === "CUSTOM")) {
-      lookup?.abort();
+      lookup?.controller.abort();
       original();
       Object.assign(state, initial(), { id });
     } else if (token) {
@@ -123,16 +130,25 @@ export function createVariants({ login, expired, request = fetch, decode = decod
   }
 
   async function open(refresh = false) {
-    if (!state.id || state.pending || (!refresh && (state.loading || state.catalog))) return;
+    if (!state.id || state.pending) return;
+    // The picker and saved preference can request the same catalog on article change.
+    if (!refresh && state.loading) return lookup.done;
+    if (!refresh && state.catalog) return;
     return lookupStyles(refresh);
   }
 
-  async function lookupStyles(refresh) {
-    lookup?.abort();
-    lookup = new AbortController();
-    const { signal } = lookup;
+  function lookupStyles(refresh) {
+    lookup?.controller.abort();
+    const controller = new AbortController();
+    const done = loadStyles(refresh, controller.signal);
+    lookup = { controller, done };
+    return done;
+  }
+
+  async function loadStyles(refresh, signal) {
     state.loading = true;
     state.availability = {};
+    state.previews = {};
     clearError();
     try {
       if (!state.catalog || refresh) {
@@ -143,7 +159,7 @@ export function createVariants({ login, expired, request = fetch, decode = decod
         if (!Array.isArray(catalog.styles) || !catalog.styles.length ||
             !Array.isArray(catalog.characters) || !catalog.characters.length ||
             !Number.isInteger(catalog.customMaxLength) || !Number.isInteger(catalog.dailyCustomLimit) ||
-            !catalog.styles.every(s => s.styleKey !== "CUSTOM" && Object.hasOwn(labels, s.styleKey)) ||
+            !catalog.styles.every(s => s.styleKey !== "CUSTOM" && s.styleKey !== originalStyle && Object.hasOwn(labels, s.styleKey)) ||
             ![...catalog.styles.map(s => s.styleKey), "CUSTOM"].every(key =>
               Array.isArray(catalog.defaultCharacterIds?.[key]) && catalog.defaultCharacterIds[key].length) ||
             typeof catalog.localConfigured !== "boolean" || !catalog.promptVersion) throw new Error();
@@ -152,7 +168,8 @@ export function createVariants({ login, expired, request = fetch, decode = decod
       await Promise.all(state.catalog.styles.map(async ({ styleKey: key }) => {
         let status;
         try {
-          await fetchView(selection(key), signal, false);
+          const view = await fetchView(selection(key), signal, false);
+          if (!signal.aborted) state.previews[key] = view.cuts[0].imageUrl;
           status = "ready";
         } catch (error) {
           status = error.status === 409 ? (state.catalog.localConfigured ? "request" : "unavailable") : "error";
@@ -236,7 +253,10 @@ export function createVariants({ login, expired, request = fetch, decode = decod
       received = true;
       const cuts = await loadCuts(view, signal);
       if (signal.aborted) return release({ cuts });
-      if (!custom) state.availability[key] = "ready";
+      if (!custom) {
+        state.availability[key] = "ready";
+        state.previews[key] = view.cuts[0].imageUrl;
+      }
       const previous = state.active;
       state.active = { ...view, styleLabel: labels[key], cuts };
       release(previous);
@@ -246,11 +266,11 @@ export function createVariants({ login, expired, request = fetch, decode = decod
         expired();
       } else if (error.status === 409) {
         if (!custom) state.availability[key] = "unavailable";
-        state.error = "이 조합은 지금 이용할 수 없어요. 준비된 화풍이나 원본을 선택해 주세요.";
+        state.error = "이 화풍은 지금 이용할 수 없어요. 준비된 화풍이나 원본을 선택해 주세요.";
       } else if (error.status === 429) {
         state.error = "오늘 생성 한도를 다 썼어요. 저장된 버전은 계속 볼 수 있어요.";
       } else if (error.status === 400) {
-        state.error = "캐릭터와 입력한 문구를 확인해 주세요.";
+        state.error = "화풍과 입력한 문구를 확인해 주세요.";
       } else {
         // A complete response with broken images must not be advertised as ready.
         if (!custom && (received || !post)) state.availability[key] = "retry";

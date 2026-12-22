@@ -1,5 +1,6 @@
 <script setup>
-import { ArrowRight, ChevronDown, ChevronRight, Megaphone, Sparkles, X } from "lucide-vue-next";
+import { ArrowRight, ChevronDown, ChevronRight, Megaphone, SearchX, Sparkles, X } from "lucide-vue-next";
+import ReaderState from "./ReaderState.vue";
 import FeedReactions from "./FeedReactions.vue";
 import ComicImageWithFallback from "./ComicImageWithFallback.vue";
 
@@ -43,10 +44,8 @@ const emit = defineEmits([
     <button v-if="query" class="search-info" @click="emit('resetFilters')">
       <span class="truncate">‘{{ query }}’ 검색 결과 {{ toons.length }}건</span><X :size="16" />
     </button>
-    <section v-if="!toons.length" class="empty" role="status">
-      <h2>조건에 맞는 기사가 없어요</h2>
-      <button class="action-blue" @click="emit('resetFilters')">전체 뉴스 보기</button>
-    </section>
+    <ReaderState v-if="!toons.length" :icon="SearchX" :title="query ? '검색 결과가 없어요' : '조건에 맞는 기사가 없어요'"
+      description="다른 검색어나 분야를 선택해 보세요." action="전체 뉴스 보기" @action="emit('resetFilters')" />
     <section v-else aria-label="뉴스 지면" class="paper-grid" :class="{ pair: toons.length === 2, single: toons.length === 1 }">
       <article v-for="(toon, i) in toons" :key="toon.id" :class="i === 0 || toons.length === 2 ? 'lead' : i < 3 ? 'feature' : 'digest'">
         <div class="byline">
@@ -100,7 +99,7 @@ nav button[aria-pressed=true] { color: var(--paper); background: var(--ink); }
 .announcement, .search-info { margin-bottom: 15px; font-size: 14px; color: var(--blue); max-width: 100%; font-weight: 650; }
 svg, time { flex: none; }
 .paper-grid { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 18px; }
-article, .empty, .notice-list { min-width: 0; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); }
+article, .notice-list { min-width: 0; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); }
 article { overflow: hidden; display: grid; padding: 14px 20px 9px; column-gap: 20px; grid-template-columns: 42% minmax(0,1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "by by" "pic head" "lines lines"; }
 .byline { grid-area: by; min-width: 0; margin-bottom: 10px; color: var(--secondary); font-weight: 650; font-size: 14px; }
 .category { flex: none; font-size: 12px; font-weight: 750; background: var(--tint); color: var(--blue); border-radius: 8px; padding: 4px 8px; }
@@ -131,8 +130,6 @@ h2 button:hover, .lines button:hover, .notice-list button:hover { color: var(--b
 .digest .lines button { min-height: 32px; }
 .pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .single { grid-template-columns: minmax(0, 680px); justify-content: center; }
-.empty { text-align: center; padding: 80px 20px; }
-.empty h2 { margin-bottom: 22px; }
 .notice-list { padding: 18px 24px; margin-top: 18px; }
 .notice-list button { width: 100%; justify-content: space-between; padding: 6px 0; color: var(--secondary); }
 @media (max-width: 1023px) {

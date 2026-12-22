@@ -1,5 +1,13 @@
 import { computed, onMounted, onUnmounted, provide, reactive, ref, watch } from "vue";
 
+export const NOTICE_CATEGORIES = [
+  { key: "ALL", label: "전체" },
+  { key: "SERVICE", label: "서비스" },
+  { key: "UPDATE", label: "업데이트" },
+  { key: "MAINTENANCE", label: "점검" },
+  { key: "POLICY", label: "정책" },
+];
+
 export const publicPath = "/api/notices";
 export const adminPath = "/api/admin/notices";
 

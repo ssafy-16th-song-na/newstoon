@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { createServer } from "vite";
-import vue from "@vitejs/plugin-vue";
-import { adjacentArticle, createWheelStep, isReaderInput, playbackDelay, readerKey, useReelNavigation } from "../src/reelNavigation.js";
+import { vueFixture } from "./vueFixture.js";
+import { adjacentArticle, createPlaybackClock, createWheelStep, isReaderInput, playbackDelay, readerKey, useReelNavigation } from "../src/reelNavigation.js";
 import { loadReel, toReelCuts } from "../src/readerReels.js";
 import policy from "../../docs/api/examples/policy-briefing.json" with { type: "json" };
 import globalToon from "../../docs/api/examples/global-voices.json" with { type: "json" };
@@ -36,6 +35,27 @@ test("누락·중복 컷, 다른 기사의 그림, 잘못된 순서나 빈 대�
     change(detail);
     assert.throws(() => toReelCuts(detail));
   }
+});
+
+test("저장함·알림·개인 설정은 로그인 상태별로 가능한 동작만 안내한다", async t => {
+  const vite = await vueFixture(t);
+  async function render(name, props) {
+    const { default: view } = await vite.ssrLoadModule("/src/components/" + name + ".vue");
+    return renderToString(createSSRApp(view, props));
+  }
+  const saved = status => render("BookmarksView", { status, bookmarkedToons: [], pending: {} });
+  assert.match(await saved("idle"), /로그인 · 회원가입/);
+  assert.match(await saved("ready"), /릴스 둘러보기/);
+  assert.match(await saved("error"), /다시 시도/);
+  assert.doesNotMatch(await saved("loading"), /<button/);
+  const notifications = await render("NotificationsView", { status: "guest", notifications: [] });
+  assert.match(notifications, /로그인 · 회원가입/);
+  assert.doesNotMatch(notifications, /모두 읽음/);
+  const profile = await render("ProfileSettingsView", {
+    profileAge: { state: {} }, settings: { autoPlaySeconds: 3.5 }, bookmarkStatus: "idle", isDark: false,
+  });
+  assert.match(profile, /기본 선호 화풍/);
+  assert.doesNotMatch(profile, /로그인|로그아웃|prof-email/);
 });
 
 function press(player, key, previous = assert.fail, next = assert.fail) {
@@ -107,14 +127,10 @@ test("검색 결과가 돌아올 때 입력란과 대화상자의 초점을 보�
 });
 
 test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭 순서에 둔다", async t => {
-  const vite = await createServer({
-    configFile: false, plugins: [vue()], appType: "custom", optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
-  });
-  t.after(() => vite.close());
+  const vite = await vueFixture(t);
   const { default: stage } = await vite.ssrLoadModule("/src/components/ComicPanelStage.vue");
   const props = {
-    cuts: toReelCuts(policy), stylePreset: { displayName: "원본" }, activeCutIndex: 2,
+    cuts: toReelCuts(policy), activeCutIndex: 2,
   };
   const render = viewMode => renderToString(createSSRApp(stage, { ...props, viewMode }));
   const grid = await render("grid");
@@ -138,7 +154,7 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
     const show = attrs => renderToString(createSSRApp(viewer, {
       toon, cuts: toon.cuts, toonIndex: 0, totalToons: 2, activeCutIndex: 0, viewMode: "reels",
       isPlaying: false, autoPlaySeconds: 3.5, isLiked: false, isBookmarked: false,
-      commentsCount: 0, stylePreset: props.stylePreset, ...attrs,
+      commentsCount: 0, styleLabel: "오리지널", ...attrs,
     }));
     const cover = await show({ cover: true });
     assert.ok(cover.includes("[1] " + sample.source.publisher));
@@ -149,6 +165,8 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
     const scene = await show({});
     assert.ok(scene.includes(dialogue.trim()) && scene.includes("두 번째 화자입니다."));
     assert.match(scene, /data-caption/);
+    assert.match(scene, /화풍 변경 · 오리지널/);
+    assert.match(await show({ styleLabel: "나만의 그림" }), /화풍 변경 · 나만의 그림/);
     const overview = await show({ viewMode: "grid", activeCutIndex: 2 });
     const visibleText = overview.replace(/<[^>]*>/g, "");
     for (const cut of toon.cuts) assert.ok(visibleText.includes(cut.primaryDialogue.trim()));
@@ -183,6 +201,22 @@ test("표지, 본편 네 컷, 자동 정지, 역방향 이동과 다시 보기",
   p.previousCut();
   assert.equal(p.activeCutIndex.value, 3);
   assert.ok(!p.ending.value && !p.isPlaying.value);
+});
+
+test("릴스 진입 시 기본 보기로 시작하고 기사 전환 시 현재 보기 방식을 유지한다", () => {
+  const player = useReelNavigation("reels", () => false);
+  player.resetSlides("grid");
+  assert.equal(player.viewMode.value, "grid");
+  assert.equal(player.cover.value, false);
+  assert.equal(player.isPlaying.value, false);
+  player.selectCut(2);
+  player.resetSlides();
+  assert.equal(player.viewMode.value, "reels");
+  assert.equal(player.cover.value, true);
+  player.changeViewMode("grid");
+  player.resetSlides("reels");
+  assert.equal(player.viewMode.value, "reels");
+  assert.equal(player.isPlaying.value, true);
 });
 
 test("모션 감소를 설정한 독자는 새 기사에서도 수동으로 시작한다", () => {
@@ -236,12 +270,23 @@ test("자동 넘김은 재생 중에만 작동하고 출처 뒤에만 6초간 �
   assert.equal(playbackDelay({ ...end, continueAfterEnd: false }, true), 0);
 });
 
+test("진행바가 멈춘 위치부터 다시 차고 속도를 바꿔도 남은 비율만 재생한다", () => {
+  const clock = createPlaybackClock();
+  assert.equal(clock.sync("article-3", 3500, 100), 0);
+  assert.equal(clock.progress(1850), 0.5);
+  assert.equal(clock.sync("article-3", 0, 1850), 0.5);
+  assert.equal(clock.progress(7050), 0.5);
+  assert.equal(clock.sync("article-3", 3500, 7050), 0.5);
+  assert.equal(clock.sync("article-3", 2500, 7925), 0.75);
+  assert.ok(clock.progress(8549) < 1);
+  assert.equal(clock.progress(8550), 1);
+  assert.equal(clock.progress(8650), 1);
+  assert.equal(clock.sync("article-4", 2500, 8650), 0);
+  assert.equal(clock.sync("new-article-4", 0, 9650), 0);
+});
+
 test("홈은 기사 수에 따라 대표·주요·후속 기사를 중복 없이 배치한다", async t => {
-  const vite = await createServer({
-    configFile: false, plugins: [vue()], appType: "custom", optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
-  });
-  t.after(() => vite.close());
+  const vite = await vueFixture(t);
   const { default: home } = await vite.ssrLoadModule("/src/components/HomeFeedView.vue");
   const sample = await loadReel(policy.id, async () => Response.json(policy));
   for (const count of [0, 1, 2, 3, 5]) {
