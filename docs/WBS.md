@@ -1,12 +1,6 @@
-# 뉴스툰 (NewsToon) 개발 WBS (Work Breakdown Structure)
+# 초기 개발 일정과 작업 분해표
 
-* **프로젝트명:** 뉴스툰 (NewsToon) — AI 기반 4컷 만화 릴스 뉴스 플랫폼
-* **개발 기간:** **2026-12-11 (금) ~ 2026-12-23 (수)** (총 13일 / 평일 9 영업일, 주말은 버퍼)
-* **기술 스택** — Java 21 · Maven Wrapper 3.9.16 · Spring Boot 4.1.3 · Spring Batch 6.0.6 · MyBatis 4.1.0 · 로컬 H2 / 선택 MySQL · Vue 3 · Vite 8 · Node.js 24 · pnpm 11. 인증은 Spring Security(JWT), AI 연동은 Spring AI 2.0.x, 화면 확장은 Vue Router·Pinia를 사용한다.
-* **기준 문서:** [NEWSTOON_기획서.md](./NEWSTOON_기획서.md) (MoSCoW Must + Should 범위 중심)
-* **연계 문서:** [GANTT_CHART.md](./GANTT_CHART.md) · [USE_CASE.md](./USE_CASE.md)
-
----
+2026년 12월 11일부터 23일까지의 계획이다. 목표 수량과 일정은 계획 당시의 값이며 [기획서](NEWSTOON_기획서.md)에 실제 구현 범위와 시연 수량을 정리했다.
 
 ## 1. WBS 계층 구조 요약 (Level 1 ~ Level 2)
 
@@ -58,7 +52,7 @@
 | **2.2.1** | 2.0 백엔드 개발 | 2.2 회원 인증·인가 | Spring Security Stateless 설정, `JwtProvider` 및 `JwtAuthenticationFilter` 구현 | BE | M | 2.1.1 | 12/15 | 12/15 | `SecurityConfig`, JWT 필터 |
 | **2.2.2** | 2.0 백엔드 개발 | 2.2 회원 인증·인가 | 회원가입(중복 검증·BCrypt), 로그인(JWT 발급), 내 정보 조회(`/api/auth/me`) API | BE | M | 2.2.1 | 12/15 | 12/16 | `AuthController`, `UserService`, `UserMapper.xml` |
 | **2.3.1** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | [피드 목록(대표 이미지·카테고리·페이징) 및 단건 상세(네 컷·자막·출처) API](api/README.md). 시청 집계는 2차 통계의 별도 이벤트로 처리 | BE | M | 2.1.2 | 12/16 | 12/16 | `NewsToonController`, `NewsToonMapper.xml` |
-| **2.3.2** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | 좋아요 토글, 북마크 토글·내 저장함 조회, 한 줄 댓글 조회/등록/본인 삭제 API | BE | S | 2.3.1 | 12/16 | 12/16 | [인터랙션](api/reactions.md)·[댓글 API](api/comments.md) 및 검증 로직 |
+| **2.3.2** | 2.0 백엔드 개발 | 2.3 피드·인터랙션 | 좋아요 토글, 북마크 토글·내 저장함 조회, 한 줄 댓글 조회/등록/본인 삭제 API | BE | S | 2.3.1 | 12/16 | 12/16 | [인터랙션](api/reactions.md)·[댓글 API](api/reactions.md#한-줄-댓글) 및 검증 로직 |
 | **2.4.1** | 2.0 백엔드 개발 | 2.4 AI 챗봇 | #25 #27 기사별 문단 검색, 출처와 로컬·예시 응답 구분 | BE/AI | S | 2.3.1 | 12/17 | 12/17 | `ChatService`, `ChatController` |
 | **2.5.1** | 2.0 백엔드 개발 | 2.5 뉴스툰 배치 | **국내 정책브리핑 API·해외 Global Voices RSS 필수 수집 Reader**, 본문·작성자·라이선스 매핑, 기사 키와 수정 차수 처리 | BE | M | 2.3.1 | 12/17 | 12/17 | `PublicNewsClient`, `GlobalVoicesFeedClient` |
 | **2.5.2** | 2.0 백엔드 개발 | 2.5 뉴스툰 배치 | #8 #60 이용 조건·4컷 검증과 사전 제작 자료 등록. #54 #55 실행별 전송 기록·한도 | BE/AI | M | 2.1.2, 2.5.1 | 12/17 | 12/18 | 등록 명령·검증기·호출 내역 |
@@ -101,3 +95,51 @@
 | 12/22~23 | #36 통합 검증과 발표 | 모의 성공과 별도로 실호출 여부·게시 결과를 기록한다. 미승인 시 실호출을 건너뛰고 준비된 피드와 MOCK 상태를 시연한다. |
 
 기존 세부 작업의 시연 관련 순서를 풀어 쓴 표다. 1차 프론트·백엔드 검증을 마치고 이용 통계와 #56·#57 관리자 비용 조회를 진행한다. 상시 서버 운영과 일일 예산 예약·정산은 이번 일정에 포함하지 않는다.
+
+## 초기 간트 차트
+
+```mermaid
+gantt
+    title 뉴스툰 (NewsToon) 개발 일정 (12/11 ~ 12/23)
+    dateFormat YYYY-MM-DD
+    axisFormat %m/%d
+    tickInterval 1day
+    todayMarker off
+
+    section 1.0 기획·설계
+    1.1 요구사항·유스케이스          :w1a, 2026-12-11, 2026-12-12
+    1.2 정책 API·Global Voices RSS 검증 :w1b, 2026-12-11, 2026-12-12
+    1.3 ERD·REST API 명세            :w1c, 2026-12-14, 2026-12-15
+    1.4 UI 설계·STS/Vue 세팅         :w1d, 2026-12-14, 2026-12-15
+    M1 설계 동결                     :milestone, after w1d, 0d
+
+    section 2.0 백엔드
+    2.1 로컬 H2·모드·등록 규격        :active, w2a, 2026-12-15, 2026-12-17
+    사전 제작 기사와 4컷 검수          :seed, 2026-12-16, 2026-12-22
+    2.2 Security + JWT 인증          :active, w2b, 2026-12-15, 2026-12-17
+    2.3 피드·좋아요·북마크·댓글 API  :active, w2c, 2026-12-16, 2026-12-17
+    2.4 기사별 검색과 로컬 응답        :active, w2d, 2026-12-17, 2026-12-18
+    2.5 사전 등록·국내외 수동 배치    :crit, w2e, 2026-12-17, 2026-12-19
+    2.6 캐릭터·화풍 커스텀·캐싱 API  :crit, w2f, 2026-12-18, 2026-12-19
+    M2 등록·배치·핵심 API 완료        :milestone, after w2e, 0d
+
+    section 3.0 프론트엔드
+    3.1 Router·Pinia·Axios 세팅      :w3a, 2026-12-16, 2026-12-17
+    3.2 홈 피드·카테고리 필터        :w3b, 2026-12-17, 2026-12-18
+    3.3 전용 릴스·말풍선 4컷 뷰어    :crit, w3c, 2026-12-18, 2026-12-22
+    3.4 캐릭터 선택·바텀 시트        :w3d, 2026-12-21, 2026-12-22
+    3.5 인증·저장함·관리자 배치 현황   :w3e, 2026-12-21, 2026-12-22
+    M3 프론트-백 연동 완료           :milestone, after w3e, 0d
+
+    section 4.0 통합·검증
+    4.1 백엔드 JUnit5 통합 테스트    :active, w4a, 2026-12-22, 2026-12-23
+    4.2 프론트 Vitest·E2E 점검       :active, w4b, 2026-12-22, 2026-12-23
+    4.3 실패 복구 및 실호출 여부 점검 :active, w4c, 2026-12-22, 2026-12-23
+    M4 품질 검증 완료                :milestone, after w4c, 0d
+
+    section 5.0 시연·마무리
+    5.1 로컬 자료 복원 및 설정 점검   :crit, w5a, 2026-12-23, 2026-12-24
+    5.2 빌드·시연 스모크 테스트      :crit, w5b, 2026-12-23, 2026-12-24
+    5.3 최종 산출물·발표 자료        :w5c, 2026-12-23, 2026-12-24
+    M5 최종 완료                     :milestone, after w5c, 0d
+```

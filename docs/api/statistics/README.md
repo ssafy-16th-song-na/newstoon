@@ -68,7 +68,7 @@ Spring Boot 로컬 환경에서 공개 피드에 있는 뉴스툰 ID를 사용�
 
 1. `POST /api/batch/statistics`에 `{"date":"2026-12-09"}`를 보낸다. `date`는 한국 시간 기준의 실제 달력 날짜(`YYYY-MM-DD`)다. [관리자 인증](../auth.md)이 필요하다. 잘못된 본문은 400, 미인증은 401, 일반 회원은 403이다.
 2. 접수하면 202와 `executionId`를 받는다. 응답이 유실되면 같은 날짜와 동일한 `Idempotency-Key` UUID로 원래 실행을 찾는다. 다른 날짜에 같은 키를 쓰면 409(`KEY_CONFLICT`)다. 신규 집계에는 새 키를 쓴다. 생성이나 집계가 이미 진행 중이면 409(`ALREADY_RUNNING`)와 해당 실행 번호를 반환한다.
-3. [배치 현황](../batch-executions.md)에서 `dailyViewStatisticsJob`의 `aggregateViews` 단계를 확인한다. 상세 경로는 `/admin/batch/{executionId}`다. 실패하면 같은 날짜를 다시 집계한다. 뉴스툰 생성용 재시도나 GMS 호출은 필요 없다.
+3. [배치 현황](../admin-console.md#배치-실행-이력)에서 `dailyViewStatisticsJob`의 `aggregateViews` 단계를 확인한다. 상세 경로는 `/admin/batch/{executionId}`다. 실패하면 같은 날짜를 다시 집계한다. 뉴스툰 생성용 재시도나 GMS 호출은 필요 없다.
 
 `daily_view_statistics`는 `start_date`, `source_provider`, `category`, `toon_id`별로 `starts`와 `finishes`를 저장한다. 집계 시점의 기사 출처와 카테고리를 사용한다. 같은 세션·기사의 도달을 시작에 연결하며 도달 시각에 종료일 제한을 두지 않는다. 회원 정보와 연령대는 이 테이블에 저장하지 않는다.
 
