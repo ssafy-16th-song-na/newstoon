@@ -166,6 +166,12 @@ public class NewsToonCreateJob {
                     Long prior = guard.otherExecution(article.sourceProvider(), article.sourceArticleKey(),
                             article.sourceRevision(), requestId);
                     if (prior != null) {
+                        if (guard.hasInvalidResponse(prior)) {
+                            contribution.incrementFilterCount();
+                            String key = "skip.INVALID_RESPONSE";
+                            result.putInt(key, result.getInt(key, 0) + 1);
+                            continue;
+                        }
                         result.putLong("retryExecutionId", prior);
                         throw new GenerationCheckpoint.Unavailable("RETRY_REQUIRED");
                     }
