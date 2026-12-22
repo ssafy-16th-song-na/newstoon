@@ -1,0 +1,1942 @@
+[
+  {
+    "key": "product-passport",
+    "article": {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148977599",
+      "sourceRevision": "14",
+      "sourceLang": "KO",
+      "title": "2036년 폐기물 순환이용률 82.1%로…매립률은 절반으로 낮춘다",
+      "body": "정부의 제1차 순환경제 기본계획은 2027~2036년을 대상으로 한다.\n기본계획에는 한국형 디지털제품여권(K-DPP) 도입 방안이 담겼다.\n도입하면 소비자는 제품 수명과 환경성 정보를 확인할 수 있다.",
+      "publisher": "기후에너지환경부",
+      "author": null,
+      "publishedDate": "2026-12-09",
+      "sourceUrl": "https://www.korea.kr/news/policyNewsView.do?newsId=148977599",
+      "licenseCode": "KOGL_1",
+      "licenseUrl": "https://www.kogl.or.kr/info/licenseType1.do"
+    },
+    "category": "POLICY",
+    "summary": "이 라디오, 얼마나 더 쓸 수 있을까? 정부가 한국형 디지털제품여권 도입을 추진해. 제품 수명과 환경성 정보를 확인할 수 있게 될 거야. 제품을 고를 때 참고할 정보가 늘어나는 거네!",
+    "adaptation": "한국어 4컷 재구성",
+    "board": {
+      "headline": "한국형 디지털제품여권 도입 계획",
+      "world": {
+        "setting": "오래된 라디오가 놓인 동네 수리 작업대",
+        "time": "조용한 낮",
+        "palette": "크림색, 파스텔 연두색, 하늘색, 코럴색",
+        "recurringProps": [
+          "크림색 손잡이 라디오",
+          "작은 나무 작업대"
+        ]
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "수리대에서 오래된 라디오를 살펴보는 모습",
+          "keyVisual": "수리대에서 오래된 라디오를 살펴보는 모습",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "이 라디오, 얼마나 더 쓸 수 있을까?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F3"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "라디오의 표시를 확대해 제품 정보를 찾아보는 모습",
+          "keyVisual": "라디오의 표시를 확대해 제품 정보를 찾아보는 모습",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "정부가 한국형 디지털제품여권 도입을 추진해.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "OVER_SHOULDER",
+          "castIds": [],
+          "action": "기기 화면에 수리와 재활용 정보가 보이는 모습",
+          "keyVisual": "기기 화면에 수리와 재활용 정보가 보이는 모습",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "제품 수명과 환경성 정보를 확인할 수 있게 될 거야.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F3"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "작업대에서 라디오와 부품 도면을 비교하는 모습",
+          "keyVisual": "작업대에서 라디오와 부품 도면을 비교하는 모습",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "제품을 고를 때 참고할 정보가 늘어나는 거네!",
+            "note": "2027~2036 순환경제 기본계획"
+          },
+          "evidenceIds": [
+            "F1",
+            "F3"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "PASTEL_CUTE",
+      "visualDirection": "둥근 체형의 작은 동물, 부드러운 크레용 윤곽선, 파스텔 수채 채색, 넉넉한 여백.",
+      "dialogueTone": "다정하고 짧은 구어체. 놀람이나 호기심은 표정과 짧은 감탄으로 표현."
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "9c08a877-eb8b-4186-a5ca-374a8e923890",
+      "sha256": [
+        "6b4b630a94bd399000e69d5356f9d440b443a840349bc7a9046147157bdc888d",
+        "24eed4aaf3d0d66eac80efe88e397370173350f7769048faf199f8dad4637dfe",
+        "b9b9aa93a93ebc76abdbc01858d7c0ab7c0f6cadcfda7f26db524236c7001833",
+        "3d37a20e4daeadf79a432b5cd0ca39de5cd6c830388097eb1e78a8d4db23ec6d"
+      ]
+    },
+    "variants": [
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "638a764f-33ec-4fbf-af47-248055be548a",
+          "sha256": [
+            "17bd960d9f739ff469004a8846e5ff3755a208266776631abdbd52cf05feb7b3",
+            "227e39ea471dff547c0e9c0b4f046476464471fb93fe08ea914033eb4b8be41c",
+            "9e59aba81bf36243ed87a7dcbcb6ab91f9392d3482a0523585c3bf550b4fb043",
+            "08fe3ab24967d98df09e871b80c9c87f32286b7b34a5a3c52931dc2115409d6a"
+          ]
+        }
+      },
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "d6e0c238-5b26-4d0c-82e6-d62172c29099",
+          "sha256": [
+            "c1199d52a0ec557dc3ac19078f214e3c8566b998dec3a21f2be7f2d7883d6aee",
+            "df80bdd8d59f7caee9bddaa7961ee429f2f37feaf44aadc73ef4b7e1df282bc0",
+            "b9665f585d08cb9e9cc09de13c1434420bf6812817feb9d542b52d67fbcc9852",
+            "3769c5e29e4ffb4cc62b0c85674c9fbaf3c1b310d929cfffb5e2742ed03e91a0"
+          ]
+        }
+      },
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "eb20837c-f50c-4603-ad00-e6adb0b7d47b",
+          "sha256": [
+            "19d13fa601959d4a5c76c48e82b2992751e47c983d6bf15669bea8d016a08c62",
+            "794943458b15501a0b4ab9c92b058e6ba341f5daadd4466bfb98792b64912c8c",
+            "8f9ec98024a79ee92f273337b9da0e82dd352b946d7bce2202cc8e719a1b4ea0",
+            "3a29214eb33397fb51d2419e26ca56285c393ffac834f6133a3bec8c89c7cf7f"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "k-dpp",
+        "kind": "ARTICLE",
+        "title": "2036년 폐기물 순환이용률 82.1%로…매립률은 절반으로 낮춘다",
+        "publisher": "기후에너지환경부",
+        "author": null,
+        "publishedDate": "2026-12-09",
+        "language": "KO",
+        "license": {
+          "code": "KOGL_1",
+          "url": "https://www.kogl.or.kr/info/licenseType1.do"
+        },
+        "passages": [
+          {
+            "id": "k-dpp-audience",
+            "locator": "지속가능한 순환 체계…전주기 제도 혁신 중 ‘한국형 디지털제품여권’ 문단",
+            "text": "한국형 디지털제품여권(K-DPP) 도입 계획은 정보를 쓰는 사람에 따라 제공할 내용을 구분한다. 소비자는 제품의 수명과 환경성을, 수리·재활용 업체는 핵심 부품이 있는 곳과 제품을 해체하는 방법을 확인할 수 있도록 할 계획이다."
+          }
+        ],
+        "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148977599",
+        "updatedOn": "2026-12-18"
+      },
+      {
+        "id": "eu-dpp",
+        "kind": "SUPPLEMENT",
+        "title": "Frequently Asked Questions on the Digital Product Passport (DPP)",
+        "publisher": "European Commission",
+        "author": null,
+        "publishedDate": null,
+        "language": "EN",
+        "license": {
+          "code": "CC_BY_4_0",
+          "url": "https://commission.europa.eu/legal-notice_en"
+        },
+        "passages": [
+          {
+            "id": "eu-dpp-scan",
+            "locator": "Consumers · 14. How can consumers access the DPP?",
+            "text": "유럽연합 집행위원회는 소비자가 제품이나 포장, 동봉 문서에 표시된 코드를 스캔해 디지털제품여권(DPP)을 열 수 있다고 안내한다. QR 코드는 그 예시 중 하나다."
+          },
+          {
+            "id": "eu-dpp-devices",
+            "locator": "Consumers · 15. What if a consumer does not own a smartphone?",
+            "text": "EU의 디지털제품여권 안내에 따르면 스마트폰이 없어도 온라인 쇼핑 중 노트북으로 여권을 열 수 있다. 일부 매장에서는 전용 기기나 키오스크로 확인할 수도 있다."
+          }
+        ],
+        "url": "https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/explore-our-faqs_en",
+        "updatedOn": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "key": "rajab",
+    "article": {
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/?p=861534",
+      "sourceRevision": null,
+      "sourceLang": "EN",
+      "title": "Bahrain’s Nabeel Rajab: Milestones in a remarkable human rights career and a transnational legacy",
+      "body": "Rajab began human rights work in Bahrain in the late 1980s. In 2002 he co-founded the Bahrain Center for Human Rights. The following year he founded an organization to protect migrant workers. In 2011 he took a leading role in establishing the Gulf Centre for Human Rights.",
+      "publisher": "Global Voices",
+      "author": "Khalid Ibrahim",
+      "publishedDate": "2026-12-08",
+      "sourceUrl": "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/",
+      "licenseCode": "CC_BY",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    "category": "GLOBAL",
+    "summary": "나빌 라자브는 1980년대 말부터 바레인에서 인권 활동을 시작했다. 2002년에는 동료와 바레인 인권센터를 세웠다. 이듬해에는 이주 노동자를 보호하는 단체도 만들었다. 2011년에는 걸프 인권센터 설립에 앞장섰다.",
+    "adaptation": "한국어 번역 및 4컷 재구성",
+    "board": {
+      "headline": "나빌 라자브가 지키려 했던 사람들",
+      "world": {
+        "setting": "바레인에서 걸프 지역까지 지도가 펼쳐진 책상",
+        "time": "낮",
+        "palette": "남색과 황토색",
+        "recurringProps": [
+          "지도",
+          "기록 카드"
+        ]
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "기록을 통해 인권 활동에 관해 알아보는 장면",
+          "keyVisual": "기록을 통해 인권 활동에 관해 알아보는 장면",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "나빌 라자브는 1980년대 말부터 바레인에서 인권 활동을 시작했다.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "인권 운동의 지난 기록을 살펴보는 장면",
+          "keyVisual": "인권 운동의 지난 기록을 살펴보는 장면",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "2002년에는 동료와 바레인 인권센터를 세웠다.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "이주 노동자와 관련된 활동 현장을 살펴보는 장면",
+          "keyVisual": "이주 노동자와 관련된 활동 현장을 살펴보는 장면",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "이듬해에는 이주 노동자를 보호하는 단체도 만들었다.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F3"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "인권 활동의 의미를 함께 알아보는 장면",
+          "keyVisual": "인권 활동의 의미를 함께 알아보는 장면",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "2011년에는 걸프 인권센터 설립에 앞장섰다.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F4"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "EDITORIAL",
+      "visualDirection": "선명한 잉크 윤곽선과 따뜻한 저채도 색을 사용하는 한국 생활 웹툰풍.",
+      "dialogueTone": "친절하고 명료한 짧은 대화."
+    },
+    "characters": [
+      "MINJI",
+      "MARKET_GUIDE"
+    ],
+    "original": {
+      "folder": "08fc90df-5ec7-4d5c-9e8e-c712159ca0ce",
+      "sha256": [
+        "fcf3f530c1fac6e257898ece7fd4f8cea7f88b6062d95efefa05d56335cf4f49",
+        "e9fba656fcf900d5de910c13187d09911bd2b3f096763c090255a005bb73e05c",
+        "5b3bfb32b476ab96c6d4894c8db7643358d0e04134e21122d47ef55f55cb985a",
+        "2f69faceca7a0a3fe6ca018799f32ba87ac421a95319d4ffcfc39b7b93916903"
+      ]
+    },
+    "variants": [
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "1fb40b42-2bdf-468b-b510-e98951ccd55b",
+          "sha256": [
+            "4891eafb7a494a5f8cbd764d83d2ed82c4f59d6e26cf482385be0624c0a9e7cb",
+            "3489f9696571563fc2e3b6ac73a3c6c40571119ecaacc4a994139bb0504a1385",
+            "c4ffd25cbb0a5d9c456de4d041af8be3c5a1fee75d007a19d6ba33ca87437dcd",
+            "bc4d87abaafab4a1958deae51e0ec2aa6da1af15637352fdae6d557e75ba1a08"
+          ]
+        }
+      },
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "a15f7502-a69f-4b61-a665-79bb8954edb8",
+          "sha256": [
+            "2cbb67d3ae3c13e3b6faf21760dfff736af9ae58e7d27d2ded15986dccc6085d",
+            "afe391c77759401c01d01f1b224c21a560955b3b5904055996700993f8126a60",
+            "807694d01417a19d4579e4966e77fddb5b5c878dcd19920d44a50298f5ff9c57",
+            "1d31558a42aee970abfdac9f907cf562fe1bd9837c82f0bb3bdaf0f087e336eb"
+          ]
+        }
+      },
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "c13e80b4-b6d9-4573-9a96-887dcbd49c2e",
+          "sha256": [
+            "0808b42c8fffeea224691911e53c048c6047d7734388a862925abd84a13e526c",
+            "fc154c893ed13b61a8807a601e59a74cd7c35b773252f858695f7d213cec4a8e",
+            "5eb5ee8d39dae975aa7c7a40679091ab136a504a40fdbfe40f531307198c0a8d",
+            "82af4079ab3006b7dff535567c3b986670fc060602b93e1b324626689a1a88a1"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "rajab",
+        "kind": "ARTICLE",
+        "title": "Bahrain’s Nabeel Rajab: Milestones in a remarkable human rights career and a transnational legacy",
+        "publisher": "Global Voices",
+        "author": "Khalid Ibrahim",
+        "publishedDate": "2026-12-08",
+        "language": "EN",
+        "license": {
+          "code": "CC_BY",
+          "url": "https://creativecommons.org/licenses/by/3.0/"
+        },
+        "passages": [
+          {
+            "id": "rajab-role",
+            "locator": "Establishment of the Gulf Centre for Human Rights (GCHR) · 첫 문단",
+            "text": "나빌 라자브(Nabeel Rajab)는 2011년 걸프 인권센터(GCHR)의 공식 설립을 주도했고, 같은 해 초대 사무국장(executive director)을 맡았다."
+          },
+          {
+            "id": "rajab-early",
+            "locator": "초기 활동 중 Migrant Workers Protection Society 설립 문단",
+            "text": "나빌 라자브가 2003년에 설립한 단체는 이주노동자 보호를 위한 Migrant Workers Protection Society다."
+          }
+        ],
+        "url": "https://globalvoices.org/2026/12/08/bahrains-nabeel-rajab-milestones-in-a-remarkable-human-rights-career-and-a-transnational-legacy/",
+        "updatedOn": "2026-12-18"
+      },
+      {
+        "id": "gchr",
+        "kind": "SUPPLEMENT",
+        "title": "Our Purpose",
+        "publisher": "Gulf Centre for Human Rights",
+        "author": null,
+        "publishedDate": null,
+        "language": "EN",
+        "license": {
+          "code": "ALL_RIGHTS_RESERVED",
+          "url": "https://www.gc4hr.org/our-purpose/"
+        },
+        "passages": [
+          {
+            "id": "gchr-outreach",
+            "locator": "Connecting the Gulf Region to international communities",
+            "text": "걸프 인권센터(GCHR)는 영어와 아랍어로 보고서와 호소문을 발행한다. 국제사회에 걸프 지역의 인권 상황을 알리는 자료다."
+          },
+          {
+            "id": "gchr-support",
+            "locator": "Connecting the Gulf Region to international communities",
+            "text": "걸프 인권센터(GCHR)는 인권 활동가에게 역량 강화 교육과 긴급 지원을 제공한다. 활동가가 전문가와 토론할 기회도 만든다."
+          }
+        ],
+        "url": "https://www.gc4hr.org/our-purpose/",
+        "updatedOn": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "key": "k-pass",
+    "article": {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148956478",
+      "sourceRevision": null,
+      "sourceLang": "KO",
+      "title": "대중교통비 무제한 환급…K-패스 ‘모두의 카드’ 도입",
+      "body": "K-패스 기본형은 한 달에 대중교통을 15회 이상 이용할 때 이용 금액의 일정 비율을 돌려주는 방식이에요.\n모두의 카드는 환급 기준을 넘겨 쓴 금액을 돌려줘요. 매달 이용 실적에 따라 기본형과 비교해 환급액이 더 큰 방식을 자동으로 적용하므로 직접 선택하지 않아도 돼요.",
+      "publisher": "국토교통부",
+      "author": null,
+      "publishedDate": "2025-12-15",
+      "sourceUrl": "https://www.korea.kr/news/policyNewsView.do?newsId=148956478",
+      "licenseCode": "KOGL_1",
+      "licenseUrl": "https://www.kogl.or.kr/info/licenseType1.do"
+    },
+    "category": "POLICY",
+    "summary": "K-패스는 매달 기본형과 ‘모두의 카드’로 각각 환급액을 계산해요. 두 금액 중 큰 쪽을 자동으로 적용해요.",
+    "adaptation": "한국어 4컷 재구성 · 팀 테스트용",
+    "board": {
+      "headline": "K-패스 환급 방식, 내가 골라야 할까?",
+      "world": {
+        "setting": "버스 정류장에서 이번 달 교통비를 걱정해요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "버스 정류장에서 이번 달 교통비를 걱정해요.",
+          "keyVisual": "버스 정류장에서 이번 달 교통비를 걱정해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "이번 달엔 버스를 많이 탔어. 환급 방식도 바꿔야 해?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "기본형은 한 달 교통비의 일정 비율을 환급해요.",
+          "keyVisual": "기본형은 한 달 교통비의 일정 비율을 환급해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "기본형은 한 달에 15번 이상 타면 교통비의 일정 비율을 돌려줘.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "모두의 카드는 기준선을 넘는 금액을 환급해요.",
+          "keyVisual": "모두의 카드는 기준선을 넘는 금액을 환급해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "‘모두의 카드’는 기준액을 넘겨 쓴 만큼 돌려줘.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "두 환급액 중 더 큰 쪽 하나만 자동으로 적용돼요.",
+          "keyVisual": "두 환급액 중 더 큰 쪽 하나만 자동으로 적용돼요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "두 환급액 중 큰 쪽을 매달 자동으로 골라 주는구나!",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "83fd15f4-e1a4-48b6-93a2-ef008c34ac98",
+      "sha256": [
+        "3c213bf99d5e0d6bac4f167ff6901ddced7b22fe86ab3c1bd3c56513b3a5d8c8",
+        "9233da6c61acd2e379cb7e9b767689d068cc12e4b2a96955016404c2c20fa871",
+        "24b631a38df37b4859e1d4df3de12d82d3958e2c5470daae48ca1def68721246",
+        "404eb0285b351ad26b7394d6c9ddfcb9f9d19252eec6130fe0d561ad6163b312"
+      ]
+    },
+    "variants": [
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "864c2773-1d66-4424-b3f5-43d95bfc31fe",
+          "sha256": [
+            "163156398e86fd013943b18865f1211ed72fa393489e4de92a347f110bbce22b",
+            "37ee4bfb2d1de56fc0ee1bd6e412087e789b161ef0888c74dad2bd1ae1e5af91",
+            "9dc6757e6f0a193992815ae405a9cfe41c5aa747e617035c6ee380a854992569",
+            "e4780e1b7a08412c867cb92dc26c289abf1d873083eef4986079c2f0e4c75dc9"
+          ]
+        }
+      },
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "c63669f0-cf6e-4c0c-ae35-5c153091349c",
+          "sha256": [
+            "d110192e0ffcd09d9ac22993f5797d6993f6ea6bafb6baf97f75319c2a5cdc94",
+            "5a4723fef0cfbb60431bcdea678e7f54cea61d98343468aa41fc3d135e819616",
+            "414cf40de79e3f257084cec1a2ce2683819864313464c3b46731063e3874425a",
+            "2d01373740967787769c1f9e23a74fb5ce90fb23f0c45f72cd549639bab87d29"
+          ]
+        }
+      },
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "e93e9c1b-927e-4838-828b-a558f2fd1f98",
+          "sha256": [
+            "9732aeb84774e0cab61c1090f48bc2bc64058604697a00bf223cfdc2314f5506",
+            "e3ed06fe672cad88b685ba55253c409d76cd79551a5cc7622385ef1ced15b5ca",
+            "8d1403dd7597e655245f43025c08f5d622ff60272eb59e349ce99d12d6c93d64",
+            "a084de0d901378df4ddae7cc2065d3c89181f4562033d6dafee3b27c0e3f6832"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "k-pass",
+        "kind": "ARTICLE",
+        "title": "대중교통비 무제한 환급…K-패스 ‘모두의 카드’ 도입",
+        "publisher": "국토교통부",
+        "author": null,
+        "publishedDate": "2025-12-15",
+        "language": "KO",
+        "license": {
+          "code": "KOGL_1",
+          "url": "https://www.kogl.or.kr/info/licenseType1.do"
+        },
+        "passages": [
+          {
+            "id": "k-pass-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "K-패스 기본형은 한 달에 대중교통을 15회 이상 이용할 때 이용 금액의 일정 비율을 돌려주는 방식이에요."
+          },
+          {
+            "id": "k-pass-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "모두의 카드는 환급 기준을 넘겨 쓴 금액을 돌려줘요. 매달 이용 실적에 따라 기본형과 비교해 환급액이 더 큰 방식을 자동으로 적용하므로 직접 선택하지 않아도 돼요."
+          }
+        ],
+        "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148956478",
+        "updatedOn": "2025-12-15"
+      }
+    ]
+  },
+  {
+    "key": "compound-interest",
+    "article": {
+      "sourceProvider": "BANK_OF_KOREA",
+      "sourceArticleKey": "10075282",
+      "sourceRevision": null,
+      "sourceLang": "KO",
+      "title": "[청소년 경제 아카데미] 1화 금리편",
+      "body": "단리는 처음 넣은 돈만 기준으로 삼아요. 복리는 그동안 쌓인 이자까지 다음 계산에 넣어요.\n같은 금리에서 이자를 매번 원금에 합치면 다음번에 이자가 붙는 금액이 늘어나요. 기간이 길수록 두 방식의 결과가 달라져요.",
+      "publisher": "한국은행",
+      "author": null,
+      "publishedDate": "2023-01-30",
+      "sourceUrl": "https://www.bok.or.kr/portal/bbs/B0000216/view.do?menuNo=200646&nttId=10075282",
+      "licenseCode": "SOURCE_TERMS",
+      "licenseUrl": "https://www.bok.or.kr/portal/bbs/B0000216/view.do?menuNo=200646&nttId=10075282"
+    },
+    "category": "ECONOMY",
+    "summary": "단리는 원금에, 복리는 원금에 쌓인 이자까지 더한 금액에 이자가 붙어요.",
+    "adaptation": "한국어 4컷 재구성 · 이용 조건은 원문 참조 · 팀 테스트용",
+    "board": {
+      "headline": "이자에 이자가 붙는 복리의 마법",
+      "world": {
+        "setting": "곰이가 동전을 들고 저금통을 봐요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "곰이가 동전을 들고 저금통을 봐요.",
+          "keyVisual": "곰이가 동전을 들고 저금통을 봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "저금통에 똑같이 넣었는데 왜 이자가 다르지?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "토리가 저금통에 동전을 넣어요.",
+          "keyVisual": "토리가 저금통에 동전을 넣어요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "단리는 처음 맡긴 돈에만 이자가 붙어.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "동전 더미가 점점 높아져요.",
+          "keyVisual": "동전 더미가 점점 높아져요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "복리는 앞에서 받은 이자까지 더해서 다음 이자를 계산해.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "곰이가 저금통을 안고 기뻐해요.",
+          "keyVisual": "곰이가 저금통을 안고 기뻐해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "같은 금리라도 시간이 지나면 차이가 점점 커지겠네!",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "8a467b30-1aad-4ab5-9d03-b83730e1fc40",
+      "sha256": [
+        "376aa97a7f9e42a4abaf0601a3d0cd076a29e423753ad0facee9bb32bef990e3",
+        "a1a2af4fa4101907e2931cf63f5ff9a281edd8f628f528f94d15f6b47470ceba",
+        "2f71114256b5e054d9ada5ccb05ed614e7b848d074305cdd337795f25bddc427",
+        "d85aa94042f561a5e69fadaf6c0d65fa62fc06df0e755028789ad47c455317b7"
+      ]
+    },
+    "variants": [
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "235564f1-1e92-4818-b821-82e6ece00d06",
+          "sha256": [
+            "7b32f49d334b2abadcb1461836e737ccd45d92ca07e8de56757a2f395062d824",
+            "02a9008f0b1b3c7eb3bbc2b6782eda5d9924222bf59ab546de8f046e7c5b8086",
+            "759a55117469015bc22b60131e47c7875674c3a9bf889fccd58a8ebe36d8a8ae",
+            "34dafe6ea13eef258377b30b992009676bb5d5730a5c3cc000f5d64a3b2e1324"
+          ]
+        }
+      },
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "97fc4069-ab7f-4c61-8218-5b89727c3995",
+          "sha256": [
+            "059bfd95852e21f46ddc2c7067624b866b79df3f9023221716296c16aea7b7b1",
+            "cd338ba0f63da46510a4073e900f685cc7639973f8876aa5c2c28f7563cc95db",
+            "dd163fe8d189576b8290b0f8e1f4ae54f3ce695f1231788b8f4a57e8e4c8257d",
+            "70e581d494c12a40327fab39189ee61fd0e5e17c3544bbf1ece733adbee6fe08"
+          ]
+        }
+      },
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "e1481f7e-2053-4c4b-8c22-895e92143f93",
+          "sha256": [
+            "720120541c0845c2c376e884456d0d3d3b9b713e8b65f51d644c447cedee5dc8",
+            "6b676d3386473a4ee265cd77202b7f33664ade1fe17076ae0b6dcde9b6e74038",
+            "2809cc831912bce4c975466eac99cba0031cfd0262c52acc312f8f1ea14a64f4",
+            "8d26fffe8c41211a48d9bccfa9bd288252bb3bcc59af8eb508bbb4ce186085e9"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "compound-interest",
+        "kind": "ARTICLE",
+        "title": "[청소년 경제 아카데미] 1화 금리편",
+        "publisher": "한국은행",
+        "author": null,
+        "publishedDate": "2023-01-30",
+        "language": "KO",
+        "license": {
+          "code": "SOURCE_TERMS",
+          "url": "https://www.bok.or.kr/portal/bbs/B0000216/view.do?menuNo=200646&nttId=10075282"
+        },
+        "passages": [
+          {
+            "id": "compound-interest-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "단리는 처음 넣은 돈만 기준으로 삼아요. 복리는 그동안 쌓인 이자까지 다음 계산에 넣어요."
+          },
+          {
+            "id": "compound-interest-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "같은 금리에서 이자를 매번 원금에 합치면 다음번에 이자가 붙는 금액이 늘어나요. 기간이 길수록 두 방식의 결과가 달라져요."
+          }
+        ],
+        "url": "https://www.bok.or.kr/portal/bbs/B0000216/view.do?menuNo=200646&nttId=10075282",
+        "updatedOn": "2023-01-30"
+      }
+    ]
+  },
+  {
+    "key": "on-device-ai",
+    "article": {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148961351",
+      "sourceRevision": null,
+      "sourceLang": "KO",
+      "title": "NPU 탑재 ‘온디바이스 AI’ 공공 서비스 확대 추진",
+      "body": "온디바이스 AI는 인터넷 없이도 기기 안에서 데이터를 분석하고 판단할 수 있어요. 전용 칩이 연산을 도와요.\n꽃을 알아보는 상황은 작동 원리를 보여 주는 예시예요. 기기에 필요한 모델이 설치돼 있으면 사진을 외부 서버로 보내지 않고 분석할 수 있어요.",
+      "publisher": "과학기술정보통신부",
+      "author": null,
+      "publishedDate": "2026-03-24",
+      "sourceUrl": "https://www.korea.kr/news/policyNewsView.do?newsId=148961351",
+      "licenseCode": "KOGL_1",
+      "licenseUrl": "https://www.kogl.or.kr/info/licenseType1.do"
+    },
+    "category": "IT",
+    "summary": "온디바이스 AI는 데이터를 외부 서버에 보내지 않고 기기 안에서 처리할 수 있어요.",
+    "adaptation": "한국어 4컷 재구성 · 팀 테스트용",
+    "board": {
+      "headline": "인터넷 없이도 AI가 작동하는 이유",
+      "world": {
+        "setting": "토리가 산에서 휴대전화를 보며 걱정해요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "토리가 산에서 휴대전화를 보며 걱정해요.",
+          "keyVisual": "토리가 산에서 휴대전화를 보며 걱정해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "저 꽃 이름이 뭘까? 산이라 인터넷이 안 터져.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "휴대전화에서 루미가 나타나요.",
+          "keyVisual": "휴대전화에서 루미가 나타나요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "내가 도와줄게. 나는 기기 안에서 작동하는 AI야.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "루미가 전용 칩을 보여 줘요.",
+          "keyVisual": "루미가 전용 칩을 보여 줘요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "기기 안에 있는 전용 칩이 사진을 분석해 주거든.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "토리와 루미가 산에서 함께 꽃을 봐요.",
+          "keyVisual": "토리와 루미가 산에서 함께 꽃을 봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "밖으로 사진을 보내지 않아도 기기에서 바로 알 수 있구나!",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "13ba30b4-e5a3-46e2-b21f-5321ce006c62",
+      "sha256": [
+        "aafce8d894755046e47e7317fa1348a6e582144f4cdf0c22780523f630bbad12",
+        "c6352462a4147b784d154059ae59eab919a45c0285025699f20cb61a2d238dcd",
+        "addd88e4db45eb9d59cec2af2a01e688eaa3cf73d9f951f4ba18a2e479bbd6e6",
+        "97aa633d36543961cd619dff686b750fafce041b9afd752c7b633ea1a07c3846"
+      ]
+    },
+    "variants": [
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "20fd0304-1803-40b1-a113-63b62d96827e",
+          "sha256": [
+            "5c4e96c2af38e0459f6a219ac655913733970e8d1e3a6610aaf677953390859c",
+            "f1350aa20d64427ac774498435cea04497399a7942e2370256b2f2bf383b6884",
+            "bd382035ac42fcdb6f24cb6b1c20c9db40308e3c3f3a22e0af9fcabd9c3deb17",
+            "ab1b59725c37b3aa7401c3dd14dd62b8e9fb97baf5c42c89f43762f2417b55f8"
+          ]
+        }
+      },
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "30cc4b88-7260-4cf1-aa49-20d823d495b0",
+          "sha256": [
+            "47bddf1b0f7271c2c521e66d63d53552bc99117dc4680030f13d63c4cee2e666",
+            "2275324bde1a978a825ede4adbd467e43765c844b3af7b06326c1072fc8834d1",
+            "675c1e9850f4021fe05e3b231d97b138777439304629af011ee0c07c64b0bdae",
+            "87b8996d2edfb79c82602a7d65828baf65c2a5dc687da902cf0384746f93e1f5"
+          ]
+        }
+      },
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "ffdf87bf-a39f-4740-9bd4-3787e39cbed6",
+          "sha256": [
+            "1b9ca83fbbc72c4f1748b2c120b7360ef78bc6c1c9022ebad70cb53409170bb3",
+            "38c067d90f74c1a30f64bbf53f6f248e72e3908a5debcdc87c68bdb79f4c1af3",
+            "c19516c47922c113b9182a14ea89b9affe48c1ee5a6119a97fe04025bc3f5853",
+            "0aff70e7cfac87b92f14a478d4fbdef0cccc4cd0eaffdaa1110056c6f3fef162"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "on-device-ai",
+        "kind": "ARTICLE",
+        "title": "NPU 탑재 ‘온디바이스 AI’ 공공 서비스 확대 추진",
+        "publisher": "과학기술정보통신부",
+        "author": null,
+        "publishedDate": "2026-03-24",
+        "language": "KO",
+        "license": {
+          "code": "KOGL_1",
+          "url": "https://www.kogl.or.kr/info/licenseType1.do"
+        },
+        "passages": [
+          {
+            "id": "on-device-ai-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "온디바이스 AI는 인터넷 없이도 기기 안에서 데이터를 분석하고 판단할 수 있어요. 전용 칩이 연산을 도와요."
+          },
+          {
+            "id": "on-device-ai-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "꽃을 알아보는 상황은 작동 원리를 보여 주는 예시예요. 기기에 필요한 모델이 설치돼 있으면 사진을 외부 서버로 보내지 않고 분석할 수 있어요."
+          }
+        ],
+        "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148961351",
+        "updatedOn": "2026-03-24"
+      }
+    ]
+  },
+  {
+    "key": "arctic-sea-ice",
+    "article": {
+      "sourceProvider": "NOAA",
+      "sourceArticleKey": "arctic-report-card-2024-sea-ice",
+      "sourceRevision": null,
+      "sourceLang": "EN",
+      "title": "Arctic Report Card 2024 — Sea Ice",
+      "body": "북극 해빙은 바닷물이 얼어서 생겨요. 겨울에 얼음이 생기고 여름에 녹으면 바다를 덮는 면적도 바뀌어요.\n여러 여름을 지나도 녹지 않은 얼음은 보통 더 두꺼워요. 오래된 얼음이 줄어드는지 알아보려면 면적과 함께 얼음의 나이도 살펴야 해요.",
+      "publisher": "NOAA",
+      "author": "W. N. Meier 외",
+      "publishedDate": "2024-12-10",
+      "sourceUrl": "https://arctic.noaa.gov/report-card/report-card-2024/sea-ice-2024/",
+      "licenseCode": "SOURCE_TERMS",
+      "licenseUrl": "https://arctic.noaa.gov/report-card/report-card-2024/sea-ice-2024/"
+    },
+    "category": "GLOBAL",
+    "summary": "미국 해양대기청의 북극 보고서는 오래되고 두꺼운 해빙이 줄어든 변화를 추적해요.",
+    "adaptation": "한국어 4컷 재구성 · 이용 조건은 원문 참조 · 팀 테스트용",
+    "board": {
+      "headline": "북극곰이 사는 얼음이 점점 얇아져요",
+      "world": {
+        "setting": "북극곰이 해빙 위에 서 있어요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "북극곰이 해빙 위에 서 있어요.",
+          "keyVisual": "북극곰이 해빙 위에 서 있어요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "북극 바다 위에 뜬 이 커다란 얼음을 해빙이라고 해요.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "얼음 옆 온도계에 온도가 높게 표시돼요.",
+          "keyVisual": "얼음 옆 온도계에 온도가 높게 표시돼요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "여름에 녹고 겨울에 다시 얼면서 해마다 크기가 달라져요.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "북극곰이 갈라진 해빙 위에 있어요.",
+          "keyVisual": "북극곰이 갈라진 해빙 위에 있어요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "여러 해를 버틴 두꺼운 얼음은 예전보다 훨씬 드물어졌어요.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "큰 곰과 아기 곰이 해질녘 바다를 바라봐요.",
+          "keyVisual": "큰 곰과 아기 곰이 해질녘 바다를 바라봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "얼음이 얼마나 넓은지와 얼마나 오래됐는지를 함께 봐야 해요.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "92a0d4ae-853e-4567-83f4-3a95b5837584",
+      "sha256": [
+        "b7f07b296474596ff54b2c1ec12240c20ce7beccf27cf67daebbfbb0222bddeb",
+        "b70ab6fd79c9fd619bd85020707284bea9fbab71702a82f1dee1bba22793ea54",
+        "b0ae675d75d244fce1d96123e9bde4de338c4a25df2c7284f00720378913b522",
+        "79c5f9f6686d6c5dd1d3b6eae65ee54e3a0838b897183e590cf5f0b1636cb6ff"
+      ]
+    },
+    "variants": [
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "2249ec3b-e7c7-435b-afd8-1e801a55e161",
+          "sha256": [
+            "e860c045626ab9cfa5534097b7be0913f332776f22d654b80440273643492c90",
+            "ead22e3ca4e4d0a9b60533d7feebcecc9186566fd10ebdab20456c797d633d1e",
+            "39e7ec793aed35a4d188af6162fb3d2d702b2d38542e5d60e36068a205251afa",
+            "a9d831d575402b70ac638163b3b401d924203b49d7ac577bbce3b96dcde60898"
+          ]
+        }
+      },
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "60689614-6fde-4c4e-904f-e95524dce53f",
+          "sha256": [
+            "a3ad4e072a358df3620c8e280fee8a123ee957df6ae6ad4647b707355c51c7d0",
+            "a8fc2e2ce391e9abc1ca94202919c8cce418042c531f7663b41cca8ed836a913",
+            "d9da21726acb4fd3d2df26874de74f5e3260e26da19c6f7fc9824919abcf1563",
+            "b64652d9362a592492cd4e3c4f4c8b95f5c9d2216319f094a4aa5e339217c1b7"
+          ]
+        }
+      },
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "f42b9c88-862a-4678-aead-e1b5aafee02d",
+          "sha256": [
+            "7ff9a9cf36d2e9b96d447bb0384b45aacd26a11eafc9f71595b0b5e86ece4b5a",
+            "41b670c609a2148ae2ce26449a38b4b8dec62f5b166a76adb6a5c294a48a5115",
+            "a09fc4d017da24a0df1a521d5484df14ae43b4dade06df95a625d0c7b5f6f17c",
+            "ba6fd6c6580d0ff04b69205676ad2ee9a728d79dee6bfaa1aa7657fd6a521510"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "arctic-sea-ice",
+        "kind": "ARTICLE",
+        "title": "Arctic Report Card 2024 — Sea Ice",
+        "publisher": "NOAA",
+        "author": "W. N. Meier 외",
+        "publishedDate": "2024-12-10",
+        "language": "EN",
+        "license": {
+          "code": "SOURCE_TERMS",
+          "url": "https://arctic.noaa.gov/report-card/report-card-2024/sea-ice-2024/"
+        },
+        "passages": [
+          {
+            "id": "arctic-sea-ice-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "북극 해빙은 바닷물이 얼어서 생겨요. 겨울에 얼음이 생기고 여름에 녹으면 바다를 덮는 면적도 바뀌어요."
+          },
+          {
+            "id": "arctic-sea-ice-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "여러 여름을 지나도 녹지 않은 얼음은 보통 더 두꺼워요. 오래된 얼음이 줄어드는지 알아보려면 면적과 함께 얼음의 나이도 살펴야 해요."
+          }
+        ],
+        "url": "https://arctic.noaa.gov/report-card/report-card-2024/sea-ice-2024/",
+        "updatedOn": "2024-12-10"
+      }
+    ]
+  },
+  {
+    "key": "youth-rent",
+    "article": {
+      "sourceProvider": "POLICY_BRIEFING",
+      "sourceArticleKey": "148971011",
+      "sourceRevision": null,
+      "sourceLang": "KO",
+      "title": "내년 공적주택 21.8만 호 공급…청년월세 지원 대폭 확대",
+      "body": "2027년 예산안에는 청년 월세 지원 사업 전체 예산을 1,300억 원에서 2,319억 원으로 늘리는 계획이 담겼어요.\n예산안에 있는 2,319억 원은 사업 전체에 배정하려는 돈이에요. 이 숫자만으로는 개인별 월세 지원금이 늘어나는지 알 수 없어요.",
+      "publisher": "국토교통부",
+      "author": null,
+      "publishedDate": "2026-09-01",
+      "sourceUrl": "https://www.korea.kr/news/policyNewsView.do?newsId=148971011",
+      "licenseCode": "KOGL_1",
+      "licenseUrl": "https://www.kogl.or.kr/info/licenseType1.do"
+    },
+    "category": "POLICY",
+    "summary": "2027년 예산안에선 청년 월세 지원 사업 전체 예산이 1,300억 원에서 2,319억 원으로 늘어요. 개인별 인상 여부는 이 숫자만으론 알 수 없어요.",
+    "adaptation": "한국어 4컷 재구성 · 팀 테스트용",
+    "board": {
+      "headline": "청년 월세 예산이 늘면 나도 더 받을까?",
+      "world": {
+        "setting": "이사하는 날, 청년 월세 지원 확대에 대해 궁금해해요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "이사하는 날, 청년 월세 지원 확대에 대해 궁금해해요.",
+          "keyVisual": "이사하는 날, 청년 월세 지원 확대에 대해 궁금해해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "청년 월세 지원이 늘어난다던데, 나도 더 받을까?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "2027년 예산안에 적힌 2,319억 원의 의미를 생각해요.",
+          "keyVisual": "2027년 예산안에 적힌 2,319억 원의 의미를 생각해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "2027년 예산안에 나온 2,319억 원은 무슨 돈이지?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "청년 월세 지원 사업 전체 예산을 1,300억 원에서 2,319억 원으로 늘리는 안을 비교해요.",
+          "keyVisual": "청년 월세 지원 사업 전체 예산을 1,300억 원에서 2,319억 원으로 늘리는 안을 비교해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "사업 전체 예산이야. 1,300억 원에서 2,319억 원으로 늘리자는 거지.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "개인별 지원액을 확인하려고 서류와 휴대전화를 살펴봐요.",
+          "keyVisual": "개인별 지원액을 확인하려고 서류와 휴대전화를 살펴봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "아, 이 숫자만으론 내가 더 받을지 알 수 없구나.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "1e150335-5793-4b61-8425-a52efe875935",
+      "sha256": [
+        "d7e3a7f4805da1910bbab4f140193398518d7ec895d2998f32f56986d076cddb",
+        "ca8a02578735761d43a496b2c1df695cbc0aa799132a4430ed80cc345af83081",
+        "d7dc1988ea8a2614b53147d12a60a76fbfc5a8b5419e10bc9e7dd693d3ae69d6",
+        "0c7b291ea32d198c2ea107886bec28f3f85ddf53ad64a4e8eff0bf8b9523db19"
+      ]
+    },
+    "variants": [
+      {
+        "style": "PASTEL_CUTE",
+        "art": {
+          "folder": "006090aa-9bcc-4a78-82fd-c422fea61159",
+          "sha256": [
+            "1f445ea6b7fb72f025fcb4ecf33688917d4c5ebb296db3a6a581221643c32cd8",
+            "3369dba75ed457ba0255c82297d7b6f8857e84445081ff2fd9523bb87f787ae2",
+            "d725939d950f6cfc01f8ea9748d82940ecfa1fdeee792996d3728ff3c5b04958",
+            "9b424f571f3d98d0529c764530d51ebc9beaf3c44fad257e6da1f4b1152c83f6"
+          ]
+        }
+      },
+      {
+        "style": "EDITORIAL",
+        "art": {
+          "folder": "9473721e-8ab9-4e88-b65c-44f55eadbcdc",
+          "sha256": [
+            "11cb29757efcb86b02d060d4aa2a0d0e2bbd0d30fd0067370fd1c84f3e12f08d",
+            "c48c241c2fb2e16cb0b8f9c20823697ab33d4e4fd0a945b8a708078fc043d84b",
+            "b854f04d6cfdd2e5e4b5493b150fa7051cceda5ae6b3fe6c201af04378ccad9b",
+            "60cc9a3b759d3927dd1657edb7cca0f654edbea38ba276576f63efe7eea0263a"
+          ]
+        }
+      },
+      {
+        "style": "SITCOM_2D",
+        "art": {
+          "folder": "9c5edf4f-af3f-456f-b699-ea6663bc341b",
+          "sha256": [
+            "08f7c21dad56431441564a47f28cd018847aed03ea4bb046323f7f798372e960",
+            "bf623b5bdfa6684ead7c149f2f50172992b3b60f4e45638f18f7eac41bb6725a",
+            "e04c4509ecfcdeeed36388ce3cf6ef1bdc94bfc1c9f46d2e7908d0b58df0efd9",
+            "45c7316119578890e05f2cbbccc43e113ddca8dd2cda9e53b16afb699f897fa2"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "youth-rent",
+        "kind": "ARTICLE",
+        "title": "내년 공적주택 21.8만 호 공급…청년월세 지원 대폭 확대",
+        "publisher": "국토교통부",
+        "author": null,
+        "publishedDate": "2026-09-01",
+        "language": "KO",
+        "license": {
+          "code": "KOGL_1",
+          "url": "https://www.kogl.or.kr/info/licenseType1.do"
+        },
+        "passages": [
+          {
+            "id": "youth-rent-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "2027년 예산안에는 청년 월세 지원 사업 전체 예산을 1,300억 원에서 2,319억 원으로 늘리는 계획이 담겼어요."
+          },
+          {
+            "id": "youth-rent-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "예산안에 있는 2,319억 원은 사업 전체에 배정하려는 돈이에요. 이 숫자만으로는 개인별 월세 지원금이 늘어나는지 알 수 없어요."
+          }
+        ],
+        "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148971011",
+        "updatedOn": "2026-09-01"
+      }
+    ]
+  },
+  {
+    "key": "tuvalu",
+    "article": {
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/2026/05/27/tuvalu-aims-to-become-a-digital-nation-amid-rising-sea-levels/",
+      "sourceRevision": null,
+      "sourceLang": "EN",
+      "title": "Tuvalu aims to become a ‘Digital Nation’ amid rising sea levels",
+      "body": "투발루는 해수면 상승에 대비해 섬의 모습을 디지털로 기록하려 해요. 섬과 작은 섬 124곳을 스캔해 지형을 3D로 남기는 계획이에요.\n투발루는 문화유산과 이야기를 디지털로 보관하고, 섬을 떠난 사람도 온라인으로 행정 서비스를 이용할 수 있도록 준비하고 있어요.",
+      "publisher": "Global Voices",
+      "author": "Mong Palatino",
+      "publishedDate": "2026-05-27",
+      "sourceUrl": "https://globalvoices.org/2026/05/27/tuvalu-aims-to-become-a-digital-nation-amid-rising-sea-levels/",
+      "licenseCode": "CC_BY",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    "category": "GLOBAL",
+    "summary": "태평양 섬나라 투발루는 해수면 상승에 대비해 섬 124곳과 문화유산을 디지털로 기록하고, 정부 서비스도 온라인으로 옮기려 해요.",
+    "adaptation": "한국어 4컷 재구성 · 팀 테스트용",
+    "board": {
+      "headline": "투발루는 왜 섬을 디지털로 옮길까?",
+      "world": {
+        "setting": "바닷가의 토리가 낮은 섬마을을 걱정스레 바라봐요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "바닷가의 토리가 낮은 섬마을을 걱정스레 바라봐요.",
+          "keyVisual": "바닷가의 토리가 낮은 섬마을을 걱정스레 바라봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "투발루는 바닷물이 차올라서 섬이 잠길 수도 있대. 어떻게 대비할까?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "곰이가 태블릿에 띄운 섬의 입체 모형을 살펴봐요.",
+          "keyVisual": "곰이가 태블릿에 띄운 섬의 입체 모형을 살펴봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "먼저 섬 124곳을 스캔해서 땅의 모습을 3D로 남긴대.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "토리가 엮은 바구니와 디지털 모형을 비교해요.",
+          "keyVisual": "토리가 엮은 바구니와 디지털 모형을 비교해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "그럼 섬에서 쓰던 물건과 옛이야기도 기록할 수 있겠네?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "곰이가 노트북으로 정부 서비스에 접속해요.",
+          "keyVisual": "곰이가 노트북으로 정부 서비스에 접속해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "응. 또 섬을 떠나도 온라인으로 행정 업무를 볼 수 있게 한대.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "aeafa14d-33b9-48de-8f6b-33e7059dd05e",
+      "sha256": [
+        "072d51df9b4caabd0730764204aa179a8e9555e6f9a86cab923325af7d571bcf",
+        "9566fd0fbf0b930d7de3d5b2014101f3aa6bc5f6c6c84b49e500f3b5bf50f45f",
+        "0da584baf6e20efabc964f50ec5cfb7e4cddb60948f3a3de412517659e9439ad",
+        "2f33536c6496810dfada1e68bace592a7fd8b126434376b6ccbc928fe9d3d4d1"
+      ]
+    },
+    "variants": [],
+    "documents": [
+      {
+        "id": "tuvalu",
+        "kind": "ARTICLE",
+        "title": "Tuvalu aims to become a ‘Digital Nation’ amid rising sea levels",
+        "publisher": "Global Voices",
+        "author": "Mong Palatino",
+        "publishedDate": "2026-05-27",
+        "language": "EN",
+        "license": {
+          "code": "CC_BY",
+          "url": "https://creativecommons.org/licenses/by/3.0/"
+        },
+        "passages": [
+          {
+            "id": "tuvalu-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "투발루는 해수면 상승에 대비해 섬의 모습을 디지털로 기록하려 해요. 섬과 작은 섬 124곳을 스캔해 지형을 3D로 남기는 계획이에요."
+          },
+          {
+            "id": "tuvalu-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "투발루는 문화유산과 이야기를 디지털로 보관하고, 섬을 떠난 사람도 온라인으로 행정 서비스를 이용할 수 있도록 준비하고 있어요."
+          }
+        ],
+        "url": "https://globalvoices.org/2026/05/27/tuvalu-aims-to-become-a-digital-nation-amid-rising-sea-levels/",
+        "updatedOn": "2026-05-27"
+      }
+    ]
+  },
+  {
+    "key": "data-centers",
+    "article": {
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/2026/12/18/resisting-data-centers-a-shared-narrative-among-community-organizers/",
+      "sourceRevision": null,
+      "sourceLang": "EN",
+      "title": "Resisting data centers: A shared narrative among community organizers",
+      "body": "데이터센터의 서버를 가동하려면 많은 전력이 필요해요. 냉각 방식에 따라 물도 많이 써서 주민들은 지역 자원에 미칠 영향을 걱정해요.\n브라질 시민단체들은 데이터센터와 건설 예정지를 지도에 표시하며 정보를 공유해요. 유럽에서는 건설 여부를 정할 때 주민도 참여해야 한다는 주장이 나왔어요.",
+      "publisher": "Global Voices",
+      "author": "Civic Media Observatory, Samanta Azpurua",
+      "publishedDate": "2026-12-18",
+      "sourceUrl": "https://globalvoices.org/2026/12/18/resisting-data-centers-a-shared-narrative-among-community-organizers/",
+      "licenseCode": "CC_BY",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    "category": "GLOBAL",
+    "summary": "대형 데이터센터가 쓰는 물과 전력을 걱정하는 주민들이 있어요. 브라질 시민단체들은 시설 위치를 지도에 표시하며 건설 계획을 함께 살펴요.",
+    "adaptation": "한국어 4컷 재구성 · 팀 테스트용",
+    "board": {
+      "headline": "데이터센터 건설, 주민들은 왜 걱정할까?",
+      "world": {
+        "setting": "곰이가 푸른 불빛이 켜진 서버 사이에 서 있어요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "곰이가 푸른 불빛이 켜진 서버 사이에 서 있어요.",
+          "keyVisual": "곰이가 푸른 불빛이 켜진 서버 사이에 서 있어요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "서버가 가득한 데이터센터, 왜 집 근처에 짓는 걸 걱정할까?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "토리가 전기와 물을 나타내는 그림을 가리켜요.",
+          "keyVisual": "토리가 전기와 물을 나타내는 그림을 가리켜요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "전기가 많이 필요하고, 서버를 식히려면 물도 많이 쓸 수 있거든.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "곰이가 지도에 표시된 시설 위치를 살펴봐요.",
+          "keyVisual": "곰이가 지도에 표시된 시설 위치를 살펴봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "그래서 브라질에선 시민단체들이 건설 예정지까지 지도에 표시하는구나.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "토리가 주민 모임에서 마이크를 들고 발언해요.",
+          "keyVisual": "토리가 주민 모임에서 마이크를 들고 발언해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "맞아. 유럽에선 지을지 말지 주민과 함께 정하자는 목소리도 나왔어.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "1a22e326-a314-4c2a-9e2c-d2150317eff0",
+      "sha256": [
+        "cbe2e748da25eefe48a5d87a8c470c5224972961093c8e4931d7dd9e43444722",
+        "ef75cfd8c9d8c904c57c1135e9b82e50a66d4fcf9a48fa8637fe397170af3a7d",
+        "96a01d15e09ebe50c92fbb3cf375a0f613b2d27eb56cd0414b1275021a2eb6ec",
+        "a5f5d0d25ed144cfe6defa900b7619c830d3f671ad8fac444aa67497cdefc310"
+      ]
+    },
+    "variants": [],
+    "documents": [
+      {
+        "id": "data-centers",
+        "kind": "ARTICLE",
+        "title": "Resisting data centers: A shared narrative among community organizers",
+        "publisher": "Global Voices",
+        "author": "Civic Media Observatory, Samanta Azpurua",
+        "publishedDate": "2026-12-18",
+        "language": "EN",
+        "license": {
+          "code": "CC_BY",
+          "url": "https://creativecommons.org/licenses/by/3.0/"
+        },
+        "passages": [
+          {
+            "id": "data-centers-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "데이터센터의 서버를 가동하려면 많은 전력이 필요해요. 냉각 방식에 따라 물도 많이 써서 주민들은 지역 자원에 미칠 영향을 걱정해요."
+          },
+          {
+            "id": "data-centers-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "브라질 시민단체들은 데이터센터와 건설 예정지를 지도에 표시하며 정보를 공유해요. 유럽에서는 건설 여부를 정할 때 주민도 참여해야 한다는 주장이 나왔어요."
+          }
+        ],
+        "url": "https://globalvoices.org/2026/12/18/resisting-data-centers-a-shared-narrative-among-community-organizers/",
+        "updatedOn": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "key": "yaakunte",
+    "article": {
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/2026/12/16/qa-meet-juliana-kageni-yaakunte-language-activist/",
+      "sourceRevision": null,
+      "sourceLang": "EN",
+      "title": "Q&A: Meet Juliana Kageni, Yaakunte Language Activist",
+      "body": "케냐의 줄리아나 카게니 로시로는 할아버지에게 야쿤테어를 배우면서 꿀벌을 돌보는 방법도 익혔어요.\n마을 사람들은 야쿤테어 단어와 문장 3천여 개를 사전에 기록하고 있어요. 아이들이 직접 듣고 따라 할 수 있게 전통 노래도 녹음해요.",
+      "publisher": "Global Voices",
+      "author": "Franca Umasoye Igwe",
+      "publishedDate": "2026-12-16",
+      "sourceUrl": "https://globalvoices.org/2026/12/16/qa-meet-juliana-kageni-yaakunte-language-activist/",
+      "licenseCode": "CC_BY",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    "category": "GLOBAL",
+    "summary": "케냐의 줄리아나 로시로는 할아버지에게 배운 야쿤테어와 꿀벌 돌보는 법을 다음 세대에 전해요. 마을 사람들과 사전을 만들고 노래도 녹음해요.",
+    "adaptation": "한국어 4컷 재구성 · 전재본 대조 · 팀 테스트용",
+    "board": {
+      "headline": "꿀벌을 돌보며 사라지는 말을 지켜요",
+      "world": {
+        "setting": "숲속에서 토리가 꽃 위를 나는 꿀벌을 만나요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "숲속에서 토리가 꽃 위를 나는 꿀벌을 만나요.",
+          "keyVisual": "숲속에서 토리가 꽃 위를 나는 꿀벌을 만나요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "케냐에서 사라져 가는 말, 야쿤테어와 꿀벌은 무슨 관계일까?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "곰이가 돋보기로 잎사귀 위의 벌을 관찰해요.",
+          "keyVisual": "곰이가 돋보기로 잎사귀 위의 벌을 관찰해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "케냐의 줄리아나는 할아버지께 야쿤테어와 벌 돌보는 법을 함께 배웠어.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "토리가 잎사귀와 벌이 그려진 책을 펼쳐 봐요.",
+          "keyVisual": "토리가 잎사귀와 벌이 그려진 책을 펼쳐 봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "그걸 아이들에게 전하려고 단어와 문장 3천여 개로 사전을 만드는구나!",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "곰이가 헤드폰을 쓰고 전통 노래를 녹음해요.",
+          "keyVisual": "곰이가 헤드폰을 쓰고 전통 노래를 녹음해요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "응. 아이들이 직접 듣고 따라 부르도록 전통 노래도 녹음해.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "37f3b23e-14b2-41cf-b6f9-9862503ede8c",
+      "sha256": [
+        "017763c9e6bf90c6a667c0573c55d8ac33d38928f8fb23afc8b7f391839282f7",
+        "0eb204f8436305ea32b20c1398ab9fc5c69bcff404839eb0306ca131abfea525",
+        "3d375a782a08dab8f0604c4e398fb6bcdfe87defbd1608eb7f9ed6af72019d9d",
+        "0f8a0a189f560fc0a2021025f08fb1f20d6754173e0c0ff0b088c670d294d950"
+      ]
+    },
+    "variants": [],
+    "documents": [
+      {
+        "id": "yaakunte",
+        "kind": "ARTICLE",
+        "title": "Q&A: Meet Juliana Kageni, Yaakunte Language Activist",
+        "publisher": "Global Voices",
+        "author": "Franca Umasoye Igwe",
+        "publishedDate": "2026-12-16",
+        "language": "EN",
+        "license": {
+          "code": "CC_BY",
+          "url": "https://creativecommons.org/licenses/by/3.0/"
+        },
+        "passages": [
+          {
+            "id": "yaakunte-p1",
+            "locator": "전재본 대조 · 한국어 재구성 · 1~2컷 해설",
+            "text": "케냐의 줄리아나 카게니 로시로는 할아버지에게 야쿤테어를 배우면서 꿀벌을 돌보는 방법도 익혔어요."
+          },
+          {
+            "id": "yaakunte-p2",
+            "locator": "전재본 대조 · 한국어 재구성 · 3~4컷 해설",
+            "text": "마을 사람들은 야쿤테어 단어와 문장 3천여 개를 사전에 기록하고 있어요. 아이들이 직접 듣고 따라 할 수 있게 전통 노래도 녹음해요."
+          }
+        ],
+        "url": "https://globalvoices.org/2026/12/16/qa-meet-juliana-kageni-yaakunte-language-activist/",
+        "updatedOn": "2026-12-16"
+      }
+    ]
+  },
+  {
+    "key": "iran-table-tennis",
+    "article": {
+      "sourceProvider": "GLOBAL_VOICES",
+      "sourceArticleKey": "https://globalvoices.org/2026/01/01/the-table-tennis-players-planting-trees-to-fight-drought-in-iran/",
+      "sourceRevision": null,
+      "sourceLang": "EN",
+      "title": "The table tennis players planting trees to fight drought in Iran",
+      "body": "이란 파르스주에서 탁구협회가 가뭄으로 메마른 산을 돌보자고 제안했어요. 나무 심기에는 선수와 가족을 비롯해 200명이 넘는 주민이 참여했어요.\n주민들은 야생 아몬드처럼 건조한 땅에서 잘 견디는 나무를 골라 400그루를 심었어요.",
+      "publisher": "Global Voices",
+      "author": "Hosein Gharibnavaz",
+      "publishedDate": "2026-01-01",
+      "sourceUrl": "https://globalvoices.org/2026/01/01/the-table-tennis-players-planting-trees-to-fight-drought-in-iran/",
+      "licenseCode": "CC_BY",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    "category": "GLOBAL",
+    "summary": "이란 파르스주의 탁구협회가 가뭄에 시달리는 산을 돌보자고 제안했어요. 선수와 가족 등 주민 200여 명이 건조한 환경에 강한 나무 400그루를 심었어요.",
+    "adaptation": "한국어 4컷 재구성 · 팀 테스트용",
+    "board": {
+      "headline": "이란 탁구 선수들이 산에 나무를 심은 이유",
+      "world": {
+        "setting": "곰이가 탁구대 앞에서 빨간 라켓을 들고 있어요.",
+        "time": "기사 속 상황",
+        "palette": "기본 입체 일러스트",
+        "recurringProps": []
+      },
+      "cuts": [
+        {
+          "cutOrder": 1,
+          "beat": "SETUP",
+          "shot": "WIDE",
+          "castIds": [],
+          "action": "곰이가 탁구대 앞에서 빨간 라켓을 들고 있어요.",
+          "keyVisual": "곰이가 탁구대 앞에서 빨간 라켓을 들고 있어요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "이란의 어린 탁구 선수들이 라켓을 내려놓고 산에 간 이유가 뭘까?",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 2,
+          "beat": "DEVELOPMENT",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "토리가 산 아래 갈라진 땅을 바라봐요.",
+          "keyVisual": "토리가 산 아래 갈라진 땅을 바라봐요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "가뭄으로 메마른 땅에 나무를 심자고 탁구협회가 제안했대.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 3,
+          "beat": "TURN",
+          "shot": "CLOSE_UP",
+          "castIds": [],
+          "action": "곰이가 산비탈에 어린 나무를 심어요.",
+          "keyVisual": "곰이가 산비탈에 어린 나무를 심어요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "선수와 가족 등 주민 200여 명이 함께 나무 400그루를 심었구나!",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "cutOrder": 4,
+          "beat": "RESOLUTION",
+          "shot": "MEDIUM",
+          "castIds": [],
+          "action": "토리가 산기슭에서 어린 나무에 물을 줘요.",
+          "keyVisual": "토리가 산기슭에서 어린 나무에 물을 줘요.",
+          "overlay": {
+            "speakerId": null,
+            "bubbleType": "NARRATION",
+            "captionText": "응. 가뭄에도 잘 견디는 야생 아몬드 같은 나무를 골랐대.",
+            "note": null
+          },
+          "evidenceIds": [
+            "F1",
+            "F2"
+          ]
+        }
+      ]
+    },
+    "style": {
+      "styleKey": "CUSTOM",
+      "visualDirection": "기본 화풍의 입체 캐릭터 일러스트",
+      "dialogueTone": "한국어 4컷 해설"
+    },
+    "characters": [
+      "BAMI",
+      "YEONDU"
+    ],
+    "original": {
+      "folder": "c5d00347-68e5-40ec-b06b-39869136900e",
+      "sha256": [
+        "de2eecea95aa1fcd0396f89ec9834ed15aa9c7ddf9482c87f6ae74c6650c40f8",
+        "08033979e258e2056a06c9915507dddcbcb3904277df6f2ebce9129084492e98",
+        "156a56dc3d240f4d9bcbb2f1c9b420090a9b98e0d694b0b8755d8736b54291d3",
+        "67e09d86edd1d9be332e9a4c6d2da37fd613570dff30e286a9137f4fb6cb9f86"
+      ]
+    },
+    "variants": [],
+    "documents": [
+      {
+        "id": "iran-table-tennis",
+        "kind": "ARTICLE",
+        "title": "The table tennis players planting trees to fight drought in Iran",
+        "publisher": "Global Voices",
+        "author": "Hosein Gharibnavaz",
+        "publishedDate": "2026-01-01",
+        "language": "EN",
+        "license": {
+          "code": "CC_BY",
+          "url": "https://creativecommons.org/licenses/by/3.0/"
+        },
+        "passages": [
+          {
+            "id": "iran-table-tennis-p1",
+            "locator": "한국어 재구성 · 1~2컷 해설",
+            "text": "이란 파르스주에서 탁구협회가 가뭄으로 메마른 산을 돌보자고 제안했어요. 나무 심기에는 선수와 가족을 비롯해 200명이 넘는 주민이 참여했어요."
+          },
+          {
+            "id": "iran-table-tennis-p2",
+            "locator": "한국어 재구성 · 3~4컷 해설",
+            "text": "주민들은 야생 아몬드처럼 건조한 땅에서 잘 견디는 나무를 골라 400그루를 심었어요."
+          }
+        ],
+        "url": "https://globalvoices.org/2026/01/01/the-table-tennis-players-planting-trees-to-fight-drought-in-iran/",
+        "updatedOn": "2026-01-01"
+      }
+    ]
+  }
+]

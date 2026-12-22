@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive } from "vue";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
-import { count, sources } from "../statistics.js";
+import { count } from "../statistics.js";
+import { providers as sources } from "../batch.js";
 import { amounts, createUsage, defaultFilters, groupLabel, groups, outcomes, purposes, reasonLabel } from "../usage.js";
 
 const emit = defineEmits(["unauthorized"]);

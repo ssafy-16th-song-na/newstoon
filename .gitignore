@@ -22,3 +22,5 @@ uploads/
 *.lock.db
 /seed/
 /backend/seed/
+NewsToon-Images-*.zip
+NewsToon-Team-*.zip

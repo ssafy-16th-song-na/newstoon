@@ -41,7 +41,9 @@ onUnmounted(dispose);
       <select v-model="filters.provider" aria-label="출처" @change="load(filters)">
         <option value="ALL">전체 출처</option>
         <option value="POLICY_BRIEFING">국내 · 정책브리핑</option>
+        <option value="BANK_OF_KOREA">국내 · 한국은행</option>
         <option value="GLOBAL_VOICES">해외 · Global Voices</option>
+        <option value="NOAA">해외 · NOAA</option>
       </select>
       <select v-model="filters.category" aria-label="카테고리" @change="load(filters)">
         <option value="ALL">전체 카테고리</option>

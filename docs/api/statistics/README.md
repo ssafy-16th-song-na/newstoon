@@ -100,7 +100,7 @@ Spring Boot 로컬 환경에서 공개 피드에 있는 뉴스툰 ID를 사용�
 | `/api/admin/statistics/toons/{toonId}` | 한 뉴스툰의 기간 합계, 일별 추세, 응답 회원 연령대 분포 |
 
 - 두 요청 모두 `from`과 `to`를 `YYYY-MM-DD`로 지정한다. 한국 시간 시작일 기준으로 양끝을 포함한다. 예시는 `?from=2026-12-09&to=2026-12-10`이다.
-- 선택 필터 `provider`는 `POLICY_BRIEFING`(국내) 또는 `GLOBAL_VOICES`(해외), `category`는 `POLICY`, `ECONOMY`, `IT`, `SOCIETY`, `GLOBAL`이다. 생략하거나 `ALL`로 지정하면 해당 조건을 제한하지 않는다. 필터는 집계 당시 값에 적용한다. 기사 제목과 분류 정보는 현재 뉴스툰에서 읽는다.
+- 선택 필터 `provider`는 국내 `POLICY_BRIEFING`·`BANK_OF_KOREA`, 해외 `GLOBAL_VOICES`·`NOAA`를 지원한다. `category`는 `POLICY`, `ECONOMY`, `IT`, `SOCIETY`, `GLOBAL`이다. 생략하거나 `ALL`로 지정하면 해당 조건을 제한하지 않는다. 필터는 집계 당시 값에 적용한다. 기사 제목과 분류 정보는 현재 뉴스툰에서 읽는다.
 - 전체 조회만 `page`(기본 0)와 `size`(기본 20, 1~50)를 받는다. 시작 수 내림차순, 도달 수 내림차순, 뉴스툰 ID 오름차순으로 정렬한다. 페이지를 바꿔도 기간 합계와 추세는 전체 필터 기준이다.
 - 누락·중복·미지원 조건, 유효하지 않은 날짜나 역순 기간, 올바르지 않은 ID는 400(`INVALID_PARAMETER`)이다. 미인증은 401, 일반 회원은 403, 존재하지 않는 뉴스툰은 404(`TOON_NOT_FOUND`)다. ID는 양의 BIGINT 범위이며 문자열로 주고받는다.
 

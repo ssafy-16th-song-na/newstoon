@@ -438,5 +438,158 @@
         "question": "생활인구는 주민등록인구와 어떻게 다른가요?"
       }
     ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148956478",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "k-pass-p1",
+        "anchor": "K-패스 기본",
+        "question": "K-패스 기본형은 한 달에 몇 번 이용해야 하나요?"
+      },
+      {
+        "passageId": "k-pass-p2",
+        "anchor": "모두의 카드는",
+        "question": "모두의 카드 환급 방식을 직접 선택해야 하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "BANK_OF_KOREA",
+    "sourceArticleKey": "10075282",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "compound-interest-p1",
+        "anchor": "단리는 처음 ",
+        "question": "단리와 복리는 어떻게 달라요?"
+      },
+      {
+        "passageId": "compound-interest-p2",
+        "anchor": "같은 금리에서",
+        "question": "복리로 계산하면 왜 시간이 갈수록 차이가 커지나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148961351",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "on-device-ai-p1",
+        "anchor": "온디바이스 A",
+        "question": "온디바이스 AI는 인터넷 없이 어떻게 작동하나요?"
+      },
+      {
+        "passageId": "on-device-ai-p2",
+        "anchor": "꽃을 알아보는",
+        "question": "사진을 외부 서버로 보내야 하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "NOAA",
+    "sourceArticleKey": "arctic-report-card-2024-sea-ice",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "arctic-sea-ice-p1",
+        "anchor": "북극 해빙은 ",
+        "question": "북극 해빙은 무엇인가요?"
+      },
+      {
+        "passageId": "arctic-sea-ice-p2",
+        "anchor": "여러 여름을 ",
+        "question": "오래된 해빙은 왜 살펴보나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "POLICY_BRIEFING",
+    "sourceArticleKey": "148971011",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "youth-rent-p1",
+        "anchor": "2027년 예",
+        "question": "청년 월세 지원 사업 전체 예산은 어떻게 달라지나요?"
+      },
+      {
+        "passageId": "youth-rent-p2",
+        "anchor": "예산안에 있는",
+        "question": "개인별 월세 지원금도 늘어나나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "GLOBAL_VOICES",
+    "sourceArticleKey": "https://globalvoices.org/2026/05/27/tuvalu-aims-to-become-a-digital-nation-amid-rising-sea-levels/",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "tuvalu-p1",
+        "anchor": "투발루는 해수",
+        "question": "투발루는 왜 섬을 디지털로 기록하나요?"
+      },
+      {
+        "passageId": "tuvalu-p2",
+        "anchor": "투발루는 문화",
+        "question": "투발루는 어떤 행정 서비스를 준비하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "GLOBAL_VOICES",
+    "sourceArticleKey": "https://globalvoices.org/2026/12/18/resisting-data-centers-a-shared-narrative-among-community-organizers/",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "data-centers-p1",
+        "anchor": "데이터센터의 ",
+        "question": "주민들은 데이터센터 건설을 왜 걱정하나요?"
+      },
+      {
+        "passageId": "data-centers-p2",
+        "anchor": "브라질 시민단",
+        "question": "브라질 시민단체들은 지도에 무엇을 표시하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "GLOBAL_VOICES",
+    "sourceArticleKey": "https://globalvoices.org/2026/12/16/qa-meet-juliana-kageni-yaakunte-language-activist/",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "yaakunte-p1",
+        "anchor": "케냐의 줄리아",
+        "question": "줄리아나는 누구에게 야쿤테어를 배웠나요?"
+      },
+      {
+        "passageId": "yaakunte-p2",
+        "anchor": "마을 사람들은",
+        "question": "야쿤테어 사전에는 무엇을 기록하나요?"
+      }
+    ]
+  },
+  {
+    "sourceProvider": "GLOBAL_VOICES",
+    "sourceArticleKey": "https://globalvoices.org/2026/01/01/the-table-tennis-players-planting-trees-to-fight-drought-in-iran/",
+    "sourceRevision": null,
+    "questions": [
+      {
+        "passageId": "iran-table-tennis-p1",
+        "anchor": "이란 파르스주",
+        "question": "나무 심기에는 몇 명이 참여했나요?"
+      },
+      {
+        "passageId": "iran-table-tennis-p2",
+        "anchor": "주민들은 야생",
+        "question": "어떤 나무를 몇 그루 심었나요?"
+      }
+    ]
   }
 ]
