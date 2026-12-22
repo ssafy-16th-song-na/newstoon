@@ -58,6 +58,14 @@ public interface GmsRunGuard {
             """)
     Long otherExecution(String provider, String articleKey, String revision, String requestId);
 
+    // 무효 응답(INVALID_RESPONSE)으로 재실행이 불가능한 이전 실행인지 확인한다.
+    @Select("""
+            SELECT COUNT(*) > 0 FROM ai_usage
+            WHERE provider = 'GMS' AND purpose IN ('STORYBOARD', 'IMAGE')
+              AND batch_execution_id = #{executionId} AND outcome = 'INVALID_RESPONSE'
+            """)
+    boolean hasInvalidResponse(long executionId);
+
     // 재실행이 같은 요청 ID를 사용하더라도 현재 실행의 전송만 집계한다.
     default List<Step> executionSteps(Generation generation) {
         return steps(generation).stream()
