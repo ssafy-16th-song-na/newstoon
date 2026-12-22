@@ -1,5 +1,31 @@
 # 공지 관리와 홈 조회 API
 
+## 시연용 공지와 회원 등록
+
+일반 개발 DB와 분리된 `data/newstoon-demo/`에서만 아래 자료를 만든다. 저장소 루트에서 3000·8080 포트를 비운 뒤 실행한다. `scripts/seed.mjs setup`은 개발용 기사만 등록한다.
+
+```powershell
+node demo.mjs setup "../NewsToon-Images-11.zip"
+node demo.mjs start
+```
+
+11편은 ZIP 그대로 지정한다. 20편을 시연하려면 첫 명령 대신 `node demo.mjs setup "C:/NewsToon/demo-assets"`를 쓴다. 이 폴더에는 #65 ZIP을 푼 `seed/`와 `variants/`가 있어야 한다. 처음에 독자와 관리자 암호를 각각 입력한다. 준비된 자료로 바꾸려면 서버를 종료하고 먼저 `reset`으로 백업한다.
+
+| 계정 | 확인할 내용 |
+| --- | --- |
+| `reader@example.org` | 조간 07시, 석간 18시, 고정 공지 1건이 미확인 상태다. 발행 시각은 한국 시간 전날로 맞춘다. |
+| `demo-second@example.org` | 읽음 기록이 없는 비교용 회원이다. |
+| `demo-quiet@example.org` | 수신을 거부해 신규 공지도 알림에 표시되지 않는다. |
+| `demo-paused@example.org` | 정지 상태라 로그인이 거절된다. |
+| `admin@example.org` | 회원 상태와 공지 초안을 관리한다. |
+
+세 보조 회원은 최초 시연 독자 암호를 사용한다. 실제 계정의 암호를 재사용하지 않는다.
+
+1. 다른 터미널에서 `node demo.mjs check`로 기사와 이미지를 확인한다. 11편은 로컬 인용도 확인한다.
+2. 홈에서 서비스 안내가 고정되고 업데이트·점검·정책을 합쳐 4건이 보이는지 확인한다. 독자의 알림함에서 아직 읽지 않은 기사 한 건과 공지를 차례로 열고 모두 읽기를 누른다. 배지는 3 → 2 → 1 → 0으로 바뀐다.
+3. [관리자 공지](http://127.0.0.1:3000/admin/notices)에서 저장함 이용 안내 초안을 게시한다. 새 공지는 작성 후 임시저장과 게시를 선택할 수 있다. 공개 목록과 비교 회원 알림을 다시 확인한다.
+4. `node demo.mjs stop`으로 종료한다. 같은 자료로 준비를 반복해도 공지와 회원을 중복 생성하거나 읽음 상태를 초기화하지 않는다. **처음 상태로 복원**하려면 종료 후 `node demo.mjs reset`을 실행하고 다시 준비한다. 백업에는 계정과 이력이 있으므로 공유하지 않는다.
+
 홈은 `GET /api/notices`로 공지를 가져온다. [관리자 로그인](auth.md)으로 받은 토큰은 관리 경로에만 `Authorization: Bearer <accessToken>`으로 보낸다. 모든 경로는 Spring Boot 기준이다.
 
 ## 화면에서 확인하기

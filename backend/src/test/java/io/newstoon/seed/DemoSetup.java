@@ -1,6 +1,8 @@
 package io.newstoon.seed;
 
 import io.newstoon.NewsToonApplication;
+import io.newstoon.feed.TeamSeed;
+import org.springframework.context.ApplicationContext;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,7 +23,8 @@ public final class DemoSetup {
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of("").toRealPath();
-        if (args.length != 10 || !root.endsWith(Path.of("data", "newstoon-demo"))
+        boolean team = args.length == 2;
+        if ((!team && args.length != 10) || !root.endsWith(Path.of("data", "newstoon-demo"))
                 || !Files.readString(root.resolve(".owner")).equals("newstoon-demo-v1")) {
             throw new IllegalStateException("저장소의 node demo.mjs setup 명령으로 실행하세요.");
         }
@@ -31,30 +34,43 @@ public final class DemoSetup {
                 "--spring.datasource.url=jdbc:h2:file:./db/news;WRITE_DELAY=0",
                 "--NEWSTOON_UPLOAD_ROOT=./uploads", "--NEWSTOON_GMS_ENABLED=false",
                 "--NEWSTOON_VARIANT_LOCAL_PORT=0", "--spring.batch.job.enabled=false")) {
-            var report = context.getBean(SeedImporter.class).run(Path.of(args[0]));
-            System.out.println(report.summary());
-            if (report.failed() || report.entries().size() != 20 || report.documents() == null) {
-                report.entries().stream().filter(e -> e.status() == SeedImporter.Status.FAILED)
-                        .forEach(System.err::println);
-                throw new IllegalStateException("원본과 근거 자료를 확인하세요.");
-            }
-            var importer = context.getBean(VariantImporter.class);
-            var ids = new HashSet<String>();
-            for (int i = 1; i < args.length; i++) ids.add(importer.run(Path.of(args[i])));
-            if (ids.size() != 9) throw new IllegalStateException("화풍 세트가 중복됩니다.");
-
             var db = context.getBean(JdbcTemplate.class);
-            count(db, "article", 20);
-            count(db, "newstoon", 20);
-            count(db, "newstoon_cut", 80);
-            count(db, "article_document", 40);
-            count(db, "article_passage", 61);
-            count(db, "newstoon_variant", 9);
+            if (team) {
+                TeamSeed.importDemo(context, Path.of(args[0]), Path.of(args[1]));
+                count(db, "article", 11);
+                count(db, "newstoon", 11);
+                count(db, "newstoon_cut", 44);
+                count(db, "newstoon_variant", 21);
+            } else {
+                originals(context, db, args);
+            }
             new TransactionTemplate(context.getBean(PlatformTransactionManager.class)).executeWithoutResult(tx -> {
                 account(db, "reader@example.org", "시연 독자", "USER", "DEMO_READER_PASSWORD");
                 account(db, "admin@example.org", "시연 관리자", "ADMIN", "DEMO_ADMIN_PASSWORD");
+                DemoCommunity.install(db);
             });
         }
+    }
+
+    private static void originals(ApplicationContext context, JdbcTemplate db, String[] args) throws Exception {
+        var report = context.getBean(SeedImporter.class).run(Path.of(args[0]));
+        System.out.println(report.summary());
+        if (report.failed() || report.entries().size() != 20 || report.documents() == null) {
+            report.entries().stream().filter(e -> e.status() == SeedImporter.Status.FAILED)
+                    .forEach(System.err::println);
+            throw new IllegalStateException("원본과 근거 자료를 확인하세요.");
+        }
+        var importer = context.getBean(VariantImporter.class);
+        var ids = new HashSet<String>();
+        for (int i = 1; i < args.length; i++) ids.add(importer.run(Path.of(args[i])));
+        if (ids.size() != 9) throw new IllegalStateException("화풍 세트가 중복됩니다.");
+
+        count(db, "article", 20);
+        count(db, "newstoon", 20);
+        count(db, "newstoon_cut", 80);
+        count(db, "article_document", 40);
+        count(db, "article_passage", 61);
+        count(db, "newstoon_variant", 9);
     }
 
     private static void count(JdbcTemplate db, String table, int expected) {
