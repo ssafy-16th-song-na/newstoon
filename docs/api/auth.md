@@ -80,7 +80,7 @@ foreach ($value in '20s', '50p', $null) {
 
 일반 회원의 토큰으로 `GET /api/admin/verify`를 호출하면 403이 반환된다. 관리자 성공 경로와 권한 회수까지 확인하려면 `backend/`에서 `.\mvnw.cmd -B -ntp "-Dtest=AuthApiTest" test`를 실행한다. 테스트는 임시 H2에서만 권한을 바꾼다.
 
-로컬 시연 관리자가 필요한 경우 본인이 가입한 시연 계정의 ID와 이메일을 먼저 확인한다. 서버를 종료하고 같은 H2 파일을 DB 도구로 열어 해당 행의 `users.role`만 `ADMIN`으로 바꾼다. 변경한 행이 한 건인지 확인한 뒤 DB 도구의 연결을 닫고 서버를 다시 시작해 로그인한다.
+로컬 시연 관리자가 필요한 경우 실행 환경(또는 gitignore된 `backend/application-local.yml`)에 `NEWSTOON_ADMIN_EMAIL`과 `NEWSTOON_ADMIN_PASSWORD`(선택: `NEWSTOON_ADMIN_NICKNAME`, 기본값 `관리자`)를 설정한 뒤 서버를 시작하면 해당 이메일이 없을 때 `ADMIN` 계정을 자동 생성한다. 기존 계정의 권한과 암호는 변경하지 않는다. 또는 본인이 가입한 계정의 ID와 이메일을 확인한 뒤 서버를 종료하고 같은 H2 파일에서 해당 행의 `users.role`만 `ADMIN`으로 바꿔 로그인할 수도 있다.
 
 ## 프론트엔드 연동과 만료 처리
 
