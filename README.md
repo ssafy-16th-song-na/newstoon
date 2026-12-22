@@ -6,7 +6,7 @@
 
 ## 저장소 구조
 
-| 경로 | 초기 구성 |
+| 경로 | 구성 |
 | --- | --- |
 | [frontend/](frontend/) | Vue 홈·릴스·관리자 화면, Express 개발 서버, 피드 모의 응답 |
 | [backend/](backend/) | Spring Boot, MyBatis 매퍼, 로컬 H2 파일 DB, Maven Wrapper |
@@ -21,15 +21,38 @@
 | 백엔드 | Java 21, Spring Boot 4.1.3, Spring Security(JWT), Maven Wrapper 3.9.16 |
 | 수집·데이터 기반 | Spring Batch 6.0.6(JDBC), MyBatis 4.1.0, 로컬 H2, Spring AI 2.0.1 |
 | 프론트엔드 | Vue 3.5, Vite 8, JavaScript, Node.js 24, pnpm 11 |
-| 기능 구현에 사용할 구성 | MySQL, Axios, Vue Router, Pinia |
 
 Spring AI 2.0.x가 지원하는 Spring Boot 4.1 계열을 사용합니다. Spring Batch 버전은 Spring Boot가 관리합니다.
 
 ## 로컬 실행
 
+JDK 21과 Node.js 24, pnpm 11을 준비하고 `JAVA_HOME`을 JDK 21 폴더로 지정하세요. 기본 실행에는 로컬 H2 파일 DB를 사용합니다. 별도 DB 서버나 외부 API 키는 필요하지 않습니다.
+
+| 목적 | 실행 위치와 명령 | 확인할 화면 |
+| --- | --- | --- |
+| 서버와 연결해 개발 | [개발 서버 개별 실행](#개발-서버-개별-실행) | [홈](http://127.0.0.1:3000/home)과 [릴스](http://127.0.0.1:3000/reels)에서 등록한 공개 기사 조회 |
+| 프론트만 확인 | `frontend/`에서 `pnpm install --frozen-lockfile` 후 `pnpm dev:feed` | 예시 기사 5편과 서버를 종료하면 사라지는 임시 계정 |
+| 관리자 배치 화면만 확인 | `frontend/`에서 의존성 설치 후 `pnpm demo:batch` | [모의 배치 화면](http://127.0.0.1:3220/admin/batch)에서 외부 호출과 실제 게시 없이 상태 변화 확인 |
+| 팀 테스트 데이터 11편 복원 | [NewsToon-Team-v3.zip 사용](#팀-테스트-데이터-11편) | 서버 연동 앱과 읽기 전용 미리보기 비교 |
+| 계정이 있는 20편 시연 | [newstoon-demo-20-variants.zip 사용](#시연-환경-한-번에-준비하기) | 시연 전용 독자·관리자 계정으로 기사와 배치 확인 |
+
+### 팀 테스트 데이터 11편
+
+별도로 받은 `NewsToon-Team-v3.zip`을 저장소 옆에 풉니다. 이 버전에는 화면과 개인 키 설정이 반영되어 있으므로 ZIP의 `frontend.patch`와 `backend-config.patch`는 적용하지 마세요. **저장소 루트**에서 아래 명령을 실행합니다.
+
+```sh
+node ../NewsToon-Team-v3/team.mjs verify
+node ../NewsToon-Team-v3/team.mjs setup
+node ../NewsToon-Team-v3/team.mjs test
+```
+
+- `setup`은 `data/newstoon-team-v3/`에 전용 서버와 H2를 준비합니다. 처음에는 의존성 다운로드가 필요할 수 있습니다. 캐시가 있으면 `setup --offline`을 사용할 수 있습니다. 기존 개발 DB에 ZIP의 SQL을 직접 실행하지 마세요.
+- `test`는 임시 포트에서 국내 5편·해외 6편의 기본 44컷과 추가 화풍 84컷, 추천 질문 24건과 인용을 확인한 뒤 종료합니다. 계정과 개인 활동 기록은 포함하지 않습니다.
+- 화면을 보려면 3000·3001·8080 포트를 비우고 `node ../NewsToon-Team-v3/team.mjs start`를 실행하세요. [연동 앱](http://127.0.0.1:3000/home)과 [읽기 전용 미리보기](http://127.0.0.1:3001/home)를 확인하고 실행 터미널에서 Ctrl+C로 종료합니다. 프론트 수정 사항을 바로 확인할 때는 `start` 대신 `dev`를 사용하세요.
+
 ### 시연 환경 한 번에 준비하기
 
-JDK 21(`JAVA_HOME`), Node.js 24, pnpm 11을 설치한다. 별도 전달받은 `newstoon-demo-20-variants.zip`(#65)을 저장소 밖의 빈 폴더에 푼다. 아래 예시의 경로는 `seed`와 `variants`가 함께 있는 폴더로 바꾼다. 기존 개발 서버를 종료하고 **저장소 최상위 폴더**에서 실행한다.
+별도로 전달받은 `newstoon-demo-20-variants.zip`(#65)을 저장소 밖의 빈 폴더에 푼다. 아래 예시의 경로는 `seed`와 `variants`가 함께 있는 폴더로 바꾼다. 기존 개발 서버를 종료하고 **저장소 최상위 폴더**에서 실행한다.
 
 ```powershell
 node demo.mjs setup "C:\NewsToon\demo-assets"
@@ -64,6 +87,22 @@ node demo.mjs stop
 
 통계·공지·추가 회원 표본은 후속 작업에서 같은 자료 폴더에 두고 [시연 전용 등록기](backend/src/test/java/io/newstoon/seed/DemoSetup.java)에서 원본과 계정 등록 후 고유 키로 복원한다. 현재는 빈 통계와 공지로 시작한다. 시연용 등록기는 테스트 클래스 경로에만 있으며 서비스 JAR에 포함되지 않는다.
 
+### GMS와 공공데이터포털 키 설정
+
+기본 개발·CI·테스트 데이터 복원은 키 없이 실행합니다. 개인 키가 필요할 때만 [빈 양식](backend/config/application-secrets.example.yml)을 복사하세요. 아래 명령은 저장소 루트에서 실행하며 기존 개인 파일이 있으면 유지합니다.
+
+```powershell
+if (!(Test-Path -LiteralPath ./backend/config/application-secrets.yml)) {
+    Copy-Item -LiteralPath ./backend/config/application-secrets.example.yml -Destination ./backend/config/application-secrets.yml
+}
+```
+
+1. `backend/config/application-secrets.yml` 맨 위의 `NEWSTOON_GMS_API_KEY`에 GMS 키, `NEWSTOON_POLICY_SERVICE_KEY`에 공공데이터포털 정책뉴스 인증키를 따옴표 안에 입력합니다. 사용하지 않는 키는 비워 둡니다.
+2. 필요할 때만 기사 문답은 `NEWSTOON_CHAT_ENABLED`, 관리자 시연 배치는 `NEWSTOON_GMS_ENABLED`를 켭니다. 두 기능 모두 기본값은 `false`입니다. 배치의 이미지 모델·크기·품질은 [팀 계정의 지원 옵션](docs/gms-compatibility.md)과 맞는지 확인하세요.
+3. 아래처럼 `backend/`에서 서버를 시작하거나 재시작합니다. 기본 `local` 프로필은 현재 작업 폴더의 `config/application-secrets.yml`을 읽습니다. 경로를 바꾸려면 `NEWSTOON_SECRETS_FILE`에 절대 경로를 지정하세요. 같은 이름의 환경변수가 파일보다 우선합니다. 양식에서 대본·이미지·문답은 공통 키를 참조하며 `NEWSTOON_STORYBOARD_API_KEY`, `NEWSTOON_IMAGE_API_KEY`, `NEWSTOON_CHAT_API_KEY`를 각각 지정할 수도 있습니다.
+
+**배포** 시 예시 파일의 키는 비워 두고 개인 파일은 Git, ZIP, JAR에 포함하지 마세요. `local` 외 프로필은 이 개인 파일을 자동으로 읽지 않습니다. 배포 서버의 환경변수로 용도별 설정을 주입하거나, 같은 양식을 서버 외부 파일로 마운트하고 `SPRING_CONFIG_ADDITIONAL_LOCATION=file:/run/secrets/application-secrets.yml`을 지정합니다. 테스트 전용 실행기는 유료 기능을 끈 상태로 실행합니다.
+
 ### 개발 서버 개별 실행
 
 [1차 기능 통합 검증](docs/local-integration.md)에서 국내외 예시 등록, 관리자 배치 실행, 독자 기능과 출처 확인, 로컬 자료 복원 순서를 확인할 수 있습니다.
@@ -85,9 +124,13 @@ pnpm dev
 
 [사전 제작 자료를 등록](docs/seed-import.md)한 뒤 Spring Boot를 실행하면 [피드 목록](http://127.0.0.1:8080/api/toons)과 `GET /api/toons/{toonId}`에서 국내외 뉴스툰을 조회할 수 있습니다. 등록한 공개본이 없으면 빈 목록이 반환됩니다. [필터와 상세 응답 확인 방법](docs/api/README.md)을 참고하세요.
 
-[관리자 콘솔](http://127.0.0.1:3000/admin/batch)에서 정책브리핑과 Global Voices 배치를 실행하고 진행 상태를 확인합니다. 기본값은 MOCK입니다. [계정 준비 및 비용 없는 시연 절차](docs/api/admin-console.md)를 참고하세요. 홈과 릴스는 공개 피드의 첫 5편을 불러옵니다. 공개본이 없거나 서버에 연결하지 못하면 기존 예시 기사를 보여주고 질문 기능을 끕니다. `frontend/`에서 `pnpm dev:feed`로 실행한 3000번 포트의 `/api/toons`는 프론트엔드 개발용 모의 응답입니다.
+[관리자 콘솔](http://127.0.0.1:3000/admin/batch)에서 정책브리핑과 Global Voices 배치를 실행하고 진행 상태를 확인합니다. 기본값은 MOCK입니다. [계정 준비 및 비용 없는 시연 절차](docs/api/admin-console.md)를 참고하세요. 홈과 릴스는 공개 피드를 페이지 단위로 불러옵니다. 발행된 기사가 없을 때와 서버 연결이 실패했을 때는 각각 안내를 표시합니다. 예시 기사와 임시 계정은 `frontend/`에서 `pnpm dev:feed`로 실행할 때만 사용합니다.
 
-[릴스](http://127.0.0.1:3000/)에서 **4컷 판**을 열면 보던 컷이 선택됩니다. 좌우 방향키로 이동하고 Enter로 선택한 컷을 읽을 수 있습니다. [조작법과 검증 절차](docs/api/README.md#네-컷-한눈에-보기)를 참고하세요.
+### 릴스에서 읽기
+
+- [릴스](http://127.0.0.1:3000/reels)에서 좌우 방향키로 컷을, 위아래 방향키나 마우스 휠로 기사를 이동합니다. 하단에서 자동 재생을 멈추거나 컷당 시간을 2.5초·3.5초·5초 중에서 선택할 수 있습니다.
+- **4컷 모아보기**에서 컷을 누르면 해당 장면을 크게 봅니다. 각 컷의 **질문**을 누르면 그 장면을 기준으로 **AI에게 질문하기**가 열립니다. [모아보기 조작법](docs/api/README.md#네-컷-한눈에-보기)을 참고하세요.
+- 마지막 화면에서 출처를 확인하고 원문을 열 수 있습니다.
 
 ### 회원 인증과 관리자 권한
 
@@ -99,19 +142,21 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 
 ### 좋아요와 저장함
 
-로그인한 회원은 Spring Boot에서 `POST /api/toons/{toonId}/like`와 `POST /api/toons/{toonId}/bookmark`로 좋아요와 북마크를 각각 추가하거나 취소합니다. `GET /api/toons/{toonId}/reactions`는 내 상태와 전체 좋아요 수를, `GET /api/users/me/bookmarks`는 최근에 저장한 공개 기사부터 반환합니다. [응답 예시와 검증 절차](docs/api/reactions.md)를 참고하세요. 릴스와 지면에서 좋아요와 저장을 누르고, 저장함의 **다시 읽기**로 해당 기사 첫 컷을 엽니다. 예시 전용 `pnpm dev:feed`에서는 서버 반응을 지원하지 않습니다.
+로그인한 회원은 Spring Boot에서 `POST /api/toons/{toonId}/like`와 `POST /api/toons/{toonId}/bookmark`로 좋아요와 북마크를 각각 추가하거나 취소합니다. `GET /api/toons/{toonId}/reactions`는 내 상태와 전체 좋아요 수를, `GET /api/users/me/bookmarks`는 최근에 저장한 공개 기사부터 반환합니다. [응답 예시와 검증 절차](docs/api/reactions.md)를 참고하세요. 릴스와 지면에서 좋아요와 저장을 누르고, 저장함에서 기사를 선택하면 릴스로 돌아갑니다. 예시 전용 `pnpm dev:feed`에서는 서버 반응을 지원하지 않습니다.
 
 ### 한 줄 댓글
 
 공개 기사별로 `GET /api/toons/{toonId}/comments`를 호출하면 비회원도 최신 댓글부터 읽을 수 있습니다. 로그인한 회원은 같은 주소에 `POST`로 1~300자 한 줄 댓글을 등록하고 본인 댓글만 `DELETE /api/comments/{commentId}`로 삭제할 수 있습니다. [요청 예시와 권한별 결과](docs/api/comments.md)를 참고하세요. 릴스 오른쪽 **댓글** 탭에서 [기사 전환과 작성·삭제 결과](docs/api/comments.md#화면-확인)를 확인할 수 있습니다.
 
-### 캐릭터와 화풍 변형
+### 기본 화풍과 기사별 화풍 변경
 
-`GET /api/styles`에서 프리셋을 확인하고 `GET /api/toons/{toonId}/variants?styleKey=RETRO_COMIC`으로 완성된 네 컷을 읽습니다. 로그인 후 같은 경로에 `POST`하면 사전 제작본과 캐시를 먼저 찾습니다. 새 변형은 별도로 설정한 로컬 처리기에서만 만듭니다. [사전 제작 변형 등록과 API 연동](docs/api/variants.md)을 참고하세요. 릴스의 [화풍 변경](docs/api/variants.md#화면-확인)에서 등장인물을 고르고 준비된 버전으로 전환할 수 있습니다.
+`GET /api/styles`에서 프리셋을 확인하고 `GET /api/toons/{toonId}/variants?styleKey=RETRO_COMIC`으로 완성된 네 컷을 읽습니다. 로그인 후 같은 경로에 `POST`하면 사전 제작본과 캐시를 먼저 찾습니다. 새 변형은 별도로 설정한 로컬 처리기에서만 만듭니다. [사전 제작 변형 등록과 API 연동](docs/api/variants.md)을 참고하세요.
+
+**개인 설정 → 읽기 환경**에서 기본 선호 화풍을 정하면 해당 화풍이 준비된 기사에 자동으로 적용합니다. 릴스의 [화풍 변경](docs/api/variants.md#화면-확인)에서 현재 컷을 유지한 채 다른 그림을 보거나 **오리지널**로 돌아갈 수 있습니다. **직접 입력**은 로그인 후 사용할 수 있고, 로컬 생성이 꺼져 있으면 본인의 저장본만 찾습니다.
 
 ### 공지 관리와 홈 조회
 
-[공지 관리](http://127.0.0.1:3000/admin/notices)에서 새 공지를 작성하면 기본으로 임시저장됩니다. **게시**를 누르면 독자의 **오늘의 지면**과 공지 목록에 나타납니다. 홈과 릴스에는 공개된 고정 공지 중 가장 최근에 작성한 한 건을 배너로 표시합니다. 숨김 처리하면 [공개 목록과 상세](docs/api/notices.md)에서 제외됩니다.
+[공지 관리](http://127.0.0.1:3000/admin/notices)에서 새 공지를 작성하면 기본으로 임시저장됩니다. **게시**를 누르면 독자의 공지 목록에 나타납니다. 홈과 릴스에는 공개된 고정 공지 중 가장 최근에 작성한 한 건을 배너로 표시합니다. 숨김 처리하면 [공개 목록과 상세](docs/api/notices.md)에서 제외됩니다.
 
 ### 로컬 DB와 테스트
 
@@ -157,7 +202,7 @@ Spring Boot에서 `POST /api/auth/signup`으로 가입하고 `POST /api/auth/log
 - `KoglType`이 `1`인 기사만 반환합니다. HTML 본문은 이미지·영상과 그림 설명을 제외하고 텍스트로 변환합니다.
 - `PolicyBriefingException.reason()`으로 키 누락(`MISSING_KEY`), 잘못된 키 인코딩(`INVALID_KEY`), 통신 실패(`REQUEST_FAILED`), HTTP·API 오류(`API_ERROR`), 잘못된 XML·필수 필드(`INVALID_RESPONSE`)를 구분합니다.
 
-일반 `verify`와 CI는 인증키 없이 [XML 샘플](backend/src/test/resources/policy/response.xml)과 로컬 모의 서버로 검사합니다. 실제 응답을 확인하려면 공공데이터포털에서 정책뉴스 API 활용을 신청하고, 실행 환경의 `NEWSTOON_POLICY_SERVICE_KEY`에 일반 인증키 또는 인코딩된 인증키를 설정하세요. `backend/`에서 아래 명령으로 [기후에너지환경부 기사](https://www.korea.kr/news/policyNewsView.do?newsId=148977599)를 대조합니다. 인증키와 요청 URL은 저장소나 MR에 남기지 마세요.
+일반 `verify`와 CI는 인증키 없이 [XML 샘플](backend/src/test/resources/policy/response.xml)과 로컬 모의 서버로 검사합니다. 아래 실호출 테스트는 YAML을 읽지 않고 환경변수만 사용합니다. 실제 응답을 확인하려면 공공데이터포털에서 정책뉴스 API 활용을 신청하고, 실행 환경의 `NEWSTOON_POLICY_SERVICE_KEY`에 일반 인증키 또는 인코딩된 인증키를 설정하세요. `backend/`에서 아래 명령으로 [기후에너지환경부 기사](https://www.korea.kr/news/policyNewsView.do?newsId=148977599)를 대조합니다. 인증키와 요청 URL은 저장소나 MR에 남기지 마세요.
 
 ```powershell
 .\mvnw.cmd -B -ntp "-Dtest=PolicyBriefingLiveIT" test
@@ -220,7 +265,7 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 
 ### AI 용도별 설정과 요청 한도
 
-[설정 코드](backend/src/main/java/io/newstoon/ai/AiSettings.java)는 `NEWSTOON_<용도>_<항목>`을 읽습니다. 서버는 키 없이 시작할 수 있습니다. GMS 실행을 열 때 대본·이미지 설정을 모두 검사합니다. 각 용도의 키는 서버 환경에만 두세요.
+[설정 코드](backend/src/main/java/io/newstoon/ai/AiSettings.java)는 `NEWSTOON_<용도>_<항목>`을 읽습니다. 서버는 키 없이 시작할 수 있습니다. GMS 실행을 열 때 대본·이미지 설정을 모두 검사합니다. 각 용도의 키는 [서버 전용 설정](#gms와-공공데이터포털-키-설정)에만 두세요.
 
 | 용도 | 현재 적용 범위 | 전용 설정과 기본값 |
 | --- | --- | --- |
@@ -313,7 +358,7 @@ README.md와 docs/development-workflow.md를 먼저 읽고 현재 브랜치와 �
 
 | 영역 | 실행 위치 | 검증 명령 |
 | --- | --- | --- |
-| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm test:feed`, `pnpm test:reels`, `pnpm test:batch`, `pnpm test:members`, `pnpm test:notices`, `pnpm test:chat`, `pnpm test:reactions`, `pnpm test:comments`, `pnpm test:variants`, `pnpm build` |
+| 프론트엔드 | `frontend/` | `pnpm install --frozen-lockfile` 후 `pnpm lint`, `pnpm test`, `pnpm build` |
 | 백엔드 | `backend/` | Windows에서 `.\mvnw.cmd verify`, Linux/macOS에서 `./mvnw verify` |
 
 ### 5. 커밋하고 main 대상 MR 열기

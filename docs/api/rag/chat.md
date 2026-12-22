@@ -72,7 +72,7 @@
 
 ### GMS LLM 답변 활성화 (선택)
 
-자연어 질문 의도 파악이나 기사에 직접 없는 배경 개념 설명이 필요할 때는 백엔드 환경(또는 `application-local.yml`)에 아래 값을 설정하고 서버를 재시작한다.
+자연어 질문 의도 파악이나 기사에 직접 없는 배경 개념 설명이 필요할 때는 개인용 `backend/config/application-secrets.yml`에 공통 키를 채우고 `NEWSTOON_CHAT_ENABLED`를 켠 뒤 서버를 재시작한다. [설정 양식](../../../backend/config/application-secrets.example.yml)을 사용하거나 아래 설정을 환경변수로 주입할 수 있다.
 
 ```yaml
 NEWSTOON_CHAT_ENABLED: true
@@ -80,7 +80,7 @@ NEWSTOON_CHAT_PROVIDER: OPENAI_COMPATIBLE
 NEWSTOON_CHAT_BASE_URL: https://gms.ssafy.io/gmsapi/api.openai.com/v1
 NEWSTOON_CHAT_MODEL: gpt-4o-mini
 NEWSTOON_CHAT_OUTPUT_PARAMETER: MAX_TOKENS
-NEWSTOON_CHAT_API_KEY: "<SSAFY GMS 키>"
+NEWSTOON_CHAT_API_KEY: "${NEWSTOON_GMS_API_KEY:}"
 ```
 
 - 서버는 현재 공개 기사의 본문·요약과 연결된 근거 문단(유사도 높은 문단 우선, 최대 6개)을 질문과 함께 GMS `/chat/completions`에 전달한다.
@@ -110,7 +110,7 @@ NEWSTOON_CHAT_API_KEY: "<SSAFY GMS 키>"
 
 ## 화면 확인
 
-1. 아래 절차로 서버를 켠 뒤 `frontend/`에서 `pnpm dev`를 실행하고 [릴스](http://127.0.0.1:3000/)의 **AI 기사질문**을 연다. `/toons/{toonId}`에서도 같은 질문을 확인할 수 있다. `pnpm dev:feed`는 모의 피드 전용이라 질문을 사용할 수 없다.
+1. 아래 절차로 서버를 켠 뒤 `frontend/`에서 `pnpm dev`를 실행하고 [릴스](http://127.0.0.1:3000/reels)의 **AI에게 질문하기**을 연다. `/toons/{toonId}`에서도 같은 질문을 확인할 수 있다. `pnpm dev:feed`는 모의 피드 전용이라 질문을 사용할 수 없다.
 2. 디지털제품여권 기사에 “한국의 소비자용 정보와 EU에서 스마트폰 없이 확인하는 방법은?”을 보낸다. 인용 번호와 정책브리핑 원문, EU 추가 자료의 링크를 각각 대조한다.
 3. 해외 기사로 전환한 뒤 “키오스크”를 묻는다. 이전 답변과 링크가 사라지고 근거 부족 안내가 나와야 한다. “센터가 보고서와 호소문을 내는 두 언어는?”을 보내 걸프 인권센터의 추가 자료를 확인한다.
 4. 로컬 Spring 서버를 멈춘 채 질문을 보내고 서버를 다시 실행한다. **같은 질문 다시 시도**를 눌러 질문이 중복되지 않는지 확인한다. `pnpm test:chat`은 요청 대기, 전환 직후 돌아온 응답, 초기화와 재시도를 서버 없이 검증한다.

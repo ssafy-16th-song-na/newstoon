@@ -34,7 +34,7 @@ npm install -g pnpm@11
 ## 2. 의존성 설치
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ---
@@ -47,7 +47,7 @@ pnpm install
 pnpm dev
 ```
 
-[릴스](http://127.0.0.1:3000/) 오른쪽에서 기사 질문을 보낼 수 있습니다. [검증 절차](../docs/api/rag/chat.md#화면-확인)를 참고하세요. Express가 공개 피드와 질문을 Spring Boot로 전달합니다. Vite 설정 파일은 수정할 필요가 없습니다.
+[릴스](http://127.0.0.1:3000/reels) 오른쪽에서 기사 질문을 보낼 수 있습니다. [검증 절차](../docs/api/rag/chat.md#화면-확인)를 참고하세요. Express가 공개 피드와 질문을 Spring Boot로 전달합니다. Vite 설정 파일은 수정할 필요가 없습니다.
 
 ---
 
@@ -72,7 +72,7 @@ pnpm dev
 | 화풍 | `POST` | `/api/toons/{toonId}/variants` | 독자 로그인 후 저장본 조회 또는 로컬 생성 |
 | 화풍 | `GET` | `/images/variants/{variantId}/01.jpg`~`04.jpg` | 직접 입력 이미지는 작성자만 조회 |
 
-> 실제 공개본이 없거나 연결에 실패하면 화면에서 기존 예시 기사로 전환합니다. 이때와 `pnpm dev:feed`를 사용할 때는 예시 기사에 질문이나 화풍 요청을 보낼 수 없습니다.
+> 일반 실행에서는 공개 기사가 없거나 연결이 실패하면 안내 화면이 표시됩니다. `pnpm dev:feed`에서만 예시 기사와 시험용 계정을 사용합니다. 이 모드에서는 기사 질문과 화풍 요청을 보내지 않습니다.
 
 ---
 
@@ -98,10 +98,13 @@ pnpm preview
 # JS 문법 검사
 pnpm lint
 
+# 전체 테스트 (CI와 동일)
+pnpm test
+
 # 빌드 결과물(dist) 삭제
 pnpm clean
 ```
 
-- **포트 3000 충돌 (`EADDRINUSE`)**: 기존 3000 포트 프로세스를 종료하거나 `--port 5173` 등 다른 포트로 실행하세요.
+- **포트 3000 충돌 (`EADDRINUSE`)**: 기존 3000 포트 프로세스를 종료하거나 프론트엔드 `.env`에 `PORT=5173` 등 다른 포트를 지정하고 다시 실행하세요.
 - **공개 피드 연결 오류**가 나면 Spring Boot의 8080 포트와 `pnpm dev` 실행 여부를 확인하세요.
 - **Node.js 버전 불일치**: `nvm` 사용 시 프로젝트 루트에서 `nvm use`를 실행하면 `.nvmrc` 기준 Node 24로 전환됩니다.
