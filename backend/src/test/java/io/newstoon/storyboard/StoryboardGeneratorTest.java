@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -69,6 +70,8 @@ class StoryboardGeneratorTest {
         String system = request.at("/messages/0/content").asString();
         assertTrue(system.contains("SETUP → DEVELOPMENT → TURN → RESOLUTION"));
         assertTrue(system.contains("#/$defs/overlay"));
+        assertTrue(system.contains("[사실 확인]") && system.contains("[반환 전 점검]"));
+        assertFalse(system.contains("{{request_json}}"));
         assertFalse(system.contains(policy.title()));
         assertEquals("user", request.at("/messages/1/role").asString());
         assertEquals(JSON.valueToTree(doc.request()), JSON.readTree(request.at("/messages/1/content").asString()));
@@ -169,6 +172,28 @@ class StoryboardGeneratorTest {
         assertEquals("모의 실행용 뉴스툰", doc.storyboard().headline());
         assertEquals("목표는 82.1%입니다.", doc.evidenceFor(doc.storyboard().cuts().getLast()).getFirst().text());
         assertEquals(doc, generator.generate(Run.mock(), candidate(), "EDITORIAL", CAST));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"caption", "note", "scene", "world"})
+    void rejectsLowQualityGmsOutputBeforeImagesAndOnResume(String defect) throws IOException {
+        var sample = generator.generate(candidate(), "EDITORIAL", CAST).storyboard();
+        ObjectNode board = (ObjectNode) JSON.valueToTree(sample);
+        var second = (ObjectNode) board.at("/cuts/1");
+        var overlay = (ObjectNode) second.get("overlay");
+        switch (defect) {
+            case "caption" -> overlay.put("captionText", " 어떤  소식인지 읽어 볼까요! ");
+            case "note" -> overlay.put("note", overlay.get("captionText").asString());
+            case "scene" -> second.put("action", board.at("/cuts/0/action").asString());
+            case "world" -> ((ObjectNode) board.get("world")).put("setting", "  ");
+        }
+        String content = board.toString();
+        var run = model(200, content, GMS_PATH);
+        assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
+                () -> generator.generate(run, candidate(), "EDITORIAL", CAST)).reason());
+        assertEquals(INVALID_RESPONSE, assertThrows(StoryboardException.class,
+                () -> generator.generate(run, candidate(), "EDITORIAL", CAST, content.getBytes(UTF_8))).reason());
+        assertRequest(GMS_PATH);
     }
 
     @Test
