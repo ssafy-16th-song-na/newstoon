@@ -143,7 +143,7 @@ test("실제 Vue 만화판은 본편 버튼 네 개 중 선택된 한 컷만 탭
   assert.ok(reel.includes(policy.cuts[2].captionText));
   assert.ok(!reel.includes(policy.cuts[0].captionText));
   assert.equal(reel.match(/<img /g)?.length, 1);
-  assert.match(reel, /<img [^>]*object-contain/);
+  assert.match(reel, /<img [^>]*object-cover/);
   assert.doesNotMatch(reel, /data-caption/);
   const { default: viewer } = await vite.ssrLoadModule("/src/components/ReelsViewer.vue");
   for (const sample of [policy, globalToon]) {
