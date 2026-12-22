@@ -361,11 +361,16 @@ async function handleSaveProfile() {
         <span>{{ tab.label }}</span>
       </button>
     </nav>
-    <ReaderState v-if="loading" busy title="회원 정보를 불러오고 있어요" />
-    <ReaderState v-else-if="failed" error title="회원 정보를 불러오지 못했어요" action="다시 시도" @action="loadProfile" />
-    <ReaderState v-else-if="!user && activeTab !== 'reading'" :icon="User" title="로그인이 필요해요"
+    <ReadingSettings v-if="activeTab === 'reading'" :settings="settings" :is-dark="isDark"
+      @update-settings="emit('updateSettings', $event)" @toggle-theme="emit('toggleTheme')" />
+    <ReaderState v-else-if="!user" :icon="User" title="로그인이 필요해요"
       description="로그인하면 내 정보와 계정을 관리하고 저장한 기사와 활동 내역을 볼 수 있어요."
       action="로그인 · 회원가입" @action="emit('openUserLogin')" />
+    <AccountSecurity v-else-if="activeTab === 'security'" :request="request" @busy="accountBusy = $event"
+      @password-changed="emit('passwordChanged')" @user-account-deleted="emit('userAccountDeleted')"
+      @show-toast="emit('showToast', $event)" />
+    <ReaderState v-else-if="loading" busy title="회원 정보를 불러오고 있어요" />
+    <ReaderState v-else-if="failed" error title="회원 정보를 불러오지 못했어요" action="다시 시도" @action="loadProfile" />
     <section v-else-if="activeTab === 'profile'">
       <form
         class="reader-sheet p-5 sm:p-6 space-y-5"
@@ -567,16 +572,9 @@ async function handleSaveProfile() {
       </form>
     </section>
 
-    <ReadingSettings v-else-if="activeTab === 'reading'" :settings="settings" :is-dark="isDark"
-      @update-settings="emit('updateSettings', $event)" @toggle-theme="emit('toggleTheme')" />
-
     <ProfileActivity v-else-if="activeTab === 'activity'" :bookmark-status="bookmarkStatus"
       :bookmarked-toons="bookmarkedToons" :liked-toons="likedToons" :my-comments="myComments"
       @retry-bookmarks="emit('retryBookmarks')" @open-toon-in-reels="emit('openToonInReels', $event)" />
-
-    <AccountSecurity v-else-if="activeTab === 'security'" :request="request" @busy="accountBusy = $event"
-      @password-changed="emit('passwordChanged')" @user-account-deleted="emit('userAccountDeleted')"
-      @show-toast="emit('showToast', $event)" />
   </div>
 </template>
 
