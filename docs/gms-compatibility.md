@@ -1,27 +1,60 @@
-# SSAFY GMS로 뉴스툰 대본을 생성할 수 있는가
+# GMS 설정과 호환성
 
-2026-12-15(KST) 기준 · #53 · GMS 모델 목록과 Quickstart는 SSAFY 로그인 후 열람할 수 있다.
+## GMS와 공공데이터포털 키 설정
 
-**첫 검증 후보는 `gpt-4.1-mini`다.** 공식 예시가 현재 대본 클라이언트와 같은 Chat Completions 경로, 시스템·사용자 메시지, `max_tokens`를 쓴다. 로컬에서 한국어·영어 입력의 4컷 응답을 검증했다. 실제 GMS가 이 조합에서 JSON 객체와 사용량을 반환하는지는 아직 확인하지 못했다. 운영 기본 모델은 지정하지 않았다.
+기본 개발·CI·테스트 데이터 복원은 키 없이 실행합니다. 개인 키가 필요할 때만 [빈 양식](../backend/config/application-secrets.example.yml)을 복사하세요. 아래 명령은 저장소 루트에서 실행하며 기존 개인 파일이 있으면 유지합니다.
 
-## 용도별 호환표
+```powershell
+if (!(Test-Path -LiteralPath ./backend/config/application-secrets.yml)) {
+    Copy-Item -LiteralPath ./backend/config/application-secrets.example.yml -Destination ./backend/config/application-secrets.yml
+}
+```
 
-#59부터 GMS는 관리자가 명시적으로 실행하는 시연 배치의 대본과 본편 이미지에만 허용한다. 문답과 임베딩은 공급자의 기능을 비교하기 위해 표에 남겼다.
+1. `backend/config/application-secrets.yml` 맨 위의 `NEWSTOON_GMS_API_KEY`에 GMS 키, `NEWSTOON_POLICY_SERVICE_KEY`에 공공데이터포털 정책뉴스 인증키를 따옴표 안에 입력합니다. 사용하지 않는 키는 비워 둡니다.
+2. 필요할 때만 기사 문답은 `NEWSTOON_CHAT_ENABLED`, 관리자 시연 배치는 `NEWSTOON_GMS_ENABLED`를 켭니다. 두 기능 모두 기본값은 `false`입니다. 배치의 이미지 모델·크기·품질은 [팀 계정의 지원 옵션](gms-compatibility.md)과 맞는지 확인하세요.
+3. [개발 서버 실행 안내](../README.md#개발-서버-개별-실행)에 따라 `backend/`에서 서버를 다시 시작합니다. 기본 `local` 프로필은 현재 작업 폴더의 `config/application-secrets.yml`을 읽습니다. 경로를 바꾸려면 `NEWSTOON_SECRETS_FILE`에 절대 경로를 지정하세요. 같은 이름의 환경변수가 파일보다 우선합니다. 양식에서 대본·이미지·문답은 공통 키를 참조하며 `NEWSTOON_STORYBOARD_API_KEY`, `NEWSTOON_IMAGE_API_KEY`, `NEWSTOON_CHAT_API_KEY`를 각각 지정할 수도 있습니다.
 
-지원은 GMS가 해당 용도의 API를 안내한다는 뜻이다. 미지원은 명시한 기능 또는 현재 코드의 제약을 뜻한다. 계정 권한, 문서에 없는 옵션, 실측이 필요한 값은 미확인으로 표시했다. 아래 링크는 모두 확인일 기준 모델별 상세 안내다.
+**배포** 시 예시 파일의 키는 비워 두고 개인 파일은 Git, ZIP, JAR에 포함하지 마세요. `local` 외 프로필은 이 개인 파일을 자동으로 읽지 않습니다. 배포 서버의 환경변수로 용도별 설정을 주입하거나, 같은 양식을 서버 외부 파일로 마운트하고 `SPRING_CONFIG_ADDITIONAL_LOCATION=file:/run/secrets/application-secrets.yml`을 지정합니다. 테스트 전용 실행기는 유료 기능을 끈 상태로 실행합니다.
 
-| 용도 | GMS 지원과 모델 ID | POST 경로 | 입력 / 출력 단가¹ | 뉴스툰 적용 범위 |
-| --- | --- | --- | --- | --- |
-| 컷 이미지 생성 | 지원 · gpt-image-2 | `/images/generations` | 0.08 / 0.3 | [본편 4컷](panel-images.md) · 요청당 1장, 인라인 이미지 응답만 처리 |
+## AI 용도별 설정과 요청 한도
 
-¹ 단위는 **Credit/토큰**이다. 각 상세 안내의 입력·출력 표와 토큰 수에 따른 차감 설명을 사용했다. 모델 목록 카드의 단일 숫자는 건당 비용으로 해석하지 않는다.
+[설정 코드](../backend/src/main/java/io/newstoon/ai/AiSettings.java)는 `NEWSTOON_<용도>_<항목>`을 읽습니다. 서버는 키 없이 시작할 수 있습니다. GMS 실행을 열 때 대본·이미지 설정을 모두 검사합니다. 각 용도의 키는 [서버 전용 설정](#gms와-공공데이터포털-키-설정)에만 두세요.
 
-- **대본**은 GMS 상세 본문에 문맥 128,000·최대 출력 16,384토큰, 같은 페이지 하단에는 약 100만·32,768토큰으로 적혀 있다. [OpenAI 모델 문서](https://developers.openai.com/api/docs/models/gpt-4.1-mini)는 1,047,576·32,768이다. GMS 실효 한도는 미확인이다. 아래 설정은 더 작은 문맥을 기준으로 입력 16,384·출력 2,048만 허용한다. 문맥은 입력과 출력이 공유한다.
-- **질의응답**은 [원 공급자 기준](https://developers.openai.com/api/docs/models/gpt-4o-mini) 문맥 128,000·출력 16,384토큰이다. GMS의 별도 상한은 미확인이다. 시스템 지시문, 검색 문단, 이력, 질문을 모두 입력에 포함한다.
-- **이미지**는 GMS 예시에 `1024x1024`가 나온다. 입력·출력 토큰 상한, 허용 품질과 장수, [뉴스툰 규격](comic-generation/README.md)인 1080×1920 JPEG 직접 출력은 미확인이다. 서버는 생성 크기와 별개로 최종 JPEG를 변환·검증한다. 모의 서버에서 확인한 `data[0].b64_json` 응답과 크기·품질 조합은 실호출 전 확인이 필요하다.
-- **임베딩**은 [원 공급자 기준](https://developers.openai.com/api/reference/resources/embeddings/methods/create/) 입력당 최대 8,192토큰이다. 프로젝트 기본값은 문단당 8,191토큰과 요청당 1개다. GMS 배치 상한은 미확인이다. 결과는 벡터이므로 출력 토큰 한도를 적용하지 않는다.
+| 용도 | 현재 적용 범위 | 전용 설정과 기본값 |
+| --- | --- | --- |
+| `STORYBOARD` | 한국어 4컷 대본, JSON 객체 응답 | 입력 16,384, 출력 2,048토큰 |
+| `CHAT` | 외부 모델용 설정과 대화 이력 검사. 기사별 로컬 문답은 사용하지 않음 | 입력 16,384, 출력 2,048토큰 |
+| `IMAGE` | 본편 4컷 생성 | `MAX_IMAGES` 기본 1장. `SIZES`와 `QUALITIES`에는 공급자가 허용하는 값을 쉼표로 구분해 지정 |
+| `EMBEDDING` | 외부 모델의 문단별 입력 검사 전용. [로컬 문단 색인](api/rag/README.md#근거-등록과-색인)은 이 설정을 사용하지 않음 | `MAX_INPUT_TOKENS` 기본 8,191, `MAX_BATCH_SIZE` 기본 1개 |
 
-현재 클라이언트는 gpt-6-luna 안내의 `/responses`와 Quickstart의 Gemini 네이티브 호출을 **미지원**한다. 전자는 `input`과 응답 구조, 후자는 경로·본문과 `x-goog-api-key` 인증을 별도 구현해야 한다. 모델명 변경만으로 전환하지 않는다.
+- 공통 설정은 `API_KEY`, `MODEL`, `PROVIDER`, `BASE_URL`, `TIMEOUT_SECONDS`(기본 60초)입니다. GMS 실행에서는 대본과 이미지 모두 [호환표](gms-compatibility.md)의 GMS 기본 주소를 명시해야 합니다. 다른 공급자나 임의의 주소는 거절합니다.
+- 대본·문답은 `MAX_INPUT_TOKENS`, `MAX_OUTPUT_TOKENS`를 지정할 수 있습니다. [출력 옵션](https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html)은 모델에 맞춰 `OUTPUT_PARAMETER`에 `MAX_COMPLETION_TOKENS`(기본) 또는 `MAX_TOKENS` 중 하나를 지정합니다. [SSAFY GMS 호환표와 검증 절차](gms-compatibility.md)에서 모델별 경로, 토큰 단가, 대본 설정 예시와 실호출 전에 확인할 항목을 볼 수 있습니다.
+- [입력량 계산](../backend/src/main/java/io/newstoon/ai/TokenBudget.java)은 [텍스트 대화 추정 방식](https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken/)에 따라 역할과 메시지 구분자까지 포함합니다. 대본의 지시문·스키마·기사와 문답의 이전 대화 모두 검사합니다. `CONTEXT_WINDOW` 및 라이브러리가 아는 모델 문맥 한도에서 출력 예약량을 뺀 값과 입력 상한 중 작은 값을 사용합니다. 임베딩은 출력 예약 없이 문단별로 검사합니다.
+- `ENCODING` 기본값 `AUTO`는 JTokkit의 모델명 매핑을 사용합니다. 등록되지 않은 별칭은 텍스트를 UTF-8 바이트 수로 보수적으로 계산해 한국어 입력이 일찍 차단될 수 있습니다. 공급자 사양에 맞게 `O200K_BASE` 또는 `CL100K_BASE`와 `CONTEXT_WINDOW`를 지정하세요. 사전 추정과 공급자의 사용량은 다를 수 있습니다. [호출별 사용량과 기사별 예상 비용](ai-usage.md)은 전송 시도의 단가로 계산합니다. [실행별 한도와 차단 사유](ai-usage.md#실행별-한도와-차단-사유)는 같은 H2 파일에 저장된 전송 기록을 기준으로 확인합니다.
+
+기본 개발·CI에는 별도 설정이 필요 없습니다. 시연을 준비할 때 다음 한도와 [대본·이미지 설정](gms-compatibility.md)을 갖추고, 승인된 시연 동안만 서버에서 `NEWSTOON_GMS_ENABLED=true`로 변경하세요.
+
+```dotenv
+NEWSTOON_GMS_ENABLED=false
+NEWSTOON_GMS_MAX_ARTICLES=1
+NEWSTOON_GMS_MAX_IMAGES=4
+```
+
+한 실행에서는 기사 한 건의 대본 1회와 본편 1~4번을 각각 한 번씩 전송할 수 있습니다. 호출 횟수만으로 청구액을 보장할 수 없습니다. 별도 금액 상한이 필요한 경우 `NEWSTOON_GMS_CREDIT_CAP`에 값을 설정하세요. 현재는 팀 잔액과 최대 차감액을 검증할 수 없어 상한이 설정된 실행을 첫 호출 전에 `CREDIT_UNVERIFIED`로 차단합니다.
+
+권한 누락은 `ADMIN_REQUIRED`, 서버 비허용은 `GMS_DISABLED`, 실행 한도 누락·오류는 `INVALID_RUN_LIMIT`입니다. 모의 실행의 외부 호출은 `MODE_MISMATCH`, 같은 실행의 대본 재전송은 `LIMIT_EXCEEDED`로 거절합니다.
+
+키·모델 누락은 `MODEL_NOT_CONFIGURED`, 잘못된 수치·주소는 `INVALID_CONFIGURATION`, 미지원 옵션은 `UNSUPPORTED_OPTION`, 입력 초과는 `INPUT_LIMIT_EXCEEDED`로 구분합니다. 모두 전송 전에 중단하며 원문과 근거를 임의로 자르지 않습니다. Spring AI 2.0.1의 빈 응답 경고에 프롬프트가 노출될 수 있어 `OpenAiChatModel` 클래스의 로그를 껐습니다.
+
+`backend/`에서 다음 명령으로 실행 권한과 모드, 대본·문답 분리, 입력 경계, 이미지·임베딩 옵션과 국내외 대본 검증을 실행합니다.
+
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=GenerationPolicyTest,Ai*Test,Storyboard*Test,Panel*Test" test
+```
+
+## 이전본의 외부 서비스 설정
+
+이 저장소는 기본 설정으로 로컬 모의 응답을 사용합니다. 계정 전용 모델 표와 이용 한도는 이전 대상에서 제외했습니다. 실제 호출 전에 사용 중인 계정의 모델 지원 여부와 가격을 확인하세요. 코드의 비용 계산 값은 테스트와 과거 검증 조건을 재현하기 위한 값입니다.
 
 ## 시연 배치 설정 예시
 
@@ -45,7 +78,7 @@ NEWSTOON_STORYBOARD_MAX_OUTPUT_TOKENS=2048
 ```
 
 - 이미지 모델과 허용 규격을 확인해 `NEWSTOON_IMAGE_MODEL`, `NEWSTOON_IMAGE_SIZES`, `NEWSTOON_IMAGE_QUALITIES`를 직접 지정한다. 크기와 품질은 각각 쉼표로 구분한다. 실행당 본편 4장, 요청당 1장이다. 동일 실행에서 각 컷을 한 번만 전송한다. 재시작할 때도 [이전 전송 기록](ai-usage.md#실행별-한도와-차단-사유)에서 완료·미확정 단계를 확인한다.
-- 승인된 환경의 서버에서만 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_IMAGE_API_KEY`를 주입하고 `NEWSTOON_GMS_ENABLED=true`로 변경한다. 관리자가 `GMS`를 선택한 요청에서만 실행을 열 수 있다. [로그인](api/auth.md) 후 [관리자 실행 API](api/batch-run.md)를 사용한다.
+- 승인된 환경의 서버에서만 `NEWSTOON_STORYBOARD_API_KEY`와 `NEWSTOON_IMAGE_API_KEY`를 주입하고 `NEWSTOON_GMS_ENABLED=true`로 변경한다. 관리자가 `GMS`를 선택한 요청에서만 실행을 열 수 있다. [로그인](api/auth.md) 후 [관리자 실행 API](api/admin-console.md#배치-실행-요청)를 사용한다.
 - 위 표의 경로는 모두 이 기본 주소 뒤에 붙인다. [텍스트 클라이언트](../backend/src/main/java/io/newstoon/ai/AiTextClient.java)가 `/chat/completions`와 `Authorization: Bearer <GMS 팀 키>`를 붙인다. 대본·이미지 주소가 하나라도 누락되거나 예시와 다르면 실행을 거부한다. 설정을 바꾼 뒤에는 서버를 다시 시작한다.
 - `MAX_TOKENS`는 GMS의 이 모델 예시를 재현한다. [Chat Completions 명세](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/)에서 권장하는 `max_completion_tokens`는 #52의 기본 옵션이다. 둘을 동시에 보내지 않는다. 인코딩은 요청 전 추정에만 쓰며 공급자의 청구량과 다를 수 있다.
 - 대본은 `response_format.type=json_object`와 [JSON 생성 지시](comic-generation/storyboard.prompt.md)를 함께 보낸다. JSON 문법을 만족해도 컷 수나 근거가 틀릴 수 있어 [서버 검증](../backend/src/main/java/io/newstoon/storyboard/StoryboardContract.java)을 유지한다. 실패 시 같은 실행에서 대본을 재전송하거나 사전 제작물로 대체하지 않는다.

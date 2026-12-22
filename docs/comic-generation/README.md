@@ -13,7 +13,7 @@
 | --- | --- |
 | `request.article` | 공급원·기사 ID·수정 차수·기관·작성자·원문 URL·발행일·언어·라이선스와 근거 목록. 근거마다 `evidenceId`를 둔다. |
 | `request.style` | `styleKey`, 채색·선·질감 설명인 `visualDirection`, 전체 말투인 `dialogueTone`. |
-| `request.characters` | 선택한 캐릭터 ID, 이름, 대화 역할, 외형, 말투, 선택적 참조 이미지 키. 외형과 참조 이미지는 컷마다 같은 값을 사용한다. |
+| `request.characters` | 선택한 캐릭터 ID, 이름, 대화 역할, 외형, 말투, 선택적 참조 이미지 키. 현재 GMS는 외형 설명을 사용하며 참조 이미지 키가 있으면 전송 전에 중단한다. |
 | `storyboard.world` | 네 컷이 공유하는 장소, 시간, 색감, 반복 소품. |
 | `storyboard.cuts` | 컷 순서와 기승전결 단계, 카메라 구도, 출연자, 행동, 핵심 소품, 말풍선, 연결한 근거 ID. |
 | `imageSpec` | 서버에서 고정하는 컷 수, 파일 형식, 픽셀 크기, 파일 크기 한도. |
@@ -68,7 +68,7 @@
 | 화면 구성 | 중앙에 인물과 행동. 위쪽 25%는 말풍선, 아래쪽 15%는 보조 자막 여백 |
 | 로컬 경로 예시 | `uploads/images/toons/<generationId>/01.jpg` |
 
-모델에는 9:16 세로 구도를 요청한다. 공급자가 지원하는 생성 크기는 서비스 저장 규격과 다를 수 있으므로, 구도를 유지하며 서버에서 1080 × 1920 JPEG로 정규화한다. 정사각형부터 세로 1:2까지 원본 전체가 보이도록 비율을 유지하고 빈 공간을 흰색으로 채운다. 위아래 빈 공간은 25:15로 나눈다. 지원 범위를 벗어나면 해당 컷을 실패로 기록한다. [입력 제한과 공개 조건](../panel-images.md)을 참고한다. GMS에서 자동으로 다시 생성하지 않는다. JPEG 인코딩은 품질 0.88을 시작값으로 두고 파일 크기를 확인한다. [Java 21 Image I/O 지원 형식](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/package-summary.html)
+모델에는 9:16 세로 구도를 요청한다. 공급자가 지원하는 생성 크기는 서비스 저장 규격과 다를 수 있으므로, 구도를 유지하며 서버에서 1080 × 1920 JPEG로 정규화한다. 정사각형부터 세로 1:2까지 원본 전체가 보이도록 비율을 유지하고 빈 공간을 흰색으로 채운다. 위아래 빈 공간은 25:15로 나눈다. 지원 범위를 벗어나면 해당 컷을 실패로 기록한다. [입력 제한과 공개 조건](../news-toon-batch.md#본편-이미지-생성과-조회)을 참고한다. GMS에서 자동으로 다시 생성하지 않는다. JPEG 인코딩은 품질 0.88을 시작값으로 두고 파일 크기를 확인한다. [Java 21 Image I/O 지원 형식](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/package-summary.html)
 
 [컷 이미지 프롬프트](panel-image.prompt.md)는 대사 없이 장면만 생성한다. Vue가 `speakerId`, `bubbleType`, `captionText`, `note`를 받아 한글 말풍선과 보조 조건을 그린다. DB에는 컷 정보와 상대 이미지 키를 저장하고 API에서 `imageUrl`을 조립한다. 네 장의 파일과 대본 검증이 모두 끝나면 공개한다. 정정분은 새 생성 ID 아래에 저장한 뒤 공개 참조를 한 번에 바꾼다.
 
