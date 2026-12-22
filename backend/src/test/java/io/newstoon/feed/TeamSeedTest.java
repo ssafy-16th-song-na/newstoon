@@ -5,6 +5,7 @@ import io.newstoon.feed.TeamSeed.Art;
 import io.newstoon.feed.TeamSeed.Item;
 import io.newstoon.feed.TeamSeed.Result;
 import io.newstoon.feed.TeamSeed.Variant;
+import io.newstoon.persistence.ArticleMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.Banner;
@@ -60,10 +61,21 @@ class TeamSeedTest {
                 assertEquals(0, dirs.count());
             }
 
+            // 수집된 원문만 있고 게시본은 없는 경우에도 같은 원문 ID를 유지한다.
+            var articles = app.getBean(ArticleMapper.class);
+            var original = rows.getFirst().article();
+            articles.insert(original);
+            long articleId = articles.findIdBySource(original.sourceProvider(), original.sourceArticleKey()).orElseThrow();
             assertEquals(new Result(11, 21, 13, 0), seed.sync(rows, zip));
+            assertEquals(11, db.queryForObject("SELECT COUNT(*) FROM article", Integer.class));
+            assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM newstoon WHERE article_id = ?", Integer.class, articleId));
             db.update("INSERT INTO users (email, password_hash, nickname) VALUES ('reader@example.org', 'test', 'reader')");
             db.update("INSERT INTO user_bookmark (user_id, toon_id) SELECT user_id, MIN(toon_id) FROM users CROSS JOIN newstoon GROUP BY user_id");
+            // 문서만 남은 이전 DB에서 문서 버전을 바꾸지 않고 질문에 필요한 색인을 복원한다.
+            var versions = db.queryForList("SELECT document_id, version FROM article_document ORDER BY document_id");
+            assertEquals(25, db.update("DELETE FROM article_passage"));
             assertEquals(new Result(0, 0, 0, 0), seed.sync(rows, zip));
+            assertEquals(versions, db.queryForList("SELECT document_id, version FROM article_document ORDER BY document_id"));
             assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM user_bookmark", Integer.class));
             assertEquals(25, db.queryForObject("SELECT COUNT(*) FROM article_passage", Integer.class));
             assertEquals(5, feed.page("DOMESTIC", 0, 50, null).totalElements());

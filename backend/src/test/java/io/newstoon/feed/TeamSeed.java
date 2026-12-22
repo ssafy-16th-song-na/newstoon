@@ -132,17 +132,17 @@ public final class TeamSeed {
             for (var item : items) {
                 try {
                     var a = item.article();
-                    var existing = articles.findIdBySource(a.sourceProvider(), a.sourceArticleKey());
                     var bytes = item.original().read(zip);
-                    if (existing.isEmpty()) {
-                        insert(item, bytes);
-                        added++;
-                    }
-                    long id = articles.findIdBySource(a.sourceProvider(), a.sourceArticleKey()).orElseThrow();
+                    long id = articles.findIdBySource(a.sourceProvider(), a.sourceArticleKey()).orElseGet(() -> {
+                        articles.insert(a);
+                        return articles.findIdBySource(a.sourceProvider(), a.sourceArticleKey()).orElseThrow();
+                    });
                     if (!ids.add(id) || !articles.findById(id).orElseThrow().equals(a)) {
                         throw new IllegalArgumentException("기존 원문과 다르거나 기사 키가 중복됐습니다.");
                     }
-                    long toonId = toons.findIdByArticle(id).orElseThrow();
+                    var published = toons.findIdByArticle(id);
+                    long toonId = published.orElseGet(() -> insertToon(id, item, bytes));
+                    if (published.isEmpty()) added++;
                     var toon = toons.findById(toonId).orElseThrow();
                     if (toon.generationSource() != Source.PREGENERATED || !item.category().equals(toon.category())
                             || !item.board().headline().equals(toon.title())) {
@@ -182,13 +182,11 @@ public final class TeamSeed {
         });
     }
 
-    private void insert(Item item, List<byte[]> bytes) {
+    private long insertToon(long articleId, Item item, List<byte[]> bytes) {
         var cast = item.characters().stream().map(id -> contract.characters().stream()
                 .filter(c -> id.equals(c.characterId())).findFirst().orElseThrow()).toList();
         var request = contract.variantRequest(item.article(), item.style(), cast);
         var doc = contract.parse(request, JSON.writeValueAsString(item.board()));
-        articles.insert(item.article());
-        long id = articles.findIdBySource(item.article().sourceProvider(), item.article().sourceArticleKey()).orElseThrow();
         var stored = panels.storePrepared(bytes);
         var cuts = doc.storyboard().cuts().stream().map(c -> {
             var overlay = c.overlay();
@@ -197,7 +195,7 @@ public final class TeamSeed {
             return new NewsToonCut(c.cutOrder(), stored.imageUrls().get(c.cutOrder() - 1), c.action(),
                     overlay.bubbleType(), speaker, overlay.captionText(), overlay.note());
         }).toList();
-        toons.save(new NewsToon(id, doc.storyboard().headline(), item.summary(), item.category(), item.adaptation(),
+        return toons.save(new NewsToon(articleId, doc.storyboard().headline(), item.summary(), item.category(), item.adaptation(),
                 Source.PREGENERATED, JSON.writeValueAsString(doc)), cuts);
     }
 }

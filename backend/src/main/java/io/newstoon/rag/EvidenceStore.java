@@ -107,7 +107,7 @@ public class EvidenceStore {
             }
         }
         // 기존 DB도 같은 파일을 다시 등록하면 자료 버전을 올리지 않고 색인을 채운다.
-        index.replace(articleId, supplementOnly ? changes : documents);
+        index.replace(articleId, documents);
         return new Changes(inserted, changes.size() - inserted, documents.size() - changes.size());
     }
 
