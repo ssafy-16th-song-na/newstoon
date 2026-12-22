@@ -108,6 +108,14 @@ public final class TeamSeed {
         transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
     }
 
+    public static void importDemo(ApplicationContext context, Path manifest, Path archive) throws IOException {
+        var items = JSON.readValue(manifest.toFile(), Item[].class);
+        if (items.length != 11) throw new IllegalArgumentException("팀 시연 자료 11편이 필요합니다.");
+        try (var zip = new ZipFile(archive.toFile())) {
+            new TeamSeed(context).sync(List.of(items), zip);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         boolean postgres = args.length == 3 && "--postgres".equals(args[2]);
         if (args.length != 2 && !postgres) throw new IllegalArgumentException("TeamSeed <manifest> <ZIP> [--postgres]");

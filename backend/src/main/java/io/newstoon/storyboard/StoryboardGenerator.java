@@ -38,13 +38,16 @@ public class StoryboardGenerator {
                 decision instanceof ArticleDecision.Correction correction ? correction.articleId() : null);
         if (savedStoryboard != null) {
             var document = contract.parse(request, new String(savedStoryboard, StandardCharsets.UTF_8));
-            if (run.mode() == Mode.GMS) run.restoreStoryboard(article, document);
+            if (run.mode() == Mode.GMS) {
+                StoryboardRules.checkGenerated(document);
+                run.restoreStoryboard(article, document);
+            }
             return document;
         }
         try {
             return run.requestStoryboard(article,
                     List.of(new SystemMessage(contract.systemPrompt()), new UserMessage(input)),
-                    response -> contract.parse(request, response));
+                    response -> StoryboardRules.checkGenerated(contract.parse(request, response)));
         } catch (AiException e) {
             var reason = switch (e.reason()) {
                 case MODEL_NOT_CONFIGURED -> MODEL_NOT_CONFIGURED;
