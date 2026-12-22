@@ -1,7 +1,9 @@
 import { reactive } from "vue";
 import { adminApi } from "./api.js";
 
-export const sources = { POLICY_BRIEFING: "정책브리핑", GLOBAL_VOICES: "Global Voices" };
+export const sources = {
+  POLICY_BRIEFING: "정책브리핑", GLOBAL_VOICES: "Global Voices", BANK_OF_KOREA: "한국은행", NOAA: "NOAA",
+};
 export const categories = { POLICY: "정책", ECONOMY: "경제", IT: "IT·과학", SOCIETY: "사회", GLOBAL: "해외 외신" };
 export const periods = { week: "최근 7일", month: "최근 30일", all: "전체", custom: "직접 설정" };
 const dayMs = 86_400_000;

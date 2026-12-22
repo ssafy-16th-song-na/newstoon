@@ -77,7 +77,9 @@
         "sourceProvider": {
           "enum": [
             "POLICY_BRIEFING",
-            "GLOBAL_VOICES"
+            "GLOBAL_VOICES",
+            "BANK_OF_KOREA",
+            "NOAA"
           ]
         },
         "articleId": {
@@ -132,7 +134,8 @@
             "code": {
               "enum": [
                 "KOGL_1",
-                "CC_BY"
+                "CC_BY",
+                "SOURCE_TERMS"
               ]
             },
             "url": {

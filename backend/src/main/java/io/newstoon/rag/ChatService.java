@@ -33,8 +33,12 @@ public final class ChatService {
         this.gmsAnswerer = gmsAnswerer;
     }
 
+    boolean usesGms() {
+        return gmsClient.isEnabled();
+    }
+
     Optional<Reply> ask(long toonId, String question) {
-        if (gmsClient.isEnabled()) {
+        if (usesGms()) {
             return retrieval.searchForGms(toonId, question)
                     .map(context -> gmsAnswerer.answer(toonId, question, context));
         }

@@ -28,7 +28,9 @@ interface NewsToonMapper {
             FROM article
             WHERE article_id = #{articleId}
               AND ((source_provider = 'GLOBAL_VOICES' AND #{category} = 'GLOBAL')
-                OR (source_provider = 'POLICY_BRIEFING' AND #{category} <> 'GLOBAL'))
+                OR (source_provider = 'POLICY_BRIEFING' AND #{category} <> 'GLOBAL')
+                OR (source_provider = 'BANK_OF_KOREA' AND #{category} = 'ECONOMY' AND #{generationSource} = 'PREGENERATED')
+                OR (source_provider = 'NOAA' AND #{category} = 'GLOBAL' AND #{generationSource} = 'PREGENERATED'))
             """)
     int insert(NewsToon toon);
 

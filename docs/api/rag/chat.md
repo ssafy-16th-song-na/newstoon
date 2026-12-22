@@ -4,7 +4,7 @@
 
 ## 추천 질문 조회
 
-`GET /api/toons/{toonId}/chat/suggestions`는 회원과 비회원 모두 사용할 수 있다. 피드에서 받은 문자열 ID로 조회한다. 아래는 국내 기사 응답 예시다.
+`GET /api/toons/{toonId}/chat/suggestions`는 회원과 비회원 모두 사용할 수 있다. 피드에서 받은 문자열 ID로 조회한다. 백엔드는 성공 응답의 `X-NewsToon-Chat-Mode` 헤더에 현재 답변 방식(`LOCAL` 또는 `GMS`)을 표시한다. 팀 데이터 검증 도구는 `LOCAL`을 확인한 경우에만 질문을 전송한다. 아래는 국내 기사 응답 예시다.
 
 ```json
 {

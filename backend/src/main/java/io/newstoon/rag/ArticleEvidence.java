@@ -19,6 +19,10 @@ public record ArticleEvidence(String sourceProvider, String sourceArticleKey, St
                 && sourceRevision.matches("[1-9][0-9]{0,99}") || global && sourceRevision == null)) {
             throw new IllegalArgumentException("공급원과 기사 키, 수정 차수를 확인하세요.");
         }
+        documents = checkedDocuments(documents);
+    }
+
+    static List<Document> checkedDocuments(List<Document> documents) {
         if (documents == null || documents.isEmpty()) {
             throw new IllegalArgumentException("등록할 자료가 없습니다.");
         }
@@ -30,6 +34,7 @@ public record ArticleEvidence(String sourceProvider, String sourceArticleKey, St
                 throw new IllegalArgumentException("한 기사에 자료 키 또는 원문 링크가 중복됩니다.");
             }
         }
+        return documents;
     }
 
     public enum Kind { ARTICLE, SUPPLEMENT }
@@ -63,6 +68,12 @@ public record ArticleEvidence(String sourceProvider, String sourceArticleKey, St
                 throw new IllegalArgumentException("자료 구분, 갱신일과 근거 문단이 필요합니다.");
             }
             passages = List.copyOf(passages);
+        }
+
+        boolean extendsDocument(Document previous) {
+            return passages.containsAll(previous.passages)
+                    && previous.equals(new Document(id, kind, title, publisher, author, publishedDate,
+                            language, url, license, updatedOn, previous.passages));
         }
     }
 

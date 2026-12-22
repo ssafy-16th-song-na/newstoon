@@ -57,7 +57,9 @@ final class ChatController {
         if (id == 0) return invalidId();
         var result = suggestions.find(id);
         if (result.isEmpty()) return missing();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result.get());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header("X-NewsToon-Chat-Mode", chat.usesGms() ? "GMS" : "LOCAL")
+                .body(result.get());
     }
 
     @PostMapping(value = "/api/toons/{toonId}/chat", consumes = "application/json")

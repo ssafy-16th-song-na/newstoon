@@ -33,22 +33,32 @@ JDK 21과 Node.js 24, pnpm 11을 준비하고 `JAVA_HOME`을 JDK 21 폴더로 �
 | 서버와 연결해 개발 | [개발 서버 개별 실행](#개발-서버-개별-실행) | [홈](http://127.0.0.1:3000/home)과 [릴스](http://127.0.0.1:3000/reels)에서 등록한 공개 기사 조회 |
 | 프론트만 확인 | `frontend/`에서 `pnpm install --frozen-lockfile` 후 `pnpm dev:feed` | 예시 기사 5편과 서버를 종료하면 사라지는 임시 계정 |
 | 관리자 배치 화면만 확인 | `frontend/`에서 의존성 설치 후 `pnpm demo:batch` | [모의 배치 화면](http://127.0.0.1:3220/admin/batch)에서 외부 호출과 실제 게시 없이 상태 변화 확인 |
-| 팀 테스트 데이터 11편 복원 | [NewsToon-Team-v3.zip 사용](#팀-테스트-데이터-11편) | 서버 연동 앱과 읽기 전용 미리보기 비교 |
+| 팀 테스트 데이터 11편 등록 | [이미지 ZIP으로 등록](#팀-테스트-데이터-11편) | 개발 서버에서 국내 5편, 해외 6편과 추가 화풍 21세트 확인 |
 | 계정이 있는 20편 시연 | [newstoon-demo-20-variants.zip 사용](#시연-환경-한-번에-준비하기) | 시연 전용 독자·관리자 계정으로 기사와 배치 확인 |
 
 ### 팀 테스트 데이터 11편
 
-별도로 받은 `NewsToon-Team-v3.zip`을 저장소 옆에 풉니다. 이 버전에는 화면과 개인 키 설정이 반영되어 있으므로 ZIP의 `frontend.patch`와 `backend-config.patch`는 적용하지 마세요. **저장소 루트**에서 아래 명령을 실행합니다.
+기사, 대사, 출처와 근거는 [팀 자료 목록](fixtures/team/manifest.json)에 들어 있습니다. 이미지 128장은 별도로 받은 `NewsToon-Images-11.zip`을 사용합니다. 압축을 풀지 말고 저장소 폴더와 같은 상위 폴더에 두세요. GMS 키나 별도 계정은 필요 없습니다.
+
+1. **백엔드와 해당 H2 파일을 연 도구를 종료**합니다. 기존 데이터가 있으면 DB와 업로드 폴더를 함께 백업하세요.
+2. 저장소 루트에서 등록합니다. 처음 실행할 때 Maven 의존성을 받습니다. 캐시가 준비됐다면 `--offline`을 붙일 수 있습니다.
 
 ```sh
-node ../NewsToon-Team-v3/team.mjs verify
-node ../NewsToon-Team-v3/team.mjs setup
-node ../NewsToon-Team-v3/team.mjs test
+node scripts/seed.mjs setup
 ```
 
-- `setup`은 `data/newstoon-team-v3/`에 전용 서버와 H2를 준비합니다. 처음에는 의존성 다운로드가 필요할 수 있습니다. 캐시가 있으면 `setup --offline`을 사용할 수 있습니다. 기존 개발 DB에 ZIP의 SQL을 직접 실행하지 마세요.
-- `test`는 임시 포트에서 국내 5편·해외 6편의 기본 44컷과 추가 화풍 84컷, 추천 질문 24건과 인용을 확인한 뒤 종료합니다. 계정과 개인 활동 기록은 포함하지 않습니다.
-- 화면을 보려면 3000·3001·8080 포트를 비우고 `node ../NewsToon-Team-v3/team.mjs start`를 실행하세요. [연동 앱](http://127.0.0.1:3000/home)과 [읽기 전용 미리보기](http://127.0.0.1:3001/home)를 확인하고 실행 터미널에서 Ctrl+C로 종료합니다. 프론트 수정 사항을 바로 확인할 때는 `start` 대신 `dev`를 사용하세요.
+3. [일반 개발 서버](#개발-서버-개별-실행)를 실행합니다. 프론트는 `pnpm dev`를 사용합니다. `dev:feed`는 모의 데이터만 표시합니다.
+4. 저장소 루트의 다른 터미널에서 아래 명령으로 API 응답과 실제 파일의 SHA-256을 비교합니다.
+
+```sh
+node scripts/seed.mjs verify
+```
+
+- **경로**가 다르면 `node scripts/seed.mjs setup "D:/assets/NewsToon-Images-11.zip"`처럼 지정하세요. 기존 `NewsToon-Team-v3.zip`도 같은 명령으로 JPEG만 읽습니다. 구버전의 SQL, 패치, 별도 서버는 사용하지 않습니다.
+- **개발 DB** 기본값은 `backend/data/newstoon.mv.db`, 이미지 위치는 `backend/uploads/images/toons/<UUID>/01.jpg`부터 `04.jpg`까지입니다. 사용자 지정 경로는 `backend/application-local.yml` 또는 환경 변수에 `NEWSTOON_DB_PATH`(확장자 제외)와 `NEWSTOON_UPLOAD_ROOT`를 함께 지정하세요. 등록과 서버 실행에 같은 설정을 사용합니다. 상대 경로의 기준은 `backend/`입니다.
+- **재등록**할 때는 서버를 끄고 `node scripts/seed.mjs sync`를 실행하세요. 두 등록 명령 모두 출처와 기사 키로 기존 데이터를 확인하고 누락된 기사·화풍·근거를 추가합니다. 원문이나 이미지가 충돌하면 해당 실행에서 추가한 데이터와 파일을 되돌립니다. 계정과 활동 기록은 초기화하지 않습니다.
+- **검증**은 기본 8080에서 팀 기사 11편, 기본 44컷과 추가 화풍 84컷, 추천 질문 24건을 대조합니다. 다른 로컬 포트는 `verify --port 3200`처럼 지정하세요.
+- **답변과 인용 문단**까지 검사할 때는 외부 채팅을 끈 백엔드에 직접 `node scripts/seed.mjs verify --local-chat`을 실행하세요. 추천 질문 응답에서 로컬 모드를 확인할 수 없으면 질문을 전송하지 않고 중단합니다.
 
 ### 시연 환경 한 번에 준비하기
 
