@@ -19,6 +19,13 @@ public interface UserMapper {
     int insert(@Param("email") String email, @Param("passwordHash") String passwordHash,
                @Param("nickname") String nickname);
 
+    @Insert("""
+            INSERT INTO users (email, password_hash, nickname, role)
+            VALUES (#{email}, #{passwordHash}, #{nickname}, 'ADMIN')
+            """)
+    int insertAdmin(@Param("email") String email, @Param("passwordHash") String passwordHash,
+                    @Param("nickname") String nickname);
+
     @Select("""
             SELECT user_id, email, password_hash, nickname, role, preferred_style_key, age_group, status, auth_version
             FROM users WHERE email = #{email}
