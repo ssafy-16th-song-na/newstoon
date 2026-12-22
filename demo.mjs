@@ -106,8 +106,20 @@ function sources(bundle) {
   fail("화풍 9세트를 확인할 수 없습니다. #65 ZIP을 빈 폴더에 다시 풀어 주세요.");
 }
 
+const teamArchive = path => /\.zip$/i.test(path);
+
 function setup(bundle, offline) {
-  const { paths } = sources(bundle);
+  const team = teamArchive(bundle);
+  if (team) file(bundle);
+  const kind = join(home, ".bundle-kind");
+  const requested = team ? "team" : "originals";
+  // 기존 시연 DB는 항상 20편이었다. 준비 실패 후에도 두 종류를 섞지 않는다.
+  const previous = existsSync(kind) ? text(kind) :
+    (existsSync(ready) && teamArchive(text(ready)) ? "team" : "originals");
+  if (existsSync(join(home, "db/news.mv.db")) && previous !== requested) {
+    fail("다른 시연 자료가 등록되어 있습니다. reset으로 백업한 뒤 준비하세요.");
+  }
+  const paths = team ? [join(repo, "fixtures/team/manifest.json"), bundle] : sources(bundle).paths;
   runtime(true);
   const win = process.platform === "win32";
   run(win ? "mvnw.cmd" : "sh", [...(win ? [] : ["./mvnw"]), ...(offline ? ["-o"] : []),
@@ -121,6 +133,7 @@ function setup(bundle, offline) {
   }
   owned();
   if (existsSync(ready)) unlinkSync(ready);
+  writeFileSync(kind, requested);
   const env = { ...clean };
   for (const key of ["DEMO_READER_PASSWORD", "DEMO_ADMIN_PASSWORD"]) {
     if (process.env[key]) env[key] = process.env[key];
@@ -141,8 +154,9 @@ function prepared() {
   }
   const images = join(home, "uploads/images/toons");
   directory(images);
-  if (readdirSync(images, { recursive: true }).filter(p => p.endsWith(".jpg")).length !== 116) {
-    fail("원본과 화풍 JPEG 116장을 확인하세요. 누락 시 reset 후 setup으로 복원하세요.");
+  const expected = teamArchive(text(ready)) ? 128 : 116;
+  if (readdirSync(images, { recursive: true }).filter(p => p.endsWith(".jpg")).length !== expected) {
+    fail("원본과 화풍 JPEG " + expected + "장을 확인하세요. 누락 시 reset 후 setup으로 복원하세요.");
   }
   return text(ready);
 }
@@ -209,13 +223,17 @@ async function stop() {
 async function check() {
   if (!existsSync(lock) || json(lock).action !== "start") fail("먼저 node demo.mjs start를 실행하세요.");
   const bundle = prepared();
-  const { originals } = sources(bundle);
   const page = await fetch(web + "/reels", { redirect: "error", signal: AbortSignal.timeout(5000) });
   if (!page.ok || !page.headers.get("content-security-policy")?.includes("default-src 'self'") ||
       /<link\b[^>]*href="https?:/i.test(await page.text())) fail("시연 프론트의 외부 리소스 설정을 확인하세요.");
   // 동기 검사기가 실행되는 동안 프론트의 유휴 연결이 만료되므로 먼저 프록시까지 확인한다.
   const styles = await fetch(web + "/api/styles", { redirect: "error", signal: AbortSignal.timeout(10000) });
   if (!styles.ok || (await styles.json()).localConfigured !== false) fail("프론트 프록시와 화풍 설정을 확인하세요.");
+  if (teamArchive(bundle)) {
+    run(process.execPath, [join(repo, "scripts/seed.mjs"), "verify", "--local-chat"], repo);
+    return;
+  }
+  const { originals } = sources(bundle);
   async function get(path) {
     const res = await fetch(api + path, { redirect: "error", signal: AbortSignal.timeout(12000) });
     if (!res.ok) fail(path + " 응답 실패. start 로그를 확인하세요.");
@@ -245,7 +263,7 @@ async function check() {
 async function main([action, input, option, ...extra]) {
   const setupArgs = action === "setup" && input && !input.startsWith("-") && (!option || option === "--offline");
   if (extra.length || (!setupArgs && (input || !["start", "check", "stop", "reset"].includes(action)))) {
-    fail("node demo.mjs setup <압축을 푼 폴더> [--offline] 또는 node demo.mjs start|check|stop|reset");
+    fail("node demo.mjs setup <20편 폴더 또는 11편 ZIP> [--offline] 또는 node demo.mjs start|check|stop|reset");
   }
   if (action === "stop") return stop();
   if (action === "check") return check();
