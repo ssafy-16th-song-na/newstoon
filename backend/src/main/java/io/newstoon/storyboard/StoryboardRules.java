@@ -50,6 +50,33 @@ final class StoryboardRules {
         }
     }
 
+    // 신규 GMS 생성과 재개에만 적용한다. 수작업으로 편집한 자료는 별도 계약으로 검증한다.
+    static StoryboardDocument checkGenerated(StoryboardDocument document) {
+        var board = document.storyboard();
+        var world = board.world();
+        if (world.setting().isBlank() || world.time().isBlank() || world.palette().isBlank()
+                || world.recurringProps().stream().anyMatch(String::isBlank)) {
+            throw new StoryboardException(INVALID_RESPONSE, "공통 배경이나 소품 설명이 비어 있습니다.");
+        }
+        var captions = new HashSet<String>();
+        var scenes = new HashSet<List<String>>();
+        for (var cut : board.cuts()) {
+            String caption = normalized(cut.overlay().captionText());
+            if (!captions.add(caption) || caption.equals(normalized(cut.overlay().note()))) {
+                throw new StoryboardException(INVALID_RESPONSE, cut.cutOrder() + "컷 자막이 중복됩니다.");
+            }
+            var scene = List.of(normalized(cut.action()), normalized(cut.keyVisual()));
+            if (scene.contains("") || !scenes.add(scene)) {
+                throw new StoryboardException(INVALID_RESPONSE, cut.cutOrder() + "컷 장면이 비어 있거나 반복됩니다.");
+            }
+        }
+        return document;
+    }
+
+    private static String normalized(String value) {
+        return value == null ? "" : value.replaceAll("[\\p{Z}\\s]+", " ").strip().replaceAll("[.!?…。！？]+$", "");
+    }
+
     private static void requireKorean(String text) {
         if (!KOREAN.matcher(text).find()) {
             throw new StoryboardException(INVALID_RESPONSE, "제목과 각 컷의 자막은 한국어로 작성해야 합니다.");
