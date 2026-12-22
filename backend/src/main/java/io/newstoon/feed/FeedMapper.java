@@ -29,13 +29,15 @@ interface FeedMapper {
              WHERE n.generation_source IN ('PREGENERATED', 'GMS')
                AND CHAR_LENGTH(TRIM(n.storyboard_json)) > 0
                AND ((a.source_provider = 'GLOBAL_VOICES' AND n.category = 'GLOBAL')
-                 OR (a.source_provider = 'POLICY_BRIEFING' AND n.category != 'GLOBAL'))
+                 OR (a.source_provider = 'POLICY_BRIEFING' AND n.category != 'GLOBAL')
+                 OR (a.source_provider = 'BANK_OF_KOREA' AND n.category = 'ECONOMY' AND n.generation_source = 'PREGENERATED')
+                 OR (a.source_provider = 'NOAA' AND n.category = 'GLOBAL' AND n.generation_source = 'PREGENERATED'))
             <if test="toonId != null">
                AND n.toon_id = #{toonId}
             </if>
             <choose>
               <when test="category == 'DOMESTIC'">
-               AND a.source_provider = 'POLICY_BRIEFING'
+               AND a.source_provider IN ('POLICY_BRIEFING', 'BANK_OF_KOREA')
               </when>
               <when test="category != 'ALL'">
                AND n.category = #{category}

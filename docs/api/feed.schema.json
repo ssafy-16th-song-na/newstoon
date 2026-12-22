@@ -61,37 +61,50 @@
         "thumbnailUrl": { "$ref": "#/$defs/image", "pattern": "/01\\.jpg$" },
         "source": { "$ref": "#/$defs/source" }
       },
-      "if": { "properties": { "category": { "const": "GLOBAL" } } },
-      "then": {
-        "properties": {
-          "source": {
-            "properties": {
-              "sourceProvider": { "const": "GLOBAL_VOICES" },
-              "language": { "const": "EN" },
-              "author": { "$ref": "#/$defs/text" },
-              "license": { "properties": { "code": { "const": "CC_BY" } } }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "source": {
-            "properties": {
-              "sourceProvider": { "const": "POLICY_BRIEFING" },
-              "language": { "const": "KO" },
-              "license": { "properties": { "code": { "const": "KOGL_1" } } }
-            }
-          }
-        }
-      }
+      "oneOf": [
+        { "properties": {
+          "category": { "const": "GLOBAL" },
+          "source": { "properties": {
+            "sourceProvider": { "const": "GLOBAL_VOICES" },
+            "language": { "const": "EN" },
+            "author": { "$ref": "#/$defs/text" },
+            "license": { "properties": { "code": { "const": "CC_BY" } } }
+          } }
+        } },
+        { "properties": {
+          "category": { "not": { "const": "GLOBAL" } },
+          "source": { "properties": {
+            "sourceProvider": { "const": "POLICY_BRIEFING" },
+            "language": { "const": "KO" },
+            "license": { "properties": { "code": { "const": "KOGL_1" } } }
+          } }
+        } },
+        { "properties": {
+          "category": { "const": "ECONOMY" },
+          "source": { "properties": {
+            "sourceProvider": { "const": "BANK_OF_KOREA" },
+            "language": { "const": "KO" },
+            "url": { "pattern": "^https://www[.]bok[.]or[.]kr/" },
+            "license": { "properties": { "code": { "const": "SOURCE_TERMS" } } }
+          } }
+        } },
+        { "properties": {
+          "category": { "const": "GLOBAL" },
+          "source": { "properties": {
+            "sourceProvider": { "const": "NOAA" },
+            "language": { "const": "EN" },
+            "url": { "pattern": "^https://arctic[.]noaa[.]gov/" },
+            "license": { "properties": { "code": { "const": "SOURCE_TERMS" } } }
+          } }
+        } }
+      ]
     },
     "source": {
       "type": "object",
       "additionalProperties": false,
       "required": ["sourceProvider", "title", "publisher", "author", "publishedDate", "language", "url", "license", "adaptation"],
       "properties": {
-        "sourceProvider": { "enum": ["POLICY_BRIEFING", "GLOBAL_VOICES"] },
+        "sourceProvider": { "enum": ["POLICY_BRIEFING", "GLOBAL_VOICES", "BANK_OF_KOREA", "NOAA"] },
         "title": { "$ref": "#/$defs/text" },
         "publisher": { "$ref": "#/$defs/text" },
         "author": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
@@ -103,7 +116,7 @@
           "additionalProperties": false,
           "required": ["code", "url"],
           "properties": {
-            "code": { "enum": ["KOGL_1", "CC_BY"] },
+            "code": { "enum": ["KOGL_1", "CC_BY", "SOURCE_TERMS"] },
             "url": { "$ref": "#/$defs/https" }
           }
         },

@@ -14,7 +14,7 @@ import java.util.Set;
 final class StatisticsController {
     private static final Set<String> OVERVIEW = Set.of("from", "to", "provider", "category", "page", "size");
     private static final Set<String> DETAIL = Set.of("from", "to", "provider", "category");
-    private static final Set<String> PROVIDERS = Set.of("POLICY_BRIEFING", "GLOBAL_VOICES");
+    private static final Set<String> PROVIDERS = Set.of("POLICY_BRIEFING", "GLOBAL_VOICES", "BANK_OF_KOREA", "NOAA");
     private static final Set<String> CATEGORIES = Set.of("POLICY", "ECONOMY", "IT", "SOCIETY", "GLOBAL");
     private final StatisticsService statistics;
 

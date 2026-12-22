@@ -13,13 +13,20 @@ CREATE TABLE IF NOT EXISTS article (
     license_code VARCHAR(32) NOT NULL,
     license_url VARCHAR(2048) NOT NULL CHECK (license_url LIKE 'https://_%'),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_article_source UNIQUE (source_provider, source_article_key),
-    CONSTRAINT ck_article_source CHECK (
-        (source_provider = 'POLICY_BRIEFING' AND source_lang = 'KO' AND license_code = 'KOGL_1')
-        OR (source_provider = 'GLOBAL_VOICES' AND source_lang = 'EN' AND license_code = 'CC_BY'
-            AND author IS NOT NULL AND TRIM(author) <> '')
-    )
+    CONSTRAINT uq_article_source UNIQUE (source_provider, source_article_key)
 );
+
+-- 기존 H2에도 새 제약을 먼저 설치한 뒤 이전 제약만 해제한다.
+ALTER TABLE article ADD CONSTRAINT IF NOT EXISTS ck_article_source_v2 CHECK (
+    (source_provider = 'POLICY_BRIEFING' AND source_lang = 'KO' AND license_code = 'KOGL_1')
+    OR (source_provider = 'GLOBAL_VOICES' AND source_lang = 'EN' AND license_code = 'CC_BY'
+        AND author IS NOT NULL AND TRIM(author) <> '')
+    OR (source_provider = 'BANK_OF_KOREA' AND source_lang = 'KO'
+        AND license_code = 'SOURCE_TERMS' AND source_url LIKE 'https://www.bok.or.kr/%')
+    OR (source_provider = 'NOAA' AND source_lang = 'EN'
+        AND license_code = 'SOURCE_TERMS' AND source_url LIKE 'https://arctic.noaa.gov/%')
+);
+ALTER TABLE article DROP CONSTRAINT IF EXISTS ck_article_source;
 
 -- RAG 자료는 기사에 귀속한다. 정정 전 자료는 현재 기사 차수와 일치할 때만 조회한다.
 CREATE TABLE IF NOT EXISTS article_document (

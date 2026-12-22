@@ -130,6 +130,7 @@ class ChatApiTest {
         assertEquals(status, res.statusCode(), id);
         var body = JSON.readTree(res.body());
         if (status != 200) return body;
+        assertEquals("LOCAL", res.headers().firstValue("X-NewsToon-Chat-Mode").orElseThrow());
         assertEquals(id, body.path("toonId").asString());
         assertTrue(body.path("questions").isArray());
         assertEquals(2, body.size());
@@ -143,7 +144,8 @@ class ChatApiTest {
         try (var stream = getClass().getResourceAsStream("/chat-suggestions.json")) {
             catalog = JSON.readTree(stream);
         }
-        assertEquals(20, catalog.size());
+        assertEquals(20, demo.size());
+        assertEquals(29, catalog.size()); // 시연 20편 + 팀 자료 전용 9편
         for (var article : demo) {
             var entry = catalog.valueStream().filter(row ->
                     row.path("sourceProvider").equals(article.path("sourceProvider"))

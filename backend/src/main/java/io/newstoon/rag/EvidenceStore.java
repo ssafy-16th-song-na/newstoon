@@ -60,6 +60,18 @@ public class EvidenceStore {
             throw new IllegalArgumentException("등록된 기사의 공급원, 수집 키 또는 수정 차수가 다릅니다.");
         }
 
+        return saveDocuments(articleId, source, evidence.documents(), false);
+    }
+
+    /** 사전 제작본은 DB에 등록된 출처를 사용하고, 기존 근거 문단을 교체하지 않는다. */
+    @Transactional
+    public Changes supplement(long articleId, List<Document> documents) {
+        var source = mapper.lockArticle(articleId).orElseThrow();
+        return saveDocuments(articleId, source, ArticleEvidence.checkedDocuments(documents), true);
+    }
+
+    private Changes saveDocuments(long articleId, EvidenceMapper.Source source, List<Document> documents,
+                                  boolean supplementOnly) {
         var previous = new HashMap<String, Row>();
         var current = new HashMap<String, Document>();
         for (var row : mapper.forArticle(articleId)) {
@@ -69,12 +81,15 @@ public class EvidenceStore {
             }
         }
         var changes = new ArrayList<Document>();
-        for (var doc : evidence.documents()) {
+        for (var doc : documents) {
             var old = previous.get(doc.id());
             if (old != null && (old.kind() != doc.kind() || doc.updatedOn().isBefore(old.updatedOn()))) {
                 throw new IllegalArgumentException("자료 구분을 변경하거나 갱신일을 되돌릴 수 없습니다.");
             }
             var existing = current.put(doc.id(), doc);
+            if (supplementOnly && old != null && (existing == null || !doc.extendsDocument(existing))) {
+                throw new IllegalArgumentException("기존 문서와 충돌합니다. " + doc.id());
+            }
             if (!doc.equals(existing)) changes.add(doc);
         }
         validateLinks(source, current.values());
@@ -92,8 +107,8 @@ public class EvidenceStore {
             }
         }
         // 기존 DB도 같은 파일을 다시 등록하면 자료 버전을 올리지 않고 색인을 채운다.
-        index.replace(articleId, evidence.documents());
-        return new Changes(inserted, changes.size() - inserted, evidence.documents().size() - changes.size());
+        index.replace(articleId, documents);
+        return new Changes(inserted, changes.size() - inserted, documents.size() - changes.size());
     }
 
     private static void validateLinks(EvidenceMapper.Source source, Collection<Document> documents) {
