@@ -5,7 +5,6 @@ const props = defineProps({
   src: { type: String, required: true },
   alt: { type: String, required: true },
   imgClass: { type: String, default: "" },
-  filterStyle: { type: String, default: "" },
 });
 
 const failed = ref(false);
@@ -35,7 +34,6 @@ watch(
     :src="src"
     :alt="alt"
     referrerpolicy="no-referrer"
-    :style="filterStyle && filterStyle !== 'none' ? { filter: filterStyle } : undefined"
     :class="imgClass"
     @error="failed = true"
   />

@@ -2,25 +2,21 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { createInbox } from "./readerNotifications.js";
 import { createPoll } from "./readerPoll.js";
+import { useReaderSettings } from "./readerSettings.js";
 import { sessionExpiry } from "./readerSession.js";
 import { adjacentArticle, useReelNavigation } from "./reelNavigation.js";
 import { createViewEvents } from "./viewEvents.js";
-import { createVariants, originalStyle, styleChoices } from "./variants.js";
+import { createVariants, labels, originalStyle } from "./variants.js";
 import { useAdminRoute } from "./admin/route.js";
 import { Newspaper, SearchX } from "lucide-vue-next";
 import ReaderState from "./components/ReaderState.vue";
 import PublishedToon from "./components/PublishedToon.vue";
-import { loadReels, loadReel, feedRoute, matchesCategory } from "./readerReels.js";
+import { CATEGORY_TABS, loadReels, loadReel, feedRoute, matchesCategory } from "./readerReels.js";
 import { createReactions } from "./reactions.js";
 import { createProfileAge } from "./profileAge.js";
 import { createComments } from "./comments.js";
 import { publicId, useReaderChat } from "./readerChat.js";
-import {
-  CATEGORY_TABS as baseCategories,
-  INITIAL_COMMENTS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_TOONS,
-} from "./data/mockToons.js";
+import { demo, INITIAL_TOONS, INITIAL_COMMENTS, INITIAL_NOTIFICATIONS } from "./readerDemo.js";
 import { useHomeNotices } from "./notices.js";
 import ReaderHeader from "./components/ReaderHeader.vue";
 import MobileBottomNav from "./components/MobileBottomNav.vue";
@@ -31,52 +27,12 @@ import BookmarksView from "./components/BookmarksView.vue";
 import NotificationsView from "./components/NotificationsView.vue";
 import ProfileSettingsView from "./components/ProfileSettingsView.vue";
 import NoticesView from "./components/NoticesView.vue";
-import AdminDashboardView from "./components/AdminDashboardView.vue";
+import AdminDashboardView from "./admin/components/AdminDashboardView.vue";
 import UnifiedAuthModal from "./components/UnifiedAuthModal.vue";
 
-const STORAGE_KEYS = {
-  theme: "newstoon_editorial_theme_v2",
-  votes: "newstoon_votes_v1",
-  settings: "newstoon_settings_v1",
-};
-
-function readStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-}
-
-const DEFAULT_SETTINGS = {
-  nickname: "독자",
-  preferredStyle: originalStyle,
-  styleVersion: 2,
-  autoPlaySeconds: 3.5,
-  defaultViewMode: "reels",
-};
-
-const isDark = ref(readStorage(STORAGE_KEYS.theme, "light") === "dark");
-
-watch(
-  isDark,
-  (dark) => {
-    const root = document.documentElement;
-    if (dark) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-    window.localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(dark ? "dark" : "light"));
-  },
-  { immediate: true }
-);
+const { isDark, settings, pollVotes } = useReaderSettings();
 
 // Core Navigation & Filters
-const CATEGORY_TABS = [baseCategories[0], { key: "DOMESTIC", label: "국내" },
-  ...baseCategories.slice(1, -1), { key: "SOCIETY", label: "사회" }, baseCategories.at(-1)];
 const initialFeed = feedRoute(location.pathname);
 const activeSection = ref(initialFeed.section);
 const selectedCategory = ref(initialFeed.category);
@@ -104,14 +60,6 @@ const mobile = window.matchMedia("(max-width: 1023px)");
 const smallScreen = ref(mobile.matches);
 function syncScreen() { smallScreen.value = mobile.matches; }
 
-// Persisted Reader State
-const savedSettings = readStorage(STORAGE_KEYS.settings, {}) ?? {};
-const settings = ref({
-  ...DEFAULT_SETTINGS, ...savedSettings, styleVersion: 2,
-  preferredStyle: !savedSettings.styleVersion && savedSettings.preferredStyle === "EDITORIAL"
-    ? originalStyle : savedSettings.preferredStyle ?? originalStyle,
-});
-const pollVotes = ref(readStorage(STORAGE_KEYS.votes, {}));
 const sampleNotifications = ref([...INITIAL_NOTIFICATIONS]);
 const selectedNoticeIdForUser = ref(null);
 
@@ -133,23 +81,8 @@ const { route, adminEmail, isAdminAuthenticated, enterAdmin, navigateAdmin, requ
 const userToken = ref(null);
 const currentUser = ref(null);
 
-watch(
-  settings,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val));
-  },
-  { deep: true }
-);
-watch(
-  pollVotes,
-  (val) => {
-    window.localStorage.setItem(STORAGE_KEYS.votes, JSON.stringify(val));
-  },
-  { deep: true }
-);
-
 // Active Toon & Playback State
-const activeToonId = ref(INITIAL_TOONS[0].id);
+const activeToonId = ref(null);
 const { cover, resetSlides, previousCut, togglePlay, activeCutIndex, viewMode, isPlaying, changeViewMode, selectCut, navigate, ending, showEnding, nextCut } =
   useReelNavigation(settings.value.defaultViewMode);
 
@@ -159,9 +92,8 @@ const questionCut = ref(-1);
 const continueAfterEnd = ref(false);
 watch(ending, () => { if (!ending.value) continueAfterEnd.value = false; });
 
-const readerToons = ref(import.meta.env.NEWSTOON_DEMO === true ? INITIAL_TOONS : []);
+const readerToons = ref([]);
 const feedStatus = ref("idle");
-const demo = import.meta.env.NEWSTOON_DEMO === true;
 const expiry = sessionExpiry(expireReader);
 function expireReader() {
   if (!userToken.value) return;
@@ -302,10 +234,8 @@ const activeToonIndex = computed(() => {
   return idx >= 0 ? idx : 0;
 });
 
-const activeToon = computed(
-  () => filteredToons.value[activeToonIndex.value] || withReactions(readerToons.value[0] ?? INITIAL_TOONS[0])
-);
-const currentArticleId = computed(() => filteredToons.value[activeToonIndex.value]?.id);
+const activeToon = computed(() => filteredToons.value[activeToonIndex.value]);
+const currentArticleId = computed(() => activeToon.value?.id);
 // Search and category changes can replace the visible article without a stepper click.
 watch(currentArticleId, () => {
   resetSlides();
@@ -315,10 +245,10 @@ watch(currentArticleId, () => {
 const poll = createPoll({ login: () => openAuthModal("reader"), expired: expireReader, notify: showToast });
 watch([currentArticleId, userToken, activeSection, feedStatus], ([id, token, section, status]) => {
   const reading = !demo && status === "ready" && section === "reels";
-  poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value.category);
+  poll.open(reading ? id : null, token, currentUser.value?.userId, activeToon.value?.category);
 }, { immediate: true });
-const shownPoll = computed(() => demo ? activeToon.value.poll : poll.state.poll);
-const selectedVote = computed(() => demo ? pollVotes.value[activeToon.value.id] || null : poll.state.choice);
+const shownPoll = computed(() => demo ? activeToon.value?.poll : poll.state.poll);
+const selectedVote = computed(() => demo ? pollVotes.value[currentArticleId.value] || null : poll.state.choice);
 watch(activeCutIndex, () => {
   if (activeCutIndex.value !== 3) ending.value = false;
 });
@@ -351,15 +281,14 @@ watch(readingId, async (id, _, onCleanup) => {
 });
 
 const activeVariant = computed(() => variants.state.active);
-const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value.cuts);
+const activeCuts = computed(() => activeVariant.value?.cuts ?? activeToon.value?.cuts ?? []);
 const isRemixing = computed(() => Boolean(variants.state.pending || variants.state.loading));
 const readerBlocked = computed(() => authModalOpen.value || Boolean(rightTab.value) || mobileSearchOpen.value);
 const trackedReel = computed(() => !demo && feedStatus.value === "ready" && !readerBlocked.value &&
   !isRemixing.value && publicId(currentArticleId.value) ? viewEvents : null);
-const activeStylePreset = computed(() => ({
-  ...(styleChoices.find(s => s.key === activeVariant.value?.styleKey) ?? styleChoices[0]),
-  imageFilter: "none",
-}));
+const activeStyleLabel = computed(() =>
+  activeVariant.value?.styleLabel || labels[activeVariant.value?.styleKey] || labels[originalStyle]
+);
 
 // Stepper Handlers
 function stepArticle(delta) {
@@ -472,11 +401,10 @@ function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
     if (activeSection.value === "reels") isPlaying.value = false;
   }
   closeAuth();
-  if (demo && user?.nickname) {
-    settings.value = { ...settings.value, nickname: user.nickname };
+  if (demo) {
+    activeSection.value = "profile";
+    rightTab.value = "";
   }
-  if (demo) activeSection.value = "profile";
-  if (demo) rightTab.value = "";
   showToast(
     isNewAccount
       ? `${user.nickname}님, 회원가입을 환영합니다.`
@@ -484,7 +412,7 @@ function handleUserAuthenticated({ token, user, isNewAccount, expiresIn }) {
   );
 }
 
-async function handleUserLogout() {
+function handleUserLogout() {
   const token = userToken.value;
   userToken.value = null;
   currentUser.value = null;
@@ -500,9 +428,6 @@ async function handleUserLogout() {
 function handleUserProfileUpdated(updatedUser) {
   currentUser.value = updatedUser;
   refreshInbox();
-  if (demo && updatedUser?.nickname) {
-    settings.value = { ...settings.value, nickname: updatedUser.nickname };
-  }
   showToast("개인정보가 수정되었습니다.");
 }
 
@@ -729,8 +654,7 @@ const myComments = computed(() => {
             :poll="shownPoll"
             :vote-busy="poll.state.busy"
             :vote-failed="poll.state.failed"
-            :style-preset="activeStylePreset"
-            :custom-style-label="activeVariant?.styleLabel"
+            :style-label="activeStyleLabel"
             @select-cut="selectCut"
             @prev-toon="handlePrevToon"
             @next-toon="handleNextToon"

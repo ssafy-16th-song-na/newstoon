@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { ChartColumn, Table2 } from "lucide-vue-next";
-import { count, dailySeries, rate } from "../admin/statistics.js";
+import { count, dailySeries, rate } from "../statistics.js";
 
 const props = defineProps({ trend: { type: Object, required: true } });
 const series = computed(() => dailySeries(props.trend));

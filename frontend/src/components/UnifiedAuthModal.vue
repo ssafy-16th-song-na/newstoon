@@ -1,4 +1,5 @@
 <script setup>
+import { demo } from "../readerDemo.js";
 import { computed, onMounted, ref } from "vue";
 import { signupProblem, validReaderSession } from "../readerSession.js";
 import { adminApi } from "../admin/api.js";
@@ -14,7 +15,6 @@ const emit = defineEmits(["close", "userAuthenticated", "adminAuthenticated"]);
 // Unified role toggle: "reader" | "admin"
 const authRole = ref(props.initialRole === "admin" ? "admin" : "reader");
 
-const demo = import.meta.env.NEWSTOON_DEMO === true;
 // Reader sub-mode: "login" | "register"
 const readerMode = ref("login");
 const readerEmail = ref("");

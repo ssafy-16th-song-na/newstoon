@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from "vue";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Play, RefreshCw } from "lucide-vue-next";
-import { active, createBatchConsole, providers, publicPath, retryable, stages, states } from "../admin/batch.js";
+import { active, createBatchConsole, providers, publicPath, retryable, stages, states } from "../batch.js";
 
 const props = defineProps({ executionId: { type: String, default: null } });
 const emit = defineEmits(["select", "failedCount", "unauthorized"]);

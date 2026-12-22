@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ChevronLeft, ChevronRight, X } from "lucide-vue-next";
-import { categories, createArticleStatistics, sources, timestamp } from "../admin/statistics.js";
+import { categories, createArticleStatistics, sources, timestamp } from "../statistics.js";
 import AgeDistribution from "./AgeDistribution.vue";
 import StatisticsTrend from "./StatisticsTrend.vue";
 

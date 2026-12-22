@@ -5,7 +5,7 @@ import {
   ArrowLeft, Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Grid2x2, Heart,
   List, MessageCircle, MessagesSquare, Newspaper, Palette, Pause, Play, RotateCcw, Share2, Sparkles, SquarePlay,
 } from "lucide-vue-next";
-import { createPlaybackClock, createWheelStep, motionReduced, playbackDelay } from "../reelNavigation.js";
+import { createPlaybackClock, createWheelStep, motionReduced, playbackDelay, playbackSpeeds } from "../reelNavigation.js";
 import ArticleSource from "./ArticleSource.vue";
 import ComicPanelStage from "./ComicPanelStage.vue";
 import { useViewExposure } from "../viewExposure.js";
@@ -35,8 +35,7 @@ const props = defineProps({
   voteBusy: Boolean,
   voteFailed: Boolean,
   userVote: { type: String, default: null },
-  stylePreset: { type: Object, required: true },
-  customStyleLabel: { type: String, default: "" },
+  styleLabel: { type: String, required: true },
 });
 
 const emit = defineEmits([
@@ -114,8 +113,8 @@ function activate(id) {
 }
 
 function speed() {
-  const speeds = [2.5, 3.5, 5];
-  emit("changeSettings", { autoPlaySeconds: speeds[(speeds.indexOf(props.autoPlaySeconds) + 1) % speeds.length] });
+  const next = (playbackSpeeds.indexOf(props.autoPlaySeconds) + 1) % playbackSpeeds.length;
+  emit("changeSettings", { autoPlaySeconds: playbackSpeeds[next] });
 }
 
 const wheelStep = createWheelStep();
@@ -164,7 +163,7 @@ function swipe(event) {
           :aria-label="grid ? '한 컷씩 보기' : '4컷 모아보기'" @click="emit('changeViewMode', grid ? 'reels' : 'grid')">
           <SquarePlay v-if="grid" /><Grid2x2 v-else />
         </button>
-        <button class="round-action" :title="'화풍 변경 · ' + (customStyleLabel || stylePreset.displayName)"
+        <button class="round-action" :title="'화풍 변경 · ' + styleLabel"
           aria-label="화풍 변경" :aria-expanded="activeTab === 'custom'" @click="activate('custom')"><Palette /></button>
         <button class="round-action" aria-label="그림 안에 말풍선 표시" :title="bubbles ? '대사 따로 보기' : '그림 안에 말풍선 표시'"
           :aria-pressed="bubbles" @click="emit('changeSettings', { bubbles: !bubbles })"><MessagesSquare /></button>
@@ -199,7 +198,7 @@ function swipe(event) {
           <template v-else>
             <ComicPanelStage :key="toon.id" :cuts="cuts" :active-cut-index="highlightedCut"
               :view-mode="viewMode"
-              :style-preset="stylePreset" questions @ask="emit('askCut', $event)" @select-cut="emit('selectCut', $event)"
+              questions @ask="emit('askCut', $event)" @select-cut="emit('selectCut', $event)"
               @previous-cut="emit('previousCut')" @next-cut="emit('nextCut')" />
             <section v-if="!grid" :key="sceneKey" class="dialogue scrollbar-thin" :class="{ bubble: bubbles }"
               data-caption tabindex="0" aria-label="컷 대사">

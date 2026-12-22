@@ -9,7 +9,6 @@ const props = defineProps({
   activeCutIndex: { type: Number, required: true },
   artworkOnly: Boolean,
   questions: Boolean,
-  filterStyle: { type: String, default: "" },
   styleLabel: { type: String, default: "" },
 });
 const emit = defineEmits(["select", "ask"]);
@@ -44,7 +43,7 @@ watch(() => props.activeCutIndex, () => {
           :class="activeCutIndex === i ? 'border-[var(--blue)]' : 'border-[var(--line)] hover:border-current'"
           @click="emit('select', i)">
           <span class="relative shrink-0 overflow-hidden bg-[var(--soft)]" :class="artworkOnly ? 'w-full' : 'w-[39%]'">
-            <ComicImageWithFallback :src="cut.imageUrl" :alt="cut.sceneBanner" :filter-style="filterStyle"
+            <ComicImageWithFallback :src="cut.imageUrl" :alt="cut.sceneBanner"
               img-class="absolute inset-0 size-full object-contain" />
           </span>
           <span v-if="artworkOnly" class="grid-caption">

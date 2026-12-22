@@ -1,8 +1,8 @@
 <script setup>
 import { onMounted, onUnmounted, reactive } from "vue";
 import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-vue-next";
-import { labels } from "../variants.js";
-import { createMembers, initialFilters, statusText } from "../admin/members.js";
+import { labels } from "../../variants.js";
+import { createMembers, initialFilters, statusText } from "../members.js";
 
 const emit = defineEmits(["unauthorized"]);
 const { state, load, openDetail, closeDetail, changeStatus, dispose } =

@@ -137,11 +137,17 @@ export function createWheelStep() {
   };
 }
 
+export const playbackSpeeds = [2.5, 3.5, 5];
+
+export function playbackSeconds(value) {
+  return playbackSpeeds.includes(value) ? value : 3.5;
+}
+
 export function playbackDelay({ blocked, isPlaying, isRemixing, viewMode, ending, continueAfterEnd, autoPlaySeconds }, visible) {
   if (!visible || blocked || isRemixing || viewMode !== "reels") return 0;
   if (ending) return continueAfterEnd ? 6000 : 0;
   if (!isPlaying) return 0;
-  return [2.5, 3.5, 5].includes(autoPlaySeconds) ? autoPlaySeconds * 1000 : 3500;
+  return playbackSeconds(autoPlaySeconds) * 1000;
 }
 
 // The active bar and automatic advance share the same elapsed time. A zero

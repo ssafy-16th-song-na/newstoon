@@ -1,10 +1,9 @@
 <script setup>
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import { Pencil, Pin, Plus, Search, Trash2, X } from "lucide-vue-next";
-import { NOTICE_CATEGORIES } from "../data/adminData.js";
-import { createNoticeManager } from "../admin/notices.js";
-import { noticeChanged, useNoticeFilters } from "../notices.js";
-import NoticePager from "./NoticePager.vue";
+import { createNoticeManager } from "../notices.js";
+import { NOTICE_CATEGORIES, noticeChanged, useNoticeFilters } from "../../notices.js";
+import NoticePager from "../../components/NoticePager.vue";
 
 const emit = defineEmits(["unauthorized"]);
 const { list, editor, create, edit, reset, save, togglePin, toggleStatus, remove, dispose } = createNoticeManager({

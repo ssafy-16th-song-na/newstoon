@@ -26,7 +26,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "node --check server.js && node --check vite.config.js && node --check src/main.js && node --check src/data/mockToons.js && node --check src/data/adminData.js"
+    "lint": "node --check server.js && node --check adminProxy.js && node --check vite.config.js && node --check src/main.js && node --check mocks/accounts.js && node --check mocks/feed.js && node --check mocks/reader.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

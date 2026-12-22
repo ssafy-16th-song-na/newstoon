@@ -1,8 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch } from "vue";
 import { ArrowLeft, Megaphone, Pin, Search, SearchX, X } from "lucide-vue-next";
-import { NOTICE_CATEGORIES } from "../data/adminData.js";
-import { createNoticeReader, useNoticeFilters } from "../notices.js";
+import { NOTICE_CATEGORIES, createNoticeReader, useNoticeFilters } from "../notices.js";
 import ReaderState from "./ReaderState.vue";
 import NoticePager from "./NoticePager.vue";
 

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { Trash2 } from "lucide-vue-next";
 import { checkComment } from "../comments.js";
-import { INITIAL_COMMENTS } from "../data/mockToons.js";
+import { INITIAL_COMMENTS } from "../readerDemo.js";
 
 const props = defineProps({
   toonId: { type: String, required: true },

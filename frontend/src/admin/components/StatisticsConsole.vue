@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { ChevronLeft, ChevronRight, ChartNoAxesColumn, RefreshCw } from "lucide-vue-next";
-import { categories, count, createStatistics, dateRange, periods, rate, sources, timestamp } from "../admin/statistics.js";
+import { categories, count, createStatistics, dateRange, periods, rate, sources, timestamp } from "../statistics.js";
 import ArticleStatistics from "./ArticleStatistics.vue";
 import StatisticsTrend from "./StatisticsTrend.vue";
 

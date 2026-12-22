@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from "vue";
-import { AGE_GROUP_META } from "../data/adminData.js";
-import { count, rate } from "../admin/statistics.js";
+import { ageLabels } from "../../profileAge.js";
+import { count, rate } from "../statistics.js";
 
+const ageGroupsInOrder = Object.keys(ageLabels);
 const props = defineProps({ detail: { type: Object, required: true } });
 const notices = {
   EMPTY: "이 기간에는 본편을 시작한 기록이 없습니다.",
@@ -16,9 +17,10 @@ const distribution = computed(() => {
   if (Object.hasOwn(notices, status)) return { message: notices[status] };
   const full = status === "VISIBLE";
   // 일부만 공개할 때는 서버가 허용한 인원만 사용한다. 합계나 비율을 추정하지 않는다.
-  if ((!full && status !== "PARTIAL") || ageGroups?.length !== AGE_GROUP_META.length ||
-      !AGE_GROUP_META.every((group, i) => group.key === ageGroups[i])) return null;
-  const rows = AGE_GROUP_META.map(({ label }, i) => {
+  if ((!full && status !== "PARTIAL") || ageGroups?.length !== ageGroupsInOrder.length ||
+      !ageGroupsInOrder.every((group, i) => group === ageGroups[i])) return null;
+  const rows = ageGroupsInOrder.map((key, i) => {
+    const label = ageLabels[key];
     const n = display.counts?.[i];
     return { label, members: Number.isSafeInteger(n) && n >= 5 ? n : null, share: full ? display.shares?.[i] : null };
   });

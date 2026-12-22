@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive } from "vue";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
-import { count, sources } from "../admin/statistics.js";
-import { amounts, createUsage, defaultFilters, groupLabel, groups, outcomes, purposes, reasonLabel } from "../admin/usage.js";
+import { count, sources } from "../statistics.js";
+import { amounts, createUsage, defaultFilters, groupLabel, groups, outcomes, purposes, reasonLabel } from "../usage.js";
 
 const emit = defineEmits(["unauthorized"]);
 const { state, load, dispose } = createUsage(() => emit("unauthorized"));
