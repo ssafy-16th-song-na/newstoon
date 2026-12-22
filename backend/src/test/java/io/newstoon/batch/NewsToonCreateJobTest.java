@@ -344,6 +344,23 @@ class NewsToonCreateJobTest {
     }
 
     @Test
+    void skipsInvalidResponseAndPublishesTheNextEligibleArticle() throws Exception {
+        var valid = script;
+        script = "invalid-response";
+        var failed = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertEquals("INVALID_RESPONSE", failed.getExecutionContext().getString("reason"));
+
+        script = valid;
+        policyFeed = List.of(policy("12"), policy("13", "148977584"));
+        var next = job.run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertResult(next, "PUBLISHED", 4);
+        assertEquals(1, next.getExecutionContext().getInt("skip.INVALID_RESPONSE"));
+        assertEquals("148977584", db.queryForObject("SELECT source_article_key FROM article", String.class));
+        assertEquals(2, scripts.get());
+        assertEquals(4, images.get());
+    }
+
+    @Test
     void thirdGlobalPanelFailureLeavesNoPartialFeed() throws Exception {
         script = json("/storyboard/global-voices.json").toString();
         failCut = 3;
