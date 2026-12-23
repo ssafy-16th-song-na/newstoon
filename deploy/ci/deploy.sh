@@ -57,10 +57,59 @@ digest=hashlib.sha256(json.dumps([news,notes],sort_keys=True).encode()+img).hexd
 print('HTTPS OK articles=%d notices=%d image=OK origin=401/403 signature=%s'%(news[0],notes[0],digest))
 PY
 }
+# Production must keep its approved generation overlay on every release.
+settings=/etc/newstoon/application-generation.yml
+overlay=/etc/newstoon/generation.yml
+uploads=/srv/newstoon/uploads
+verify_generation_files() {
+  [[ -s $settings && -f $settings && ! -L $settings && $(stat -c %u:%g:%a "$settings") == 0:999:440 ]]
+  [[ -f $overlay && ! -L $overlay && $(stat -c %u:%a "$overlay") == 0:600 ]]
+  echo "053114a14120988370e1fa8fff13a8d8d0def44a9f5b080224a41bdf89ceef83  $overlay" | sha256sum -c -
+  local key sub
+  for key in GMS_API_KEY POLICY_SERVICE_KEY STORYBOARD_MODEL IMAGE_MODEL STORYBOARD_API_KEY IMAGE_API_KEY; do
+    grep -Eq "^NEWSTOON_${key}:[[:space:]]+[^[:space:]]{3,}" "$settings"
+  done
+  grep -Eq '^NEWSTOON_GMS_MAX_ARTICLES:[[:space:]]+1[[:space:]]*$' "$settings"
+  grep -Eq '^NEWSTOON_GMS_MAX_IMAGES:[[:space:]]+4[[:space:]]*$' "$settings"
+  [[ -d $uploads && ! -L $uploads && ! -L $uploads/images ]]
+  for sub in .staging mock images/toons; do
+    [[ -d $uploads/$sub && ! -L $uploads/$sub ]]
+    setpriv --reuid=999 --regid=999 --clear-groups test -w "$uploads/$sub"
+  done
+  [[ $(stat -c %d "$uploads/.staging") == $(stat -c %d "$uploads/images/toons") ]]
+}
+verify_generation_api() {
+  docker exec "$1" sh -ec '
+    test "$SPRING_PROFILES_ACTIVE" = postgres
+    test "$SPRING_CONFIG_ADDITIONAL_LOCATION" = file:/run/newstoon/application-generation.yml
+    test "$NEWSTOON_GMS_ENABLED" = true
+    test "$NEWSTOON_CHAT_ENABLED" = false
+    test -r /run/newstoon/application-generation.yml
+    test ! -w /run/newstoon/application-generation.yml
+    test -w /app/uploads/.staging
+    test -w /app/uploads/mock
+    test -w /app/uploads/images/toons' || return 1
+  docker inspect "$1" | python3 -c 'import json,sys
+mounts={m["Destination"]:(m["Source"],m["RW"]) for m in json.load(sys.stdin)[0]["Mounts"]}
+assert mounts["/run/newstoon/application-generation.yml"] == (sys.argv[1],False)
+assert mounts["/app/uploads"] == (sys.argv[2],True)
+assert not mounts["/run/secrets/postgres_password"][1]' "$settings" "$uploads" || return 1
+  echo 'Generation verified: GMS enabled, chat off, configuration read-only, uploads writable'
+}
+require_idle_batch() {
+  local active
+  active=$(docker exec -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=5000' \
+    newstoon-postgres psql -w -XAtq -U newstoon -d newstoon -v ON_ERROR_STOP=1 \
+    -c "SELECT count(*) FROM batch_job_execution WHERE status IN ('STARTING','STARTED','STOPPING')")
+  [[ $active == 0 ]] || { echo 'Batch running; retry deployment when idle' >&2; return 1; }
+}
+echo 'Checking generation configuration'
+verify_generation_files
 echo 'Checking live data'
 base=$(check)
 echo "$base"
 if [[ $oldsha == "$sha" ]]; then
+  verify_generation_api "$oldapi"
   printf '%s %s %s %s\n' "$pipeline" "$sha" "$oldapi" "$oldweb" > next
   mv next current
   echo "Already active $sha"
@@ -75,7 +124,7 @@ DOCKER_CONFIG=$(mktemp -d /run/newstoon-auth.XXXXXXXX)
 dc="$root/compose-2.40.3"
 rel="$root/releases/$sha"
 install -d -m 0700 "$rel"
-compose() { "$dc" -p "nt$sha" -f "$rel/compose.yml" "$@"; }
+compose() { "$dc" -p "nt$sha" -f "$rel/compose.yml" -f "$rel/generation.yml" "$@"; }
 healthy() {
   local n actual
   for n in {1..36}; do
@@ -99,7 +148,7 @@ finish() {
     echo "Rolling back to $oldsha"
     compose down --timeout 12
     docker start "$oldapi" "$oldweb" >/dev/null
-    if healthy; then echo 'Rollback verified'; else echo 'URGENT rollback health failed'; fi
+    if healthy && verify_generation_api "$oldapi"; then echo 'Rollback verified'; else echo 'URGENT rollback health failed'; fi
   fi
   exit "$rc"
 }
@@ -168,12 +217,16 @@ services:
     environment:
       NEWSTOON_PUBLIC_HOST: $NEWSTOON_PUBLIC_HOST
 YAML
+install -m 0600 "$overlay" "$rel/generation.yml"
+cmp -s "$overlay" "$rel/generation.yml"
 compose config -q
+require_idle_batch
 echo 'Preparing PostgreSQL backup'
 dump="backups/$pipeline-$sha.dump"
 docker exec newstoon-postgres sh -ec 'exec pg_dump -U "$POSTGRES_USER" -d newstoon -Fc' > "$dump.part"
 docker exec -i newstoon-postgres pg_restore --list < "$dump.part" >/dev/null
 mv "$dump.part" "$dump"
+require_idle_batch
 echo 'Backup catalog verified; switching web and API'
 swapped=1
 docker stop -t 18 "$oldweb" "$oldapi" >/dev/null
@@ -182,6 +235,7 @@ api=$(compose ps -q api)
 web=$(compose ps -q web)
 [[ $api =~ ^[0-9a-f]{12,64}$ && $web =~ ^[0-9a-f]{12,64}$ ]]
 healthy
+verify_generation_api "$api"
 printf '%s %s %s %s\n' "$prev" "$oldsha" "$oldapi" "$oldweb" > previous
 printf '%s %s %s %s\n' "$pipeline" "$sha" "$api" "$web" > next
 mv next current
