@@ -68,6 +68,30 @@ const totals = computed(() => voteTotals(props.poll, props.userVote));
 const delay = computed(() => playbackDelay(props, foreground.value));
 const sceneKey = computed(() => [props.toon.id, props.cover, props.ending, props.activeCutIndex].join("-"));
 
+const toonTransition = ref("reel-next");
+let explicitToonDir = null;
+function goPrevToon() {
+  explicitToonDir = "reel-prev";
+  toonTransition.value = "reel-prev";
+  emit("prevToon");
+}
+function goNextToon() {
+  explicitToonDir = "reel-next";
+  toonTransition.value = "reel-next";
+  emit("nextToon");
+}
+watch(() => props.toonIndex, (next, prev) => {
+  if (explicitToonDir) {
+    toonTransition.value = explicitToonDir;
+    explicitToonDir = null;
+    return;
+  }
+  if (prev == null || next === prev) return;
+  if (prev === props.totalToons - 1 && next === 0) toonTransition.value = "reel-next";
+  else if (prev === 0 && next === props.totalToons - 1) toonTransition.value = "reel-prev";
+  else toonTransition.value = next > prev ? "reel-next" : "reel-prev";
+});
+
 const track = ref(null);
 const clock = createPlaybackClock();
 watch([sceneKey, delay, grid], ([key, ms, overview], _, onCleanup) => {
@@ -132,7 +156,8 @@ function onWheel(event) {
   if (panel.contains(event.target) && !grid.value && !event.shiftKey) {
     emit(direction > 0 ? "nextCut" : "previousCut");
   } else if (props.totalToons > 1) {
-    emit(direction > 0 ? "nextToon" : "prevToon");
+    if (direction > 0) goNextToon();
+    else goPrevToon();
   }
 }
 
@@ -148,7 +173,10 @@ function swipe(event) {
   start = null;
   if (Math.max(Math.abs(x), Math.abs(y)) < 60) return;
   if (Math.abs(y) > Math.abs(x)) {
-    if (props.totalToons > 1) emit(y > 0 ? "nextToon" : "prevToon");
+    if (props.totalToons > 1) {
+      if (y > 0) goNextToon();
+      else goPrevToon();
+    }
   } else if (!grid.value) emit(x > 0 ? "nextCut" : "previousCut");
 }
 </script>
@@ -169,7 +197,9 @@ function swipe(event) {
           :aria-pressed="bubbles" @click="emit('changeSettings', { bubbles: !bubbles })"><MessagesSquare /></button>
       </header>
 
-      <div class="reader-card">
+      <div class="reader-card-viewport">
+        <Transition :name="toonTransition">
+          <div :key="toon.id" class="reader-card">
         <div ref="stage" class="stage" @touchstart.passive="startSwipe" @touchend="swipe" @touchcancel="cancelSwipe">
           <button v-if="cover" class="cover" aria-label="표지에서 첫 컷 보기" @click="emit('nextCut')">
             <img :src="toon.thumbnailUrl || cuts[0]?.imageUrl" :alt="toon.title" />
@@ -239,13 +269,15 @@ function swipe(event) {
           <button v-if="continueAfterEnd" class="speed" @click="emit('cancelNext')">자동 넘김 취소</button>
           <button v-else class="speed" title="컷 자동 넘김 속도 변경" @click="speed">{{ autoPlaySeconds }}초</button>
         </footer>
+          </div>
+        </Transition>
       </div>
 
       <aside class="rail" aria-label="릴스 도구">
         <div class="article-nav">
-          <button class="round-action" aria-label="이전 뉴스툰" title="이전 뉴스툰 (↑)" :disabled="totalToons < 2" @click="emit('prevToon')"><ChevronUp /></button>
+          <button class="round-action" aria-label="이전 뉴스툰" title="이전 뉴스툰 (↑)" :disabled="totalToons < 2" @click="goPrevToon"><ChevronUp /></button>
           <span>{{ toonIndex + 1 }} / {{ totalToons }}</span>
-          <button class="round-action" aria-label="다음 뉴스툰" title="다음 뉴스툰 (↓)" :disabled="totalToons < 2" @click="emit('nextToon')"><ChevronDown /></button>
+          <button class="round-action" aria-label="다음 뉴스툰" title="다음 뉴스툰 (↓)" :disabled="totalToons < 2" @click="goNextToon"><ChevronDown /></button>
         </div>
         <div class="reader-actions">
           <button v-for="item in actions" :key="item.id" :class="['round-action', item.id]"
@@ -262,20 +294,42 @@ function swipe(event) {
 </template>
 
 <style scoped>
-.reader-space { width: 100%; height: 100%; display: grid; place-items: center; container-type: size; background: var(--soft); }
+.reader-space {
+  width: 100%; height: 100%; display: grid; align-items: start; justify-items: center;
+  padding-top: 6px; container-type: size; background: transparent;
+}
 .reader-frame {
-  --width: clamp(330px, (100cqh - 146px) * .59, 462px);
-  display: grid; grid-template-columns: minmax(0,var(--width)) 46px; grid-template-rows: 44px minmax(0,1fr);
-  grid-template-areas: "title ." "card rail"; gap: 8px 18px; height: min(100% - 24px, 898px); max-width: 100%;
+  --width: min(clamp(440px, (100cqh - 110px) * .68, 650px), 100cqw - 84px);
+  display: grid; grid-template-columns: minmax(0,var(--width)) 46px; grid-template-rows: 50px minmax(0,1fr);
+  grid-template-areas: "title ." "card rail"; gap: 8px 18px; height: min(100% - 10px, 1080px); max-width: 100%;
 }
 .reader-frame.gridview { --width: min(100cqw - 64px, 80cqh, 680px); }
 header, footer, .playback, .first, .poll button { display: flex; align-items: center; }
-header { grid-area: title; }
-h1 { flex: 1; font-size: 17px; font-weight: 720; margin: 0 5px; }
-.reader-card {
-  grid-area: card; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 24px;
-  background: var(--paper); box-shadow: 0 6px 32px #21364d0e, 0 1px 4px #21364d0a;
+header { grid-area: title; gap: 4px; }
+h1 { flex: 1; font-size: 22px; font-weight: 780; letter-spacing: -0.015em; margin: 0 6px; }
+.reader-card-viewport {
+  grid-area: card; position: relative; min-height: 0; overflow: hidden; border-radius: 24px;
+  box-shadow: 0 12px 36px #12243a16, 0 2px 6px #12243a0c;
 }
+.reader-card {
+  width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  border-radius: inherit; background: var(--paper);
+}
+.reel-next-enter-active, .reel-next-leave-active,
+.reel-prev-enter-active, .reel-prev-leave-active {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease;
+  will-change: transform, opacity;
+}
+.reel-next-leave-active, .reel-prev-leave-active {
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+}
+.reel-next-enter-active, .reel-prev-enter-active {
+  position: relative; z-index: 1;
+}
+.reel-next-enter-from { transform: translateY(100%); opacity: 0.72; }
+.reel-next-leave-to { transform: translateY(-28%) scale(0.95); opacity: 0; }
+.reel-prev-enter-from { transform: translateY(-100%); opacity: 0.72; }
+.reel-prev-leave-to { transform: translateY(28%) scale(0.95); opacity: 0; }
 .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; touch-action: pinch-zoom; }
 .stage > :first-child { min-height: 0; flex: 1; }
 .cover { position: relative; background: #243850; overflow: hidden; }
@@ -327,9 +381,10 @@ footer > span { min-width: 60px; }
 .rail .round-action[aria-expanded=true], .rail .save[aria-pressed=true] { background: #2476ec; color: #fff; }
 .rail .like[aria-pressed=true] { color: #f04462; }
 @media (max-width: 1023px) {
+  .reader-space { padding-top: 0; }
   .reader-frame { height: 100%; width: min(100%, 480px); grid-template-areas: "title" "card" "rail"; grid-template-columns: minmax(0,1fr); grid-template-rows: 50px minmax(0,1fr) auto; gap: 0; padding-inline: 7px; }
   h1 { font-size: 16px; }
-  .reader-card { border-radius: 18px; }
+  .reader-card-viewport { border-radius: 18px; }
   .rail { padding: 7px 0 max(7px,env(safe-area-inset-bottom)); }
   .reader-actions { flex-direction: row; justify-content: space-evenly; gap: 2px; }
   .rail .round-action { width: clamp(37px, 10.7vw, 44px); height: clamp(37px, 10.7vw, 44px); }
@@ -342,5 +397,15 @@ footer > span { min-width: 60px; }
   .rail { overflow: auto; }
   .cover-text { padding: 10px; gap: 2px; }
   .dialogue { padding: 8px 12px; max-height: 55%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel-next-enter-active, .reel-next-leave-active,
+  .reel-prev-enter-active, .reel-prev-leave-active {
+    transition-duration: 1ms;
+  }
+  .reel-next-enter-from, .reel-next-leave-to,
+  .reel-prev-enter-from, .reel-prev-leave-to {
+    transform: none;
+  }
 }
 </style>

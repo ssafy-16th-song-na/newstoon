@@ -93,16 +93,17 @@ onBeforeUnmount(() => trigger?.focus?.({ preventScroll: true }));
 </template>
 
 <style scoped>
-.panel-wrap { width: min(36vw, 390px); display: flex; align-items: center; }
+.panel-wrap { width: min(38vw, 480px); display: flex; align-items: center; }
 .context { width: 100%; height: min(100% - 76px, 846px); margin-top: 52px; border-radius: 23px; display: flex; flex-direction: column; background: var(--paper); box-shadow: var(--shadow); overflow: hidden; }
-header { padding: 10px 10px 10px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; color: var(--blue); }
-h2 { font-size: 19px; font-weight: 760; color: var(--ink); flex: 1; }
-.panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
-small { color: var(--muted); font-size: 13px; display: block; }
-h3 { font-size: 18px; font-weight: 740; margin: 7px 0 12px; line-height: 1.4; word-break: keep-all; }
+header { padding: 14px 14px 14px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; color: var(--blue); }
+h2 { font-size: 24px; font-weight: 760; color: var(--ink); flex: 1; }
+.panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 22px 24px; font-size: 18.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.panel-body :deep(p), .panel-body :deep(li), .panel-body :deep(textarea), .panel-body :deep(input) { font-size: 17.5px; }
+small { color: var(--muted); font-size: 15px; display: block; }
+h3 { font-size: 22px; font-weight: 740; margin: 7px 0 12px; line-height: 1.4; word-break: keep-all; }
 .point { color: var(--secondary); margin-bottom: 15px; }
-.ask { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--tint); color: var(--blue); font-weight: 700; border-radius: 14px; width: 100%; padding: 12px; margin: 14px 0 24px; }
-.transcript, .article-link { width: 100%; text-align: left; padding: 13px 8px; border-top: 1px solid var(--line); font-size: 14px; }
+.ask { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--tint); color: var(--blue); font-weight: 700; font-size: 17px; border-radius: 14px; width: 100%; padding: 12px; margin: 14px 0 24px; }
+.transcript, .article-link { width: 100%; text-align: left; padding: 13px 8px; border-top: 1px solid var(--line); font-size: 17px; }
 .transcript strong { display: block; margin-bottom: 4px; }
 .transcript span { display: block; }
 .transcript:hover, .article-link:hover { background: var(--soft); }
@@ -112,9 +113,9 @@ h3 { font-size: 18px; font-weight: 740; margin: 7px 0 12px; line-height: 1.4; wo
 .article-link span { flex: 1; }
 .article-link small { font-weight: 500; margin-bottom: 4px; }
 .choices { display: flex; gap: 4px; }
-.choices button { flex: auto; background: var(--soft); font-weight: 650; font-size: 13px; border-radius: 12px; padding: 8px 4px; }
+.choices button { flex: auto; background: var(--soft); font-weight: 650; font-size: 15.5px; border-radius: 12px; padding: 8px 4px; }
 .choices [aria-pressed=true] { background: #2272eb; color: white; }
-blockquote { font-size: 15px; color: var(--secondary); border-left: 3px solid var(--blue); margin: 18px 0; padding-left: 12px; }
+blockquote { font-size: 18px; color: var(--secondary); border-left: 3px solid var(--blue); margin: 18px 0; padding-left: 12px; }
 input { width: 100%; padding: 11px; background: var(--soft); border-radius: 12px; margin-bottom: 12px; }
 @media (max-width: 1023px) {
   .panel-wrap { position: fixed; inset: 0; width: 100%; background: #09132566; z-index: 40; justify-content: center; align-items: flex-end; }
