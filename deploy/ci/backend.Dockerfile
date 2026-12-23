@@ -1,4 +1,6 @@
-FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+# Apply signed security updates from this Alpine release even between Temurin rebuilds.
+RUN apk --no-cache upgrade && java -version
 WORKDIR /app
 COPY app.jar /app/app.jar
 USER 10001:10001
