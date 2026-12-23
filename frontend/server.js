@@ -3,6 +3,7 @@ import express from "express";
 import { readFileSync } from "node:fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { configureOrigin } from "./proxyOrigin.js";
 import { adminProxy } from "./adminProxy.js";
 
 dotenv.config();
@@ -35,6 +36,7 @@ async function startServer() {
     }, feedMock);
     app.use(["/api/admin", "/api/batch"], (_req, res) => res.status(503).json({ code: "FEED_ONLY" }));
   } else {
+    configureOrigin(app, process.env.NEWSTOON_PUBLIC_HOST);
     app.use(adminProxy());
   }
   if (process.env.NODE_ENV !== "production") {

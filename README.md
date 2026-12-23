@@ -135,4 +135,4 @@ pnpm dev
 | 독자 기능 | [피드·상세](docs/api/README.md) · [좋아요·저장·댓글](docs/api/reactions.md) · [기사 문답과 근거](docs/api/rag/README.md) |
 | 운영 기능 | [인증·회원](docs/api/auth.md) · [공지](docs/api/notices.md) · [시청 통계](docs/api/statistics/README.md) · [배치 콘솔과 API](docs/api/admin-console.md) |
 | 생성과 비용 | [생성 규격과 프롬프트](docs/comic-generation/README.md) · [수집과 배치](docs/news-toon-batch.md) · [키 설정과 GMS 호환성](docs/gms-compatibility.md) · [사용량](docs/ai-usage.md) |
-| 협업과 테스트 | [브랜치·MR·CI 절차](docs/development-workflow.md) · 백엔드 `backend/ → .\mvnw.cmd verify` · 프론트 `frontend/ → pnpm test`, `pnpm build` |
+| 협업과 테스트 | [브랜치·MR·CI 절차](docs/development-workflow.md) · [EC2 자동 배포와 복구](deploy/ci/README.md) · 백엔드 `backend/ → .\mvnw.cmd verify` · 프론트 `frontend/ → pnpm test`, `pnpm build` |
