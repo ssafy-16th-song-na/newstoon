@@ -4,7 +4,7 @@
 
 - MR은 브랜치·제목, Maven verify, 프론트 lint/test/build, 두 이미지의 빌드만 검사한다. AWS 토큰 없이 push를 생략한다.
 - 보호된 main에 push하면 같은 검증과 AWS 사전 점검 후 두 이미지를 ECR에 게시하고 production을 자동 배포한다. 단일 PC의 Docker Runner가 켜져 있어야 한다. CI에 Docker 소켓이나 장기 AWS 키를 연결하지 않는다.
-- OIDC 발급자는 git.example.invalid, 대상은 sts.amazonaws.com, 신뢰하는 sub는 이 프로젝트의 main 브랜치로 제한한다. 역할 DeploymentRoleExample은 두 ECR 저장소에 게시하고 지정한 인스턴스에서 고정된 점검·배포 문서만 실행한다. EC2 역할은 이미지를 읽는다.
+- OIDC 발급자는 git.example.invalid, 대상은 sts.amazonaws.com, 신뢰하는 sub는 이 프로젝트의 main 브랜치로 제한한다. 역할 DeploymentRoleExample은 두 ECR 저장소에 게시하고 지정한 인스턴스에서 고정된 점검·배포 문서만 실행한다. EC2는 SSM 기본 관리 역할에서 상속된 환경을 비우고 인스턴스 프로파일을 확인한 뒤 이미지를 읽는다.
 - 배포 문서는 Example-Deploy-Disabled 버전 1이다. SSM schemaVersion 2.2의 aws:runShellScript에 deploy.sh 전체를 넣고 제한 시간 780초를 설정한다. 두 String 매개변수 Release와 Pipeline은 ENV_VAR 보간과 각각 `^[0-9a-f]{40}$`, `^[1-9][0-9]{0,15}$` 패턴을 쓴다. 스크립트를 바꿀 때는 관리자가 새 이름의 문서를 등록해 원문을 대조하고 IAM 허용 목록과 CI 호출을 함께 교체한다. 저장소 수정만으로 운영 명령은 바뀌지 않는다.
 
 ## 배포와 복구
