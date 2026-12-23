@@ -6,6 +6,8 @@ workflow:
 stages:
   - verify
   - readiness
+  - package
+  - deploy
 
 default:
   interruptible: true
@@ -42,6 +44,11 @@ backend_verify:
     - cd backend
     - mvn --version
     - mvn -B -ntp "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository" verify
+    - mkdir -p ../release
+    - gzip -9 -c target/newstoon-api-0.1.0-SNAPSHOT.jar > ../release/backend.jar.gz
+  artifacts:
+    expire_in: 1 day
+    paths: [release/backend.jar.gz]
 
 frontend_build:
   stage: verify
@@ -62,6 +69,14 @@ frontend_build:
     - pnpm lint
     - pnpm test
     - pnpm build
+    - mkdir -p ../release/web
+    - cp -r package.json pnpm-lock.yaml .npmrc server.js adminProxy.js proxyOrigin.js dist ../release/web/
+    - cd ../release/web
+    - pnpm install --prod --ignore-scripts --frozen-lockfile --store-dir "$CI_PROJECT_DIR/.pnpm-store"
+    - tar -czf ../frontend.tar.gz package.json server.js adminProxy.js proxyOrigin.js dist node_modules
+  artifacts:
+    expire_in: 1 day
+    paths: [release/frontend.tar.gz]
 
 .aws_main:
   image:
@@ -82,3 +97,56 @@ aws_readiness:
   timeout: 4m
   script:
     - run_document Example-Readiness-Disabled
+
+.image:
+  stage: package
+  image:
+    name: ghcr.io/osscontainertools/kaniko:debug@sha256:7530b84d61662a85932d563bfc100cfa81918ec50d3ec6c779b87c30caa660df
+    entrypoint: [""]
+  script:
+    - /busybox/sh deploy/ci/build.sh "$APP"
+
+.backend:
+  extends: .image
+  dependencies: [backend_verify]
+  variables:
+    APP: backend
+
+.frontend:
+  extends: .image
+  dependencies: [frontend_build]
+  variables:
+    APP: frontend
+
+backend_check:
+  extends: .backend
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+frontend_check:
+  extends: .frontend
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+backend_publish:
+  extends: .backend
+  rules: !reference [.aws_main, rules]
+  id_tokens: !reference [.aws_main, id_tokens]
+
+frontend_publish:
+  extends: .frontend
+  rules: !reference [.aws_main, rules]
+  id_tokens: !reference [.aws_main, id_tokens]
+
+deploy_production:
+  extends: .aws_main
+  stage: deploy
+  dependencies: []
+  resource_group: newstoon-production
+  environment:
+    name: production
+    url: https://news.example.invalid
+  timeout: 18m
+  interruptible: false
+  script:
+    - run_document Example-Deploy-Disabled --parameters "Release=$CI_COMMIT_SHA,Pipeline=$CI_PIPELINE_ID"
