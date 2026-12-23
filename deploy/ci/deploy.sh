@@ -61,12 +61,17 @@ PY
 settings=/etc/newstoon/application-generation.yml
 overlay=/etc/newstoon/generation.yml
 uploads=/srv/newstoon/uploads
+# Accept only the reviewed v3 -> v4 transition. Never edit the secret YAML.
+v3_overlay=053114a14120988370e1fa8fff13a8d8d0def44a9f5b080224a41bdf89ceef83
+v4_overlay=33896e65e31af7ba5b5b3db39da22836de65aaf72defa84ecf7c1ad02c3ef484
 verify_generation_files() {
   [[ -s $settings && -f $settings && ! -L $settings && $(stat -c %u:%g:%a "$settings") == 0:999:440 ]]
   [[ -f $overlay && ! -L $overlay && $(stat -c %u:%a "$overlay") == 0:600 ]]
-  echo "053114a14120988370e1fa8fff13a8d8d0def44a9f5b080224a41bdf89ceef83  $overlay" | sha256sum -c -
+  local digest
+  digest=$(sha256sum "$overlay")
+  [[ ${digest%% *} == "$v4_overlay" || ${digest%% *} == "$v3_overlay" ]]
   local key sub
-  for key in GMS_API_KEY POLICY_SERVICE_KEY STORYBOARD_MODEL IMAGE_MODEL STORYBOARD_API_KEY IMAGE_API_KEY; do
+  for key in GMS_API_KEY POLICY_SERVICE_KEY STORYBOARD_MODEL IMAGE_MODEL STORYBOARD_API_KEY IMAGE_API_KEY CHAT_API_KEY CHAT_MODEL CHAT_BASE_URL; do
     grep -Eq "^NEWSTOON_${key}:[[:space:]]+[^[:space:]]{3,}" "$settings"
   done
   grep -Eq '^NEWSTOON_GMS_MAX_ARTICLES:[[:space:]]+1[[:space:]]*$' "$settings"
@@ -78,23 +83,40 @@ verify_generation_files() {
   done
   [[ $(stat -c %d "$uploads/.staging") == $(stat -c %d "$uploads/images/toons") ]]
 }
+prepare_overlay() {
+  sed 's/^      NEWSTOON_CHAT_ENABLED: "false"$/      NEWSTOON_CHAT_ENABLED: "true"/' "$overlay" > "$rel/generation.yml"
+  echo "$v4_overlay  $rel/generation.yml" | sha256sum -c -
+}
 verify_generation_api() {
   docker exec "$1" sh -ec '
     test "$SPRING_PROFILES_ACTIVE" = postgres
     test "$SPRING_CONFIG_ADDITIONAL_LOCATION" = file:/run/newstoon/application-generation.yml
     test "$NEWSTOON_GMS_ENABLED" = true
-    test "$NEWSTOON_CHAT_ENABLED" = false
+    test "$NEWSTOON_CHAT_ENABLED" = "$1"
     test -r /run/newstoon/application-generation.yml
     test ! -w /run/newstoon/application-generation.yml
     test -w /app/uploads/.staging
     test -w /app/uploads/mock
-    test -w /app/uploads/images/toons' || return 1
+    test -w /app/uploads/images/toons' sh "$2" || return 1
   docker inspect "$1" | python3 -c 'import json,sys
 mounts={m["Destination"]:(m["Source"],m["RW"]) for m in json.load(sys.stdin)[0]["Mounts"]}
 assert mounts["/run/newstoon/application-generation.yml"] == (sys.argv[1],False)
 assert mounts["/app/uploads"] == (sys.argv[2],True)
 assert not mounts["/run/secrets/postgres_password"][1]' "$settings" "$uploads" || return 1
-  echo 'Generation verified: GMS enabled, chat off, configuration read-only, uploads writable'
+  echo "Generation verified: GMS enabled, chat=$2, configuration read-only, uploads writable"
+}
+verify_chat_mode() {
+  # Query the public read-only endpoint without triggering a billable completion.
+  python3 - <<'PY' || return 1
+import json, os, urllib.request
+url='https://'+os.environ['NEWSTOON_PUBLIC_HOST']+'/api/toons'
+with urllib.request.urlopen(url+'?category=ALL&page=0&size=1',timeout=6) as r:
+    toon=int(json.load(r)['items'][0]['id'])
+with urllib.request.urlopen(f'{url}/{toon}/chat/suggestions',timeout=6) as r:
+    assert r.status==200 and r.headers.get('X-NewsToon-Chat-Mode')=='GMS'
+    assert int(json.load(r)['toonId'])==toon
+print('Public chat mode verified: GMS')
+PY
 }
 require_idle_batch() {
   local active
@@ -109,7 +131,8 @@ echo 'Checking live data'
 base=$(check)
 echo "$base"
 if [[ $oldsha == "$sha" ]]; then
-  verify_generation_api "$oldapi"
+  verify_generation_api "$oldapi" true
+  verify_chat_mode
   printf '%s %s %s %s\n' "$pipeline" "$sha" "$oldapi" "$oldweb" > next
   mv next current
   echo "Already active $sha"
@@ -148,7 +171,7 @@ finish() {
     echo "Rolling back to $oldsha"
     compose down --timeout 12
     docker start "$oldapi" "$oldweb" >/dev/null
-    if healthy && verify_generation_api "$oldapi"; then echo 'Rollback verified'; else echo 'URGENT rollback health failed'; fi
+    if healthy && verify_generation_api "$oldapi" "$oldchat"; then echo 'Rollback verified'; else echo 'URGENT rollback health failed'; fi
   fi
   exit "$rc"
 }
@@ -217,8 +240,9 @@ services:
     environment:
       NEWSTOON_PUBLIC_HOST: $NEWSTOON_PUBLIC_HOST
 YAML
-install -m 0600 "$overlay" "$rel/generation.yml"
-cmp -s "$overlay" "$rel/generation.yml"
+prepare_overlay
+oldchat=$(docker exec "$oldapi" printenv NEWSTOON_CHAT_ENABLED)
+[[ $oldchat == true || $oldchat == false ]]
 compose config -q
 require_idle_batch
 echo 'Preparing PostgreSQL backup'
@@ -235,7 +259,14 @@ api=$(compose ps -q api)
 web=$(compose ps -q web)
 [[ $api =~ ^[0-9a-f]{12,64}$ && $web =~ ^[0-9a-f]{12,64}$ ]]
 healthy
-verify_generation_api "$api"
+verify_generation_api "$api" true
+verify_chat_mode
+if ! cmp -s "$overlay" "$rel/generation.yml"; then
+  # Keep the retired container's Compose files untouched for rollback.
+  temp_overlay=$(mktemp /etc/newstoon/.generation.XXXXXXXX)
+  install -m 0600 "$rel/generation.yml" "$temp_overlay"
+  mv -f "$temp_overlay" "$overlay"
+fi
 printf '%s %s %s %s\n' "$prev" "$oldsha" "$oldapi" "$oldweb" > previous
 printf '%s %s %s %s\n' "$pipeline" "$sha" "$api" "$web" > next
 mv next current

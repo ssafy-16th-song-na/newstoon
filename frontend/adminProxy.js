@@ -268,11 +268,15 @@ export function adminProxy(request = fetch) {
     const response = await upstream(req.path, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: req.body.question }),
-    });
+    }, 27000); // Allow model latency within the reader’s 30-second timeout.
     res.status(response.status).json(await response.json());
   }));
   router.get([detail, chatSuggestions], handle(async (req, res) => {
     const response = await upstream(req.path);
+    if (chatSuggestions.test(req.path)) {
+      const mode = response.headers.get("X-NewsToon-Chat-Mode");
+      if (mode === "LOCAL" || mode === "GMS") res.set("X-NewsToon-Chat-Mode", mode);
+    }
     res.status(response.status).json(await response.json());
   }));
   router.get(panel, handle(async (req, res) => {

@@ -209,7 +209,11 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
   const proxy = adminProxy(async (url, options) => {
     calls.push({ url, options });
     if (url.endsWith("/2/chat")) return Response.json({ code: "TOON_NOT_FOUND" }, { status: 404 });
-    if (url.endsWith("/chat/suggestions")) return Response.json({ toonId: big, questions: ["검수한 질문"] });
+    if (url.endsWith("/chat/suggestions")) {
+      return Response.json({ toonId: big, questions: ["검수한 질문"] }, {
+        headers: { "X-NewsToon-Chat-Mode": "GMS", "X-Internal": "private" },
+      });
+    }
     return Response.json(url.endsWith("/chat") ? answer : { items: [] });
   });
   const server = express().use(express.json(), proxy).listen(0, "127.0.0.1");
@@ -240,6 +244,8 @@ test("프록시는 공개 조회와 질문에 인증을 전달하지 않고 본�
   assert.equal(calls[3].options.headers, undefined);
   const publicRead = await request("/api/toons/" + big + "/chat/suggestions");
   assert.equal(publicRead.headers.get("cache-control"), "no-store");
+  assert.equal(publicRead.headers.get("x-newstoon-chat-mode"), "GMS");
+  assert.equal(publicRead.headers.get("x-internal"), null);
   assert.equal((await request("/api/toons/local/chat/suggestions")).status, 404);
   assert.equal(calls.length, 5);
 });
