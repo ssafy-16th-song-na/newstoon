@@ -3,6 +3,7 @@ package io.newstoon.storyboard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -42,6 +43,32 @@ class StoryboardContractTest {
         assertEquals(2, evidence.size());
         assertTrue(evidence.getFirst().text().contains("2027~2036년"));
         assertEquals("F3", evidence.getLast().evidenceId());
+    }
+
+    @ParameterizedTest
+    @EnumSource(ComicDuo.class)
+    void repeatsDuoDesignsInFourIndependentImageRequests(ComicDuo duo) {
+        var style = CONTRACT.styles().stream().filter(s -> s.styleKey().equals(duo.name())).findFirst().orElseThrow();
+        var cast = duo.characterIds().stream().map(id -> CONTRACT.characters().stream()
+                .filter(c -> c.characterId().equals(id)).findFirst().orElseThrow()).toList();
+        var selected = new StoryboardDocument.Request(request.article(), style, cast);
+        var reader = cast.stream().filter(c -> c.role().equals("READER")).findFirst().orElseThrow();
+        var guide = cast.stream().filter(c -> c.role().equals("GUIDE")).findFirst().orElseThrow();
+        var template = board.toString().replace("BAMI", reader.characterId())
+                .replace("YEONDU", guide.characterId())
+                .replace("밤이가", reader.displayName() + " 역할의 독자가")
+                .replace("연두가", guide.displayName() + " 역할의 안내자가")
+                .replace("다람쥐", reader.displayName());
+        var prompts = new PanelPrompts().build(CONTRACT.parse(selected, template));
+        assertEquals(4, prompts.size());
+        for (int i = 0; i < prompts.size(); i++) {
+            String prompt = prompts.get(i);
+            assertTrue(prompt.contains(style.visualDirection()));
+            assertTrue(prompt.contains(reader.appearance()));
+            assertEquals(i > 0, prompt.contains(guide.appearance()));
+            if (i > 0) assertTrue(prompt.indexOf(cast.getFirst().appearance()) < prompt.indexOf(cast.getLast().appearance()));
+            assertFalse(prompt.contains("{{"));
+        }
     }
 
     @ParameterizedTest

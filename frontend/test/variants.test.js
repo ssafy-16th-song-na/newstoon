@@ -85,6 +85,8 @@ test("original and ink artwork stay distinct across the picker and saved prefere
   assert.equal(labels.EDITORIAL, "잉크 웹툰");
   assert.equal(labels.PASTEL_CUTE, "포근한 파스텔");
   assert.equal(labels.SITCOM_2D, "컬러 카툰");
+  assert.equal(labels.HAND_DRAWN, "손그림 웹툰");
+  assert.equal(labels.YELLOW_SITCOM, "심슨풍 시트콤");
   assert.ok(!styleChoices.some(item => item.key === "CUSTOM"));
   assert.equal(new Set(styleChoices.map(item => item.key)).size, styleChoices.length);
 });
