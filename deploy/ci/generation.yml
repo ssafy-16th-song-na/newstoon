@@ -4,7 +4,7 @@ services:
     environment:
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/run/newstoon/application-generation.yml
       NEWSTOON_GMS_ENABLED: "true"
-      NEWSTOON_CHAT_ENABLED: "false"
+      NEWSTOON_CHAT_ENABLED: "true"
     volumes:
       - type: bind
         source: /etc/newstoon/application-generation.yml

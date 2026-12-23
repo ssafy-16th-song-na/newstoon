@@ -19,6 +19,8 @@
 
 - 시드니 NewsToon 호스트의 `/etc/newstoon/application-generation.yml`은 root:999 소유, 권한 0440인 비밀 파일이다. [설정 양식](../../backend/config/application-secrets.example.yml)을 기준으로 GMS 및 공공데이터 키와 대본·이미지 설정을 준비한다. 관리자 계정과 DB 비밀번호는 이 파일에 넣지 않는다. 실제 값은 저장소, CI 변수, SSM 문서, 로그에 남기지 않는다.
 - [generation.yml](generation.yml)은 비밀값이 없는 Compose 추가 설정이다. 서버 위치는 `/etc/newstoon/generation.yml`이고 소유자는 root, 권한은 0600이다. 변경 시 LF 형식의 SHA-256을 `deploy.sh`와 대조하고 새 배포 문서와 서버 파일을 함께 갱신한다. 운영 문서는 두 파일 중 하나라도 누락되면 기존 서비스를 유지하고 실패한다.
-- API만 비밀 파일을 읽기 전용으로 연결하고 `/srv/newstoon/uploads`에 쓴다. UID 999가 `.staging`, `mock`, `images/toons`에 쓸 수 있어야 하고 임시 경로와 게시 경로는 같은 파일시스템에 둔다. GMS는 관리자 배치 1회당 기사 1편, 본편 4컷으로 제한한다. 외부 채팅은 끈다.
+- API만 비밀 파일을 읽기 전용으로 연결하고 `/srv/newstoon/uploads`에 쓴다. UID 999가 `.staging`, `mock`, `images/toons`에 쓸 수 있어야 하고 임시 경로와 게시 경로는 같은 파일시스템에 둔다. GMS는 관리자 배치 1회당 기사 1편, 본편 4컷으로 제한한다. 운영 환경에서는 기사 질문도 GMS를 사용한다. 비회원 질문도 팀 크레딧을 소모할 수 있다.
 - 배포 후와 동일 커밋 재실행 때 컨테이너의 GMS 플래그, 파일 마운트와 쓰기 권한을 확인한다. 새 컨테이너 검증 실패 시 이전 컨테이너를 재시작하고 설정도 다시 검사한다. `Generation verified` 로그와 관리자 화면의 GMS 선택 가능 여부로 확인한다. 실제 생성은 비용이 발생할 수 있다.
-- CI 역할의 `NewsToonSSM`은 `Example-Readiness-Disabled`과 `Example-Deploy-Disabled` 및 지정된 인스턴스만 허용한다. v2는 설정을 유지하지 않으므로 예전 파이프라인의 배포 작업을 재사용하지 않는다.
+- CI 역할의 `NewsToonSSM`은 `Example-Readiness-Disabled`과 `Example-Deploy-Disabled` 및 지정된 인스턴스만 허용한다. v3까지는 외부 채팅이 꺼지므로 예전 파이프라인의 배포 작업을 재사용하지 않는다.
+- v4는 기존 v3 또는 v4 해시와 일치하는 Compose 파일만 허용한다. 첫 전환 때 릴리스 복사본에서 채팅을 켜고 v4 해시를 확인한다. `NEWSTOON_CHAT_ENABLED` 환경변수가 비밀 YAML의 기본값보다 우선한다. 키와 모델은 서버 파일에서 읽는다.
+- 공개 추천 질문 GET 응답의 `X-NewsToon-Chat-Mode`가 `GMS`인지 매 배포마다 확인한다. 확인이 끝나면 서버의 Compose 파일을 v4로 교체한다. 검사 실패 시 이전 컨테이너의 채팅 모드를 기준으로 복구를 점검한다. 자동 배포는 모델에 질문을 보내지 않는다.
