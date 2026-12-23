@@ -74,7 +74,7 @@ final class PanelCodec {
         decode(jpeg, cut, true);
     }
 
-    private static BufferedImage decode(byte[] bytes, int cut, boolean stored) {
+    static BufferedImage decode(byte[] bytes, int cut, boolean stored) {
         if (bytes == null || bytes.length < 4 || bytes.length > (stored ? MAX_BYTES : MAX_SOURCE_BYTES)) {
             throw new PanelException(INVALID_IMAGE, cut);
         }

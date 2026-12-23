@@ -11,9 +11,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -52,13 +54,17 @@ public final class GmsImages {
         this.quality = quality;
     }
 
-    public synchronized byte[] generate(int cut, String prompt, Function<byte[], byte[]> normalize) {
+    public byte[] generate(int cut, String prompt, Function<byte[], byte[]> normalize) {
+        return generate(cut, prompt, null, normalize);
+    }
+
+    public synchronized byte[] generate(int cut, String prompt, byte[] reference, Function<byte[], byte[]> normalize) {
         if (cut < 1 || cut > 4 || cut != nextCut) {
             throw new AiException(AiException.Reason.LIMIT_EXCEEDED, "허용된 다음 컷만 생성할 수 있습니다.");
         }
         // 검증까지 성공해야 다음 컷을 허용한다. 오류나 시간 초과 뒤에는 이 전송기를 재사용할 수 없다.
         nextCut = 0;
-        var request = prepare(prompt, cut);
+        var request = prepare(prompt, cut, reference);
         var call = new Call(AiSettings.Purpose.IMAGE, endpoint.model(), cut, size, quality);
         var attempt = Attempt.create(run.generation(), article, call);
         run.begin(attempt);
@@ -89,14 +95,33 @@ public final class GmsImages {
         return panel;
     }
 
-    private HttpRequest prepare(String prompt, int cut) {
+    private HttpRequest prepare(String prompt, int cut, byte[] reference) {
         try {
+            var request = HttpRequest.newBuilder().header("Authorization", "Bearer " + endpoint.apiKey())
+                    .timeout(endpoint.timeout());
+            if (reference != null) {
+                String boundary = "newstoon-" + UUID.randomUUID();
+                var fields = Map.of("model", endpoint.model(), "prompt", prompt, "quality", quality,
+                        "size", size, "n", "1");
+                var header = new StringBuilder();
+                fields.forEach((key, value) -> header.append("--").append(boundary)
+                        .append("\r\nContent-Disposition: form-data; name=\"").append(key)
+                        .append("\"\r\n\r\n").append(value).append("\r\n"));
+                header.append("--").append(boundary)
+                        .append("\r\nContent-Disposition: form-data; name=\"image\"; filename=\"reference.png\"")
+                        .append("\r\nContent-Type: image/png\r\n\r\n");
+                return request.uri(URI.create(endpoint.baseUrl() + "/images/edits"))
+                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                        .POST(HttpRequest.BodyPublishers.concat(
+                                HttpRequest.BodyPublishers.ofString(header.toString(), StandardCharsets.UTF_8),
+                                HttpRequest.BodyPublishers.ofByteArray(reference),
+                                HttpRequest.BodyPublishers.ofString("\r\n--" + boundary + "--\r\n"))).build();
+            }
             byte[] body = JSON.writeValueAsBytes(Map.of("model", endpoint.model(), "prompt", prompt,
                     "size", size, "quality", quality, "n", 1));
-            return HttpRequest.newBuilder(URI.create(endpoint.baseUrl() + "/images/generations"))
-                    .header("Authorization", "Bearer " + endpoint.apiKey())
+            return request.uri(URI.create(endpoint.baseUrl() + "/images/generations"))
                     .header("Content-Type", "application/json")
-                    .timeout(endpoint.timeout()).POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
         } catch (IllegalArgumentException e) {
             throw new PanelException(REQUEST_FAILED, cut);
         }

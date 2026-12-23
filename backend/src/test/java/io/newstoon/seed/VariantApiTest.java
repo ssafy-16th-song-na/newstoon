@@ -27,8 +27,12 @@ class VariantApiTest extends InteractionApiFixture {
     @Test
     void catalogValidationAndMissingProcessorNeverStartAPaidRequest() throws Exception {
         var catalog = send("/api/styles", null, null, 200);
-        assertEquals(4, catalog.path("styles").size());
-        assertEquals(4, catalog.path("characters").size());
+        assertEquals(8, catalog.path("styles").size());
+        assertEquals(12, catalog.path("characters").size());
+        assertEquals(List.of("DOYUN", "SEOYUN"), JSON.treeToValue(catalog.at("/defaultCharacterIds/HAND_DRAWN"), List.class));
+        assertEquals(List.of("JUN", "RUBY"), JSON.treeToValue(catalog.at("/defaultCharacterIds/YELLOW_SITCOM"), List.class));
+        assertEquals(List.of("TORI", "GOMI"), JSON.treeToValue(catalog.at("/defaultCharacterIds/TORI_CLAY"), List.class));
+        assertEquals(List.of("DOUNER", "DOOLY"), JSON.treeToValue(catalog.at("/defaultCharacterIds/DOOLY_DOUNER"), List.class));
         assertEquals(3, catalog.path("dailyCustomLimit").asInt());
         assertFalse(catalog.path("localConfigured").asBoolean());
         send(path, null, BODY, 401);

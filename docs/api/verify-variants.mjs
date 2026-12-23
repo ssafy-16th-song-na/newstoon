@@ -65,7 +65,12 @@ async function get(path, status = 200) {
 const catalog = await (await get("/api/styles")).json();
 assert.equal(catalog.localConfigured, false);
 assert.equal(catalog.promptVersion, "v2");
-assert.deepEqual(catalog.styles.map(s => s.styleKey).sort(), ["EDITORIAL", "PASTEL_CUTE", "RETRO_COMIC", "SITCOM_2D"]);
+assert.deepEqual(catalog.styles.map(s => s.styleKey).sort(),
+  ["DOOLY_DOUNER", "EDITORIAL", "HAND_DRAWN", "PASTEL_CUTE", "RETRO_COMIC", "SITCOM_2D", "TORI_CLAY", "YELLOW_SITCOM"]);
+assert.deepEqual(catalog.defaultCharacterIds.HAND_DRAWN, ["DOYUN", "SEOYUN"]);
+assert.deepEqual(catalog.defaultCharacterIds.YELLOW_SITCOM, ["JUN", "RUBY"]);
+assert.deepEqual(catalog.defaultCharacterIds.TORI_CLAY, ["TORI", "GOMI"]);
+assert.deepEqual(catalog.defaultCharacterIds.DOOLY_DOUNER, ["DOUNER", "DOOLY"]);
 const feed = await (await get("/api/toons?size=50")).json();
 assert.equal(feed.totalElements, 20);
 assert.equal(feed.items.length, 20);
