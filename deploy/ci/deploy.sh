@@ -115,7 +115,16 @@ if [[ ! -x $dc ]]; then
 fi
 echo "dba9d98e1ba5bfe11d88c99b9bd32fc4a0624a30fafe68eea34d61a3e42fd372  $dc" | sha256sum -c -
 echo 'Pulling commit images'
-aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin "$registry" >/dev/null
+# SSM can inherit the shared host management role. Only use the EC2 instance profile.
+instance_aws() {
+  env -i PATH="$PATH" HOME="$DOCKER_CONFIG" AWS_CONFIG_FILE=/dev/null \
+    AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_PAGER="" AWS_EC2_METADATA_DISABLED=false \
+    aws --region ap-southeast-2 "$@"
+}
+principal=$(instance_aws sts get-caller-identity --query Arn --output text)
+[[ $principal == "${NEWSTOON_EXPECTED_PRINCIPAL:?missing principal}" ]]
+echo 'EC2 instance role verified'
+instance_aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
 for app in backend frontend; do
   image="$registry/newstoon-$app:$sha"
   docker pull -q "$image"
