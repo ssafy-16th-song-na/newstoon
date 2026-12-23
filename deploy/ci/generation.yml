@@ -1,0 +1,20 @@
+# Apply as the second Compose file only on a host provisioned for paid generation.
+services:
+  api:
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/run/newstoon/application-generation.yml
+      NEWSTOON_GMS_ENABLED: "true"
+      NEWSTOON_CHAT_ENABLED: "false"
+    volumes:
+      - type: bind
+        source: /etc/newstoon/application-generation.yml
+        target: /run/newstoon/application-generation.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv/newstoon/uploads
+        target: /app/uploads
+        read_only: false
+        bind:
+          create_host_path: false

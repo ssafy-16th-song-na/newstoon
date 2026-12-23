@@ -2,3 +2,4 @@ mvnw text eol=lf
 *.cmd text eol=crlf
 deploy/media/*.sh text eol=lf
 deploy/ci/*.sh text eol=lf
+deploy/ci/generation.yml text eol=lf
