@@ -5,6 +5,7 @@ workflow:
 
 stages:
   - verify
+  - readiness
 
 default:
   interruptible: true
@@ -61,3 +62,23 @@ frontend_build:
     - pnpm lint
     - pnpm test
     - pnpm build
+
+.aws_main:
+  image:
+    name: amazon/aws-cli:2.27.41@sha256:bc6b7bba44ce38f9604ede49c584824af919047ea03fbcc7c7610671fdef95d8
+    entrypoint: [""]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  id_tokens:
+    NEWSTOON_ID_TOKEN:
+      aud: sts.amazonaws.com
+  before_script:
+    - . deploy/ci/aws.sh
+
+aws_readiness:
+  extends: .aws_main
+  stage: readiness
+  needs: []
+  timeout: 4m
+  script:
+    - run_document Example-Readiness-Disabled
