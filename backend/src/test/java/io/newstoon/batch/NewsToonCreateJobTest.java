@@ -12,6 +12,7 @@ import io.newstoon.collection.policy.PolicyBriefingClient;
 import io.newstoon.image.PanelImages;
 import io.newstoon.image.PanelStore;
 import io.newstoon.persistence.*;
+import io.newstoon.storyboard.ComicDuo;
 import io.newstoon.storyboard.StoryboardGenerator;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,6 +33,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -40,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -56,6 +59,8 @@ class NewsToonCreateJobTest {
     private final Map<String, Object> settings = new ConcurrentHashMap<>();
     private final AtomicInteger scripts = new AtomicInteger();
     private final AtomicInteger images = new AtomicInteger();
+    private final List<String> prompts = new CopyOnWriteArrayList<>();
+    private final List<String> edits = new CopyOnWriteArrayList<>();
     private HttpServer server;
     private ConfigurableApplicationContext app;
     private NewsToonCreateJob job;
@@ -79,6 +84,7 @@ class NewsToonCreateJobTest {
     @BeforeAll
     void open() throws Exception {
         app = GenerationTestSupport.testApplication("--NEWSTOON_UPLOAD_ROOT=" + uploads,
+                "--NEWSTOON_DOODLE_REFERENCE=" + uploads.resolve("reference.png"),
                 "--logging.level.org.springframework.batch.core.step.AbstractStep=OFF");
         db = app.getBean(JdbcTemplate.class);
         assertEquals(0, count("BATCH_JOB_EXECUTION"));
@@ -99,6 +105,10 @@ class NewsToonCreateJobTest {
     }
 
     private NewsToonCreateJob createJob(String quality) {
+        return createJob(quality, ComicDuo.TORI_CLAY);
+    }
+
+    private NewsToonCreateJob createJob(String quality, ComicDuo artwork) {
         var policy = new PolicyBriefingClient("") {
             @Override public List<Article> fetch(LocalDate date) {
                 assertEquals(DATE, date);
@@ -130,7 +140,7 @@ class NewsToonCreateJobTest {
                 app.getBean(GmsRunGuard.class),
                 new BatchArticles(policy, voices, rights), app.getBean(StoryboardGenerator.class),
                 app.getBean(PanelImages.class), app.getBean(NewsToonPublisher.class),
-                app.getBean(GenerationCheckpoint.class), "1024x1536", quality);
+                app.getBean(GenerationCheckpoint.class), "1024x1536", quality, artwork);
     }
 
     private void startServer() throws IOException {
@@ -152,8 +162,15 @@ class NewsToonCreateJobTest {
                 exchange.getResponseBody().write(body);
             }
         });
-        server.createContext("/v1/images/generations", exchange -> {
+        com.sun.net.httpserver.HttpHandler imageHandler = exchange -> {
             try (exchange) {
+                if (exchange.getRequestURI().getPath().endsWith("/edits")) {
+                    var body = exchange.getRequestBody().readAllBytes();
+                    edits.add(new String(body, StandardCharsets.ISO_8859_1));
+                    prompts.add(new String(body, StandardCharsets.UTF_8));
+                } else {
+                    prompts.add(JSON.readTree(exchange.getRequestBody()).path("prompt").asString());
+                }
                 int cut = images.incrementAndGet();
                 if (cut == 3 && waitForResponse != null) {
                     thirdCut.countDown();
@@ -181,7 +198,9 @@ class NewsToonCreateJobTest {
                 exchange.sendResponseHeaders(200, panel.length);
                 exchange.getResponseBody().write(panel);
             }
-        });
+        };
+        server.createContext("/v1/images/generations", imageHandler);
+        server.createContext("/v1/images/edits", imageHandler);
         server.start();
     }
 
@@ -199,6 +218,8 @@ class NewsToonCreateJobTest {
         }
         scripts.set(0);
         images.set(0);
+        prompts.clear();
+        edits.clear();
         reads = pages = failCut = 0;
         stale = revoke = false;
         waitForResponse = null;
@@ -206,7 +227,8 @@ class NewsToonCreateJobTest {
         settings.remove("NEWSTOON_IMAGE_TIMEOUT_SECONDS");
         duringThirdCut = null;
         settings.put("NEWSTOON_GMS_ENABLED", "true");
-        script = sample.get("storyboard").toString();
+        script = sample.get("storyboard").toString().replace("MINJI", "TORI").replace("MARKET_GUIDE", "GOMI")
+                .replace("민지", "토리").replace("상인", "곰이");
         policyFeed = List.of(policy("12"));
         globalFeed = List.of(global);
         GenerationTestSupport.authenticate("ROLE_ADMIN");
@@ -224,11 +246,84 @@ class NewsToonCreateJobTest {
         var execution = app.getBean(NewsToonCreateJob.class).run(provider, DATE, null);
         assertResult(execution, "MOCK_COMPLETED", 4);
         assertEquals("MOCK", execution.getJobParameters().getString("mode"));
+        assertEquals("TORI_CLAY", execution.getJobParameters().getString("artwork"));
         var directory = uploads.resolve("mock").resolve(execution.getExecutionContext().getString("mockDirectory"));
         try (var files = Files.list(directory)) {
             assertEquals(4, files.count());
         }
         assertEquals(0, count("article") + count("newstoon") + count("newstoon_cut") + count("ai_usage"));
+    }
+
+    @Test
+    void eachPanelRepeatsTheSameDesignOnlyForVisibleCharacters() throws Exception {
+        assertResult(job.run(POLICY_BRIEFING, DATE, Mode.GMS), "PUBLISHED", 4);
+        assertEquals(4, prompts.size());
+        var catalog = json("/comic-generation/presets.json");
+        for (int i = 0; i < prompts.size(); i++) {
+            String prompt = prompts.get(i);
+            assertTrue(prompt.contains("무광 3D 클레이"));
+            assertTrue(prompt.contains("산호색 타원 코"));
+            for (var character : catalog.get("characters")) {
+                String id = character.get("characterId").asString();
+                assertEquals(id.equals("TORI") || (id.equals("GOMI") && i < 2),
+                        prompt.contains(character.get("appearance").asString()), id);
+            }
+        }
+    }
+
+    @Test
+    void retryKeepsDoodleCastEvenWhenServerDefaultChangesToClay() throws Exception {
+        var reference = uploads.resolve("reference.png");
+        ImageIO.write(new BufferedImage(80, 100, BufferedImage.TYPE_INT_RGB), "png", reference.toFile());
+        var original = new String(Files.readAllBytes(reference), StandardCharsets.ISO_8859_1);
+        script = script.replace("TORI", "DOOLY").replace("GOMI", "DOUNER")
+                .replace("토리", "둘리").replace("곰이", "도우너");
+        revoke = true;
+        var first = createJob("low", ComicDuo.DOOLY_DOUNER).run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertEquals(2, images.get());
+        settings.put("NEWSTOON_GMS_ENABLED", "true");
+        var retry = finished(launches.retry(first.getId(), Mode.GMS, false));
+        assertEquals("PUBLISHED", retry.result());
+        assertEquals(2, retry.generation().reusedCuts());
+        assertEquals(4, prompts.size());
+        assertEquals(4, edits.size());
+        for (var body : edits) {
+            assertTrue(body.contains("name=\"image\"; filename=\"reference.png\"") && body.contains(original));
+            assertTrue(body.contains("name=\"n\"\r\n\r\n1\r\n"));
+            assertFalse(body.contains(uploads.toString()));
+        }
+        for (int i = 0; i < prompts.size(); i++) {
+            String prompt = prompts.get(i);
+            assertTrue(prompt.contains("기준 그림 부분 편집"));
+            assertTrue(prompt.contains("낙서 만화") && prompt.contains("하얀 동그란 코"));
+            assertTrue(prompt.contains("검은 빗금") && prompt.contains("민둥머리"));
+            assertTrue(prompt.contains("1픽셀") && prompt.contains("삐져나온 선"));
+            assertEquals(i < 2, prompt.contains("갈매기 눈썹"));
+            if (i < 2) {
+                assertTrue(prompt.indexOf("DOUNER") < prompt.indexOf("DOOLY"));
+                assertTrue(prompt.contains("흰 앞니 두 개"));
+            }
+            assertTrue(prompt.contains("하얀 혀 한 장"));
+            assertEquals(i < 2, prompt.contains("빨간 공 모양 코"));
+            assertFalse(prompt.contains("클레이") || prompt.contains("토리"));
+        }
+    }
+
+    @Test
+    void changedReferenceCannotBeMixedWithAlreadyGeneratedCuts() throws Exception {
+        var file = uploads.resolve("reference.png").toFile();
+        ImageIO.write(new BufferedImage(80, 100, BufferedImage.TYPE_INT_RGB), "png", file);
+        script = script.replace("TORI", "DOOLY").replace("GOMI", "DOUNER")
+                .replace("토리", "둘리").replace("곰이", "도우너");
+        revoke = true;
+        var first = createJob("low", ComicDuo.DOOLY_DOUNER).run(POLICY_BRIEFING, DATE, Mode.GMS);
+        assertEquals(2, edits.size());
+        settings.put("NEWSTOON_GMS_ENABLED", "true");
+        ImageIO.write(new BufferedImage(82, 100, BufferedImage.TYPE_INT_RGB), "png", file);
+        var retry = finished(launches.retry(first.getId(), Mode.GMS, false));
+        assertEquals("UNSUPPORTED_REFERENCE", retry.failure().reason());
+        assertEquals(2, images.get());
+        assertEquals(1, scripts.get());
     }
 
     @Test

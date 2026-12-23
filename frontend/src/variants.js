@@ -9,6 +9,10 @@ export const styleChoices = [
   { key: "PASTEL_CUTE", displayName: "포근한 파스텔", subtitle: "부드러운 색감과 질감" },
   { key: "SITCOM_2D", displayName: "컬러 카툰", subtitle: "선명한 색과 굵은 선" },
   { key: "RETRO_COMIC", displayName: "레트로 만화", subtitle: "옛 신문 만화의 질감" },
+  { key: "TORI_CLAY", displayName: "3D 클레이", subtitle: "말랑한 점토와 부드러운 빛" },
+  { key: "DOOLY_DOUNER", displayName: "낙서 만화", subtitle: "삐뚤빼뚤한 선과 능청스러운 표정" },
+  { key: "HAND_DRAWN", displayName: "손그림 웹툰", subtitle: "섬세한 펜선과 따뜻한 수채 채색" },
+  { key: "YELLOW_SITCOM", displayName: "심슨풍 시트콤", subtitle: "노란 피부와 과장된 표정" },
 ];
 export const labels = Object.fromEntries(styleChoices.map(({ key, displayName }) => [key, displayName]));
 labels.CUSTOM = "직접 입력";

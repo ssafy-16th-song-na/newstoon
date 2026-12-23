@@ -1,5 +1,6 @@
 package io.newstoon.feed;
 
+import io.newstoon.storyboard.ComicDuo;
 import io.newstoon.storyboard.StoryboardContract;
 import io.newstoon.storyboard.StoryboardDocument.CharacterPreset;
 import io.newstoon.storyboard.StoryboardDocument.Style;
@@ -7,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,9 +23,14 @@ final class VariantStyles {
     private static final Pattern KEYWORDS = Pattern.compile("[\\p{L}\\p{N} ,·-]+");
     private static final List<String> PEOPLE = List.of("MINJI", "MARKET_GUIDE");
     private static final List<String> ANIMALS = List.of("BAMI", "YEONDU");
-    private static final Map<String, List<String>> DEFAULTS = Map.of(
-            "EDITORIAL", PEOPLE, "PASTEL_CUTE", ANIMALS, "SITCOM_2D", PEOPLE,
-            "RETRO_COMIC", PEOPLE, "CUSTOM", ANIMALS);
+    private static final Map<String, List<String>> DEFAULTS = defaultCasts();
+
+    private static Map<String, List<String>> defaultCasts() {
+        var casts = new HashMap<>(Map.of("EDITORIAL", PEOPLE, "PASTEL_CUTE", ANIMALS,
+                "SITCOM_2D", PEOPLE, "RETRO_COMIC", PEOPLE, "CUSTOM", ANIMALS));
+        for (var duo : ComicDuo.values()) casts.put(duo.name(), duo.characterIds());
+        return Map.copyOf(casts);
+    }
 
     private final StoryboardContract contract;
     final String version;

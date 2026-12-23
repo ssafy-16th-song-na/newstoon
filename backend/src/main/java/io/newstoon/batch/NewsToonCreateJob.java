@@ -14,6 +14,7 @@ import io.newstoon.image.PanelException;
 import io.newstoon.image.PanelImages;
 import io.newstoon.image.PanelStore;
 import io.newstoon.persistence.NewsToonPublisher;
+import io.newstoon.storyboard.ComicDuo;
 import io.newstoon.storyboard.StoryboardDocument;
 import io.newstoon.storyboard.StoryboardException;
 import io.newstoon.storyboard.StoryboardGenerator;
@@ -36,7 +37,10 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
@@ -58,12 +62,14 @@ public class NewsToonCreateJob {
     private final NewsToonPublisher publisher;
     private final String size;
     private final String quality;
+    private final ComicDuo artwork;
 
     NewsToonCreateJob(JobOperator operator, JobRepository repository, GenerationPolicy policy, GmsRunGuard guard,
                       BatchArticles articles, StoryboardGenerator scripts, PanelImages panels,
                       NewsToonPublisher publisher, GenerationCheckpoint checkpoints,
                       @Value("${NEWSTOON_BATCH_IMAGE_SIZE:1024x1536}") String size,
-                      @Value("${NEWSTOON_BATCH_IMAGE_QUALITY:low}") String quality) {
+                      @Value("${NEWSTOON_BATCH_IMAGE_QUALITY:low}") String quality,
+                      @Value("${NEWSTOON_BATCH_ARTWORK:TORI_CLAY}") ComicDuo artwork) {
         this.checkpoints = checkpoints;
         this.operator = operator;
         this.repository = repository;
@@ -75,6 +81,7 @@ public class NewsToonCreateJob {
         this.publisher = publisher;
         this.size = size;
         this.quality = quality;
+        this.artwork = artwork;
     }
 
     // 시연 화면에는 실행 가능 여부만 반환한다. 실행 시 권한과 설정을 다시 검사한다.
@@ -101,13 +108,16 @@ public class NewsToonCreateJob {
                 .addLocalDate("date", Objects.requireNonNull(date))
                 .addString("mode", (mode == null ? Mode.MOCK : mode).name());
         if (key != null) parameters.addString("clientRequestId", key);
+        // 재개할 때는 저장된 컷과 같은 화풍을 사용한다. 이전 버전의 실행에는 이 키가 없다.
+        String style = previous == null ? artwork.name() : previous.getJobParameters().getString("artwork");
+        if (style != null) parameters.addString("artwork", style);
         if (previous != null) {
             parameters.addLong("previousExecutionId", previous.getId())
                     .addLong("rootExecutionId", previous.getJobParameters().getLong("rootExecutionId", previous.getId()));
         }
 
         // 실행별 객체에만 인증 설정·기사·대본을 둔다. JobParameters나 DB의 실행 컨텍스트에 직렬화하지 않는다.
-        var work = new Work();
+        var work = new Work(previous == null ? null : previous.getExecutionContext());
         var collect = step("collect", work::collect);
         var job = new JobBuilder(NAME, repository).preventRestart()
                 .listener(new JobExecutionListener() {
@@ -125,6 +135,31 @@ public class NewsToonCreateJob {
     }
 
     private final class Work {
+        private final ExecutionContext previous;
+        private byte[] reference;
+
+        Work(ExecutionContext previous) {
+            this.previous = previous;
+        }
+
+        private void prepareDoodle(ExecutionContext result) {
+            String expected = previous == null ? null : previous.getString("referenceSha256", null);
+            if (previous != null && expected == null) return;
+            if (expected != null) result.putString("referenceSha256", expected);
+            reference = panels.loadDoodleReference();
+            if (reference == null && expected == null) return;
+            try {
+                String actual = reference == null ? null :
+                        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(reference));
+                if (expected != null && !expected.equals(actual)) {
+                    throw new PanelException(PanelException.Reason.UNSUPPORTED_REFERENCE, 0);
+                }
+                result.putString("referenceSha256", actual);
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
         private GenerationPolicy.Run run;
         private Provider provider;
         private String requestId;
@@ -144,6 +179,9 @@ public class NewsToonCreateJob {
             result.putInt("completedCuts", 0);
             run = policy.start(mode, generation);
             if (mode == Mode.GMS) run.checkImageOptions(size, quality);
+            if (mode == Mode.GMS && ComicDuo.DOOLY_DOUNER.name().equals(params.getString("artwork"))) {
+                prepareDoodle(result);
+            }
             saved = checkpoints.load(requestId, mode == Mode.GMS ? guard.steps(generation) : List.of(), mode == Mode.GMS);
             result.putInt("reusedCuts", saved.panels().size());
             result.putInt("completedCuts", saved.panels().size());
@@ -189,14 +227,23 @@ public class NewsToonCreateJob {
             contribution.setExitStatus(new ExitStatus("NO_CANDIDATE"));
         }
 
+        private StoryboardDocument generateStoryboard(String style) {
+            if (style != null) {
+                return scripts.generate(run, selected, style, ComicDuo.valueOf(style).characterIds(), saved.storyboard());
+            }
+            // 화풍 키 도입 전 생성한 대본은 당시 공급원별 인물 ID로 검증해야 한다.
+            return switch (provider) {
+                case POLICY_BRIEFING -> scripts.generate(run, selected, "EDITORIAL",
+                        List.of("MINJI", "MARKET_GUIDE"), saved.storyboard());
+                case GLOBAL_VOICES -> scripts.generate(run, selected, "RETRO_COMIC",
+                        List.of("BAMI"), saved.storyboard());
+            };
+        }
+
         void storyboard(StepContribution contribution, ExecutionContext result) {
             try {
-                document = switch (provider) {
-                    case POLICY_BRIEFING -> scripts.generate(run, selected, "EDITORIAL",
-                            List.of("MINJI", "MARKET_GUIDE"), saved.storyboard());
-                    case GLOBAL_VOICES -> scripts.generate(run, selected, "RETRO_COMIC",
-                            List.of("BAMI"), saved.storyboard());
-                };
+                var params = contribution.getStepExecution().getJobExecution().getJobParameters();
+                document = generateStoryboard(params.getString("artwork"));
                 if (saved.storyboard() == null) {
                     checkpoints.save(requestId, 0, JSON.writeValueAsBytes(document.storyboard()));
                 }
@@ -208,7 +255,7 @@ public class NewsToonCreateJob {
 
         void images(StepContribution contribution, ExecutionContext result) {
             try {
-                stored = panels.generate(run, document, size, quality, saved.panels(),
+                stored = panels.generate(run, document, size, quality, reference, saved.panels(),
                         (cut, jpeg) -> checkpoints.save(requestId, cut, jpeg), completed -> {
                     result.putInt("completedCuts", completed);
                     // GMS는 컷마다 커밋되는 사용량을 조회한다. 별도 사용량이 없는 MOCK만 중간 진행률을 저장한다.

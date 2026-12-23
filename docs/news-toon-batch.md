@@ -21,9 +21,15 @@ java -jar target/newstoon-api-0.1.0-SNAPSHOT.jar --mock-batch=GLOBAL_VOICES
 | 단계 | 처리와 종료 조건 |
 | --- | --- |
 | `collect` | 실행 권한, 서버 한도와 이미지 설정을 수집 전에 확인한다. [공급원](../backend/src/main/java/io/newstoon/batch/BatchArticles.java) 응답 순서대로 [기사 이용 조건·중복·정정](../backend/src/main/java/io/newstoon/collection/ArticleEligibility.java)을 판정한다. 첫 적격 기사를 찾으면 멈춘다. 없으면 `NO_CANDIDATE`로 종료한다. |
-| `storyboard` | 정책브리핑은 `EDITORIAL`과 민지·시장 상인, Global Voices는 `RETRO_COMIC`과 `BAMI`를 사용한다. 원문 근거와 기승전결 네 컷을 검증한다. |
+| `storyboard` | 정책브리핑과 Global Voices 모두 서버에서 선택한 화풍과 인물을 사용한다. 원문 근거와 기승전결 네 컷을 검증한다. |
 | `images` | [이미지 처리](#본편-이미지-생성과-조회)를 통해 본편 1~4번만 순서대로 만든다. 표지와 참고문헌은 생성하지 않는다. 실패한 컷에서 멈춘다. |
 | `publish` | MOCK은 격리된 결과의 폴더 ID만 남긴다. GMS는 [공개 서비스](../backend/src/main/java/io/newstoon/persistence/NewsToonPublisher.java)에서 네 장을 다시 확인하고 원문, 뉴스툰, 네 컷, 실행 ID와 사용량의 기사 연결을 한 트랜잭션에서 반영한다. 원래 정정 차수가 바뀌었으면 게시를 취소하고 새 미게시 파일만 정리한다. |
+
+## 화풍 선택
+
+백엔드 시작 시 환경 변수 `NEWSTOON_BATCH_ARTWORK`로 [화풍과 인물](comic-generation/README.md#캐릭터와-화풍-선택)을 정한다. 기본값은 `TORI_CLAY`(토리·곰이)다. 낙서 만화는 `DOOLY_DOUNER`(둘리·도우너), 손그림 웹툰은 `HAND_DRAWN`(도윤·서윤), 심슨풍 시트콤은 `YELLOW_SITCOM`(준·루비)을 지정한다. MOCK은 모의 이미지를 사용한다.
+
+신규 실행은 선택한 키를 작업 파라미터 `artwork`에 저장한다. 재시도는 최초 실행의 키를 이어받는다. 이 키가 없는 예전 실행을 재개할 때는 정책브리핑의 `EDITORIAL`과 민지·시장 상인, Global Voices의 `RETRO_COMIC`과 밤이를 그대로 사용한다. 이미 공개된 네 컷과 사전 등록 변형은 다시 생성하지 않는다.
 
 ## 실행 이력 읽기
 
@@ -59,7 +65,9 @@ var stored = panelImages.generate(run, document, size, quality);
 
 ### 비용과 실패 처리
 
-이미지 요청은 `POST /images/generations`에 `model`, `prompt`, `size`, `quality`, `n=1`을 보낸다. 1번부터 4번까지 순차 처리한다. `data`에 한 장의 `b64_json`이 필요하다. 응답 본문 한도는 18 MiB다. 외부 URL 다운로드, 리디렉션, 실패 시 대체 이미지와 자동 재전송은 허용하지 않는다. 실제 GMS가 허용하는 크기·품질·응답 형태와 그림의 일관성은 과금 시연 전에 별도로 확인한다.
+이미지 요청은 `POST /images/generations`에 `model`, `prompt`, `size`, `quality`, `n=1`을 보낸다. [원화가 있는 둘리·도우너 배치](comic-generation/README.md#둘리와-도우너-원화-사용)는 같은 필드에 `image`를 추가해 `POST /images/edits`로 multipart 요청을 보낸다. 재개 시에는 실행 컨텍스트의 `referenceSha256`을 대조한다. 원화의 경로와 내용은 실행 컨텍스트에 저장하지 않는다.
+
+1번부터 4번까지 순차 처리한다. `data`에 한 장의 `b64_json`이 필요하다. 응답 본문 한도는 18 MiB다. 외부 URL 다운로드, 리디렉션, 실패 시 대체 이미지와 자동 재전송은 허용하지 않는다. 실제 GMS가 허용하는 크기·품질·응답 형태와 그림의 일관성은 과금 시연 전에 별도로 확인한다.
 
 각 전송 전후로 [사용량](ai-usage.md)을 기록한다. 잘못된 그림이라도 응답에서 받은 토큰은 남기고 알 수 없는 비용은 미확인으로 둔다. 전송·파일 오류는 `PanelException.reason()`과 `cutNo()`로 구분한다. 0은 묶음 준비나 확정 실패다. 예를 들어 3번 컷이 손상되면 처음 두 장을 정리하고 4번을 요청하지 않는다. 같은 실행에서 생성을 다시 시작할 수 없다. 재시작 후에도 [실행 기록](ai-usage.md#실행별-한도와-차단-사유)으로 중복 전송을 막는다. 실패한 실행의 검증 완료분은 H2에 별도로 보관하고 [관리자 재실행](api/admin-console.md#배치-실행-요청)에서 재사용한다.
 
